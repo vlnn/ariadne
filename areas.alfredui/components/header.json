@@ -1,0 +1,76 @@
+{
+  "constraints": {
+    "region": "top"
+  },
+  "type": "view",
+  "layout": "border",
+  "padding": 12,
+  "spacing": 10,
+  "components": [
+    {
+      "constraints": {
+        "region": "left",
+        "position": "centre",
+        "size": {
+          "width": 24,
+          "height": 24
+        }
+      },
+      "type": "imageview",
+      "contenttintcolour": "secondaryLabelColor",
+      "image": {
+        "type": "symbol",
+        "src": "square.grid.2x2",
+        "size": {
+          "width": 22
+        }
+      },
+      "accessibility": {
+        "label": "Areas"
+      }
+    },
+    {
+      "constraints": {
+        "region": "centre",
+        "position": "centre",
+        "stretch": "horizontal"
+      },
+      "id": "query",
+      "type": "textfield",
+      "text": "{var:typed}",
+      "focus": true,
+      "placeholder": "Search · #area !idea !project +today +all +done · or type a new item",
+      "bordered": false,
+      "focusring": false,
+      "background": null,
+      "font": {
+        "size": 22,
+        "weight": "light"
+      },
+      "textinsets": {
+        "horizontal": 0,
+        "vertical": 0
+      },
+      "multiline": true,
+      "linebreak": "scroll",
+      "accessibility": {
+        "label": "Search",
+        "help": "Type words to filter the items, or a new item to capture."
+      },
+      "events": [
+        {
+          "triggers": [
+            "changed"
+          ],
+          "action": "{file:actions/typed.json}"
+        },
+        {
+          "triggers": [
+            "actioned"
+          ],
+          "action": "{file:actions/enter.json}"
+        }
+      ]
+    }
+  ]
+}

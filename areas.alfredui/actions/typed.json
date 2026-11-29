@@ -3,9 +3,10 @@
   "src": "scripts/areas",
   "args": [
     "ui",
-    "drop",
-    "{value:scopes.selected.scope}",
+    "typed",
     "{value:query.text}",
-    "{value:items.selected.uid}"
+    "{value:items.selected.uid}",
+    "{var:view}",
+    "{var:back}"
   ]
 }

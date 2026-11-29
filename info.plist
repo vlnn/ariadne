@@ -6,11 +6,11 @@
 	<string>me.vlnn.areas</string>
 	<key>connections</key>
 	<dict>
-		<key>457E7921-9300-46EC-843E-5F592502172B</key>
+		<key>463465FF-389D-4F0D-ABFE-77B3CCA877F8</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</string>
+				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -19,23 +19,11 @@
 				<false/>
 			</dict>
 		</array>
-		<key>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</key>
+		<key>A53D4923-7829-4CB5-98F6-F1FDB9162CA3</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>sourceoutputuid</key>
-				<string>625CF128-D0A6-4B62-BDBE-D8D4767FA0B7</string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-			<dict>
-				<key>destinationuid</key>
-				<string>9E1F6E2A-904C-4E42-BEB1-0B8240FB7DB1</string>
+				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -44,24 +32,11 @@
 				<false/>
 			</dict>
 		</array>
-		<key>CEF4A66F-E586-48BD-82CC-A19EF61F8AF9</key>
+		<key>EB708B1C-8E25-49E2-B1E1-6F28D481ADC5</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>E84C3B09-03C1-40D8-96F2-8DB3587DFDC5</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>1B91EC41-ED89-4CB4-BE6E-1B818635419A</string>
+				<string>10585263-78E6-48E4-8CF5-766BAD1189A9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -84,106 +59,23 @@
 		<dict>
 			<key>config</key>
 			<dict>
-				<key>alfredfiltersresults</key>
-				<false/>
-				<key>alfredfiltersresultsmatchmode</key>
-				<integer>0</integer>
-				<key>argumenttreatemptyqueryasnil</key>
-				<false/>
-				<key>argumenttrimmode</key>
-				<integer>0</integer>
 				<key>argumenttype</key>
 				<integer>1</integer>
-				<key>escaping</key>
-				<integer>0</integer>
 				<key>keyword</key>
 				<string>{var:areas_keyword}</string>
-				<key>queuedelaycustom</key>
-				<integer>3</integer>
-				<key>queuedelayimmediatelyinitially</key>
-				<true/>
-				<key>queuedelaymode</key>
-				<integer>0</integer>
-				<key>queuemode</key>
-				<integer>1</integer>
-				<key>runningsubtext</key>
-				<string>Loading… (the first run after an update compiles the helper)</string>
-				<key>script</key>
-				<string></string>
-				<key>scriptargtype</key>
-				<integer>1</integer>
-				<key>scriptfile</key>
-				<string>areas.alfredui/scripts/filter</string>
 				<key>subtext</key>
-				<string>Today, suggestions, search and capture</string>
-				<key>title</key>
+				<string>Today, suggestions, search and overview</string>
+				<key>text</key>
 				<string>Areas</string>
-				<key>type</key>
-				<integer>8</integer>
 				<key>withspace</key>
 				<true/>
 			</dict>
 			<key>type</key>
-			<string>alfred.workflow.input.scriptfilter</string>
+			<string>alfred.workflow.input.keyword</string>
 			<key>uid</key>
-			<string>CEF4A66F-E586-48BD-82CC-A19EF61F8AF9</string>
-			<key>version</key>
-			<integer>3</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>conditions</key>
-				<array>
-					<dict>
-						<key>inputstring</key>
-						<string>{var:action}</string>
-						<key>matchcasesensitive</key>
-						<false/>
-						<key>matchmode</key>
-						<integer>0</integer>
-						<key>matchstring</key>
-						<string>window</string>
-						<key>outputlabel</key>
-						<string>Window</string>
-						<key>uid</key>
-						<string>625CF128-D0A6-4B62-BDBE-D8D4767FA0B7</string>
-					</dict>
-				</array>
-				<key>elselabel</key>
-				<string>Act</string>
-				<key>hideelse</key>
-				<false/>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.utility.conditional</string>
-			<key>uid</key>
-			<string>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</string>
+			<string>463465FF-389D-4F0D-ABFE-77B3CCA877F8</string>
 			<key>version</key>
 			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>concurrently</key>
-				<false/>
-				<key>escaping</key>
-				<integer>0</integer>
-				<key>script</key>
-				<string></string>
-				<key>scriptargtype</key>
-				<integer>1</integer>
-				<key>scriptfile</key>
-				<string>areas.alfredui/scripts/act</string>
-				<key>type</key>
-				<integer>8</integer>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.action.script</string>
-			<key>uid</key>
-			<string>9E1F6E2A-904C-4E42-BEB1-0B8240FB7DB1</string>
-			<key>version</key>
-			<integer>2</integer>
 		</dict>
 		<dict>
 			<key>config</key>
@@ -212,7 +104,7 @@
 			<key>type</key>
 			<string>alfred.workflow.trigger.hotkey</string>
 			<key>uid</key>
-			<string>457E7921-9300-46EC-843E-5F592502172B</string>
+			<string>A53D4923-7829-4CB5-98F6-F1FDB9162CA3</string>
 			<key>version</key>
 			<integer>2</integer>
 		</dict>
@@ -220,7 +112,7 @@
 			<key>config</key>
 			<dict>
 				<key>launchmode</key>
-				<integer>1</integer>
+				<integer>0</integer>
 				<key>path</key>
 				<string>areas.alfredui</string>
 				<key>stackview</key>
@@ -229,7 +121,7 @@
 			<key>type</key>
 			<string>alfred.workflow.userinterface.alfredui</string>
 			<key>uid</key>
-			<string>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</string>
+			<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
@@ -250,7 +142,7 @@
 			<key>type</key>
 			<string>alfred.workflow.input.keyword</string>
 			<key>uid</key>
-			<string>E84C3B09-03C1-40D8-96F2-8DB3587DFDC5</string>
+			<string>EB708B1C-8E25-49E2-B1E1-6F28D481ADC5</string>
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
@@ -273,7 +165,7 @@
 			<key>type</key>
 			<string>alfred.workflow.action.script</string>
 			<key>uid</key>
-			<string>1B91EC41-ED89-4CB4-BE6E-1B818635419A</string>
+			<string>10585263-78E6-48E4-8CF5-766BAD1189A9</string>
 			<key>version</key>
 			<integer>2</integer>
 		</dict>
@@ -315,29 +207,30 @@ The same `#area` and `!kind` markers filter the window: `#home #work` shows item
 
 ## Alfred
 
-Everything happens on Alfred's own line after the keyword (default `areas`; shorten it in the configuration).
+`areas` ↩ opens a panel inside Alfred: a search line, the list under it, and on the right the selected item above an overview of the whole collection (today, due, open, done this week, open items per area).
 
-| Type | Shows |
+**The line only searches.** With nothing typed the list is today's open picks, then suggestions.
+
+| Type | Lists |
 |---|---|
-| nothing | today's open picks, then suggestions |
-| words, `#area`, `!idea`, `!project` | matching open items, then a row that captures the line as a new item |
-| `today` / `sug` / `all` + optional filter | that list |
-| `+ line` or `add line` | only the capture row, with a preview of how the line is parsed |
-| `pdf` / `md` / `org` + optional scope and filter | an export row on top of the items it covers |
-| `#` | every area with its open count; ⇥ completes |
-| `window` | opens the dashboard window |
+| words, `#area`, `!idea`, `!project` | open items that match; `#home #work` means either area |
+| `+today` | everything picked for today, finished ones included |
+| `+all` | every open item |
+| `+sug` | suggestions only |
+| `+done` | finished items, newest first |
 
-Two letters of a command word, or `#` plus the start of an area, offer a completion row; ⇥ accepts it.
+When the line is plain text, the last row is **Capture: …** with a preview of how it parses; ↩ on it adds the item.
 
-| Key | On an item |
+| Key | |
 |---|---|
-| ↩ | put it on today's list, or take it off |
-| ⇧↩ | done, or reopen |
-| ⌥↩ | drop |
+| ↑ ↓ | move through the list |
+| ↩ | menu for the selected item: put on / take off today's list, done / reopen, drop, copy its text, everything listed… |
+| ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, plus PDF, Markdown and Org exports of exactly these items |
+| ⎋ | from a menu back to the search; from the search, close |
 
-After any of these Alfred comes back with the same line, so you can keep picking. Capture posts a notification; exports open the file.
+In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line.
 
-`cap &lt;line&gt;` captures without listing anything. The window is still there (`areas window` or the hotkey) with ↑↓ for items, ⌥↑ ⌥↓ for areas, ↩ today, ⌘D done, ⌘⇧D drop, ⌘↩ capture, ⌘P / ⌘E / ⌘⇧E exports.
+`cap &lt;line&gt;` captures without opening the panel.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
 
@@ -350,8 +243,8 @@ Exports land in `&lt;data folder&gt;/export/`. If "PDF send command" is set in t
 ```sh
 cd rust &amp;&amp; cargo install --path .
 areas add "Call the bank #admin !today"
-areas list today
-areas export org all "#home #work"
+areas list +today
+areas export org "#home #work"
 cargo test
 ```
 
@@ -359,54 +252,40 @@ It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environm
 </string>
 	<key>uidata</key>
 	<dict>
-		<key>1B91EC41-ED89-4CB4-BE6E-1B818635419A</key>
+		<key>10585263-78E6-48E4-8CF5-766BAD1189A9</key>
 		<dict>
 			<key>xpos</key>
-			<integer>300</integer>
+			<integer>320</integer>
 			<key>ypos</key>
-			<integer>440</integer>
+			<integer>380</integer>
 		</dict>
-		<key>457E7921-9300-46EC-843E-5F592502172B</key>
-		<dict>
-			<key>xpos</key>
-			<integer>300</integer>
-			<key>ypos</key>
-			<integer>300</integer>
-		</dict>
-		<key>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</key>
-		<dict>
-			<key>xpos</key>
-			<integer>300</integer>
-			<key>ypos</key>
-			<integer>100</integer>
-		</dict>
-		<key>9E1F6E2A-904C-4E42-BEB1-0B8240FB7DB1</key>
-		<dict>
-			<key>xpos</key>
-			<integer>520</integer>
-			<key>ypos</key>
-			<integer>180</integer>
-		</dict>
-		<key>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</key>
-		<dict>
-			<key>xpos</key>
-			<integer>520</integer>
-			<key>ypos</key>
-			<integer>40</integer>
-		</dict>
-		<key>CEF4A66F-E586-48BD-82CC-A19EF61F8AF9</key>
+		<key>463465FF-389D-4F0D-ABFE-77B3CCA877F8</key>
 		<dict>
 			<key>xpos</key>
 			<integer>80</integer>
 			<key>ypos</key>
 			<integer>80</integer>
 		</dict>
-		<key>E84C3B09-03C1-40D8-96F2-8DB3587DFDC5</key>
+		<key>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</key>
+		<dict>
+			<key>xpos</key>
+			<integer>320</integer>
+			<key>ypos</key>
+			<integer>150</integer>
+		</dict>
+		<key>A53D4923-7829-4CB5-98F6-F1FDB9162CA3</key>
 		<dict>
 			<key>xpos</key>
 			<integer>80</integer>
 			<key>ypos</key>
-			<integer>440</integer>
+			<integer>220</integer>
+		</dict>
+		<key>EB708B1C-8E25-49E2-B1E1-6F28D481ADC5</key>
+		<dict>
+			<key>xpos</key>
+			<integer>80</integer>
+			<key>ypos</key>
+			<integer>380</integer>
 		</dict>
 	</dict>
 	<key>userconfigurationconfig</key>
@@ -445,7 +324,7 @@ It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environm
 				<true/>
 			</dict>
 			<key>description</key>
-			<string>Starts the single-line interface</string>
+			<string>Opens the panel</string>
 			<key>label</key>
 			<string>Keyword</string>
 			<key>type</key>
@@ -541,7 +420,7 @@ It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environm
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.2.0</string>
+	<string>0.3.0</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>

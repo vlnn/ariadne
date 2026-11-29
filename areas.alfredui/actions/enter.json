@@ -4,8 +4,8 @@
     "src": {
       "update": {
         "ids": {
-          "status": {
-            "text": "Writing PDF…",
+          "notice": {
+            "text": "Working…",
             "colour": "secondaryLabelColor"
           }
         }
@@ -17,9 +17,11 @@
     "src": "scripts/areas",
     "args": [
       "ui",
-      "pdf",
-      "{value:scopes.selected.scope}",
-      "{value:query.text}"
+      "enter",
+      "{value:query.text}",
+      "{value:items.selected.uid}",
+      "{var:view}",
+      "{var:back}"
     ],
     "async": true
   }

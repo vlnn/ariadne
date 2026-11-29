@@ -6,10 +6,23 @@
   "type": "dataview",
   "padding": 6,
   "placeholder": "Loading…",
+  "behaviour": {
+    "selection": {
+      "wrap": "none"
+    }
+  },
   "data": {
     "type": "basic",
     "src": []
   },
+  "events": [
+    {
+      "triggers": [
+        "changed"
+      ],
+      "action": "{file:actions/show-selected.json}"
+    }
+  ],
   "cell": {
     "height": 46,
     "init": {
@@ -36,7 +49,34 @@
           "triggers": [
             "doubleclicked"
           ],
-          "action": "{file:actions/today.json}"
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/areas",
+              "args": [
+                "ui",
+                "enter",
+                "{value:query.text}",
+                "{data:uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
         }
       ],
       "components": [
@@ -65,6 +105,10 @@
           "spacing": 1,
           "components": [
             {
+              "constraints": {
+                "position": "centre",
+                "stretch": "horizontal"
+              },
               "id": "title",
               "type": "label",
               "linebreak": "truncatetail",
@@ -73,6 +117,10 @@
               }
             },
             {
+              "constraints": {
+                "position": "centre",
+                "stretch": "horizontal"
+              },
               "id": "meta",
               "type": "label",
               "linebreak": "truncatetail",

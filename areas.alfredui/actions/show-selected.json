@@ -1,0 +1,23 @@
+{
+  "type": "json",
+  "variables": {
+    "s_title": "{value:self.selected.d_title}",
+    "s_meta": "{value:self.selected.d_meta}",
+    "s_keys": "{value:self.selected.d_keys}"
+  },
+  "src": {
+    "update": {
+      "ids": {
+        "d_title": {
+          "text": "{var:s_title}"
+        },
+        "d_meta": {
+          "text": "{var:s_meta}"
+        },
+        "d_keys": {
+          "text": "{var:s_keys}"
+        }
+      }
+    }
+  }
+}

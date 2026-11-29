@@ -10,35 +10,6 @@ pub enum Scope {
     Today,
     Suggested,
     All,
-    Area(String),
-}
-
-impl Scope {
-    pub fn parse(text: &str) -> Scope {
-        match text {
-            "suggested" => Scope::Suggested,
-            "all" => Scope::All,
-            _ => text.strip_prefix("area:").map_or(Scope::Today, |area| Scope::Area(area.to_string())),
-        }
-    }
-
-    pub fn uid(&self) -> String {
-        match self {
-            Scope::Today => "today".into(),
-            Scope::Suggested => "suggested".into(),
-            Scope::All => "all".into(),
-            Scope::Area(area) => format!("area:{area}"),
-        }
-    }
-
-    pub fn title(&self) -> String {
-        match self {
-            Scope::Today => "Today".into(),
-            Scope::Suggested => "Suggested".into(),
-            Scope::All => "All open".into(),
-            Scope::Area(area) => format!("#{area}"),
-        }
-    }
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -61,6 +32,10 @@ impl Query {
             }
         }
         query
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.areas.is_empty() && self.kinds.is_empty() && self.words.is_empty()
     }
 
     pub fn matches(&self, item: &Item) -> bool {
@@ -95,7 +70,6 @@ pub fn rows<'a>(items: &'a [Item], scope: &Scope, query: &Query, today: NaiveDat
         Scope::Today => sorted(items.iter().filter(|item| item.is_picked_for(today))),
         Scope::Suggested => suggestions(items, today),
         Scope::All => sorted(items.iter().filter(|item| item.is_open())),
-        Scope::Area(area) => sorted(items.iter().filter(|item| item.is_open() && item.areas.contains(area))),
     };
     rows.retain(|row| query.matches(row.item));
     rows
@@ -225,14 +199,6 @@ mod tests {
     }
 
     #[test]
-    fn scope_uid_round_trips() {
-        for uid in ["today", "suggested", "all", "area:home"] {
-            assert_eq!(Scope::parse(uid).uid(), uid, "Scope::parse should invert uid for {uid}");
-        }
-        assert_eq!(Scope::parse(""), Scope::Today, "Scope::parse should fall back to Today");
-    }
-
-    #[test]
     fn query_separates_areas_kinds_and_words() {
         let query = Query::parse("#Home !idea Fix TAP #work");
         let expected = Query {
@@ -276,9 +242,9 @@ mod tests {
     }
 
     #[test]
-    fn area_scope_sorts_by_due_then_age_and_applies_the_query() {
+    fn open_items_sort_by_due_then_age_and_follow_the_query() {
         let items = sample();
-        let admin = rows(&items, &Scope::Area("admin".into()), &Query::default(), day(TODAY));
+        let admin = rows(&items, &Scope::All, &Query::parse("#admin"), day(TODAY));
         assert_eq!(ids(&admin), ["overdue", "soon", "far"], "an area should list its open items by due date");
         let filtered = rows(&items, &Scope::All, &Query::parse("#study old"), day(TODAY));
         assert_eq!(ids(&filtered), ["study-old"], "the query should narrow the scope");

@@ -5,8 +5,14 @@
     "internal": true
   },
   "variablesconfig": {
-    "initial_query": {
+    "typed": {
       "src": "args[0]",
+      "default": ""
+    },
+    "view": {
+      "default": ""
+    },
+    "back": {
       "default": ""
     },
     "areas_dir": {
@@ -27,17 +33,15 @@
     }
   },
   "window": {
-    "id": "main",
     "title": "Areas",
     "size": {
-      "width": 920,
-      "height": 620
+      "width": 900,
+      "height": 600
     },
     "minsize": {
-      "width": 640,
-      "height": 360
+      "width": 720,
+      "height": 320
     },
-    "frameautosave": true,
     "padding": 0,
     "root": {
       "type": "view",
@@ -45,18 +49,17 @@
       "events": [
         {
           "triggers": [
-            "launched"
+            "preload"
           ],
           "action": {
             "type": "script",
             "src": "scripts/areas",
-            "async": true,
             "args": [
               "ui",
               "start",
-              "today",
-              "{var:initial_query}"
-            ]
+              "{var:typed}"
+            ],
+            "async": true
           }
         }
       ],
@@ -78,139 +81,18 @@
           }
         },
         {
-          "shortcut": "⌘↓",
-          "action": "{file:actions/scope-next.json}"
-        },
-        {
-          "shortcut": "⌘↑",
-          "action": "{file:actions/scope-previous.json}"
-        },
-        {
-          "shortcut": "⌥↓",
-          "action": "{file:actions/scope-next.json}"
-        },
-        {
-          "shortcut": "⌥↑",
-          "action": "{file:actions/scope-previous.json}"
-        },
-        {
-          "shortcut": "⌘1",
-          "action": [
-            {
-              "type": "json",
-              "src": {
-                "update": {
-                  "ids": {
-                    "scopes": {
-                      "select": "today"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "script",
-              "src": "scripts/areas",
-              "args": [
-                "ui",
-                "items",
-                "today",
-                "{value:query.text}"
-              ]
-            }
-          ]
-        },
-        {
-          "shortcut": "⌘2",
-          "action": [
-            {
-              "type": "json",
-              "src": {
-                "update": {
-                  "ids": {
-                    "scopes": {
-                      "select": "suggested"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "script",
-              "src": "scripts/areas",
-              "args": [
-                "ui",
-                "items",
-                "suggested",
-                "{value:query.text}"
-              ]
-            }
-          ]
-        },
-        {
-          "shortcut": "⌘3",
-          "action": [
-            {
-              "type": "json",
-              "src": {
-                "update": {
-                  "ids": {
-                    "scopes": {
-                      "select": "all"
-                    }
-                  }
-                }
-              }
-            },
-            {
-              "type": "script",
-              "src": "scripts/areas",
-              "args": [
-                "ui",
-                "items",
-                "all",
-                "{value:query.text}"
-              ]
-            }
-          ]
-        },
-        {
-          "shortcut": "⌘↩",
-          "action": "{file:actions/add.json}"
-        },
-        {
-          "shortcut": "⌘D",
-          "action": "{file:actions/done.json}"
-        },
-        {
-          "shortcut": "⌘⇧D",
-          "action": "{file:actions/drop.json}"
-        },
-        {
-          "shortcut": "⌘P",
-          "action": "{file:actions/pdf.json}"
-        },
-        {
-          "shortcut": "⌘E",
-          "action": "{file:actions/md.json}"
-        },
-        {
-          "shortcut": "⌘⇧E",
-          "action": "{file:actions/org.json}"
+          "shortcut": "⌘⇧↩",
+          "action": "{file:actions/all.json}"
         },
         {
           "shortcut": "⎋",
-          "action": {
-            "type": "function",
-            "src": "main",
-            "args": "close"
-          }
+          "action": "{file:actions/leave.json}"
         }
       ],
       "components": [
-        "{file:components/searchbar.json}",
-        "{file:components/scopes.json}",
+        "{file:components/header.json}",
         "{file:components/items.json}",
+        "{file:components/side.json}",
         "{file:components/footer.json}"
       ]
     }

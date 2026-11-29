@@ -1,0 +1,269 @@
+{
+  "constraints": {
+    "region": "right",
+    "size": {
+      "width": 280
+    }
+  },
+  "type": "view",
+  "layout": "border",
+  "background": {
+    "light": "#0000000a",
+    "dark": "#ffffff0d"
+  },
+  "components": [
+    {
+      "constraints": {
+        "region": "top"
+      },
+      "type": "view",
+      "layout": "inline",
+      "direction": "vertical",
+      "padding": 14,
+      "spacing": 4,
+      "components": [
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal",
+            "size": {
+              "height": 40
+            }
+          },
+          "id": "d_title",
+          "type": "label",
+          "text": "",
+          "colour": "labelColor",
+          "font": {
+            "size": 14,
+            "weight": "semibold"
+          },
+          "linebreak": "wordwrap"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal",
+            "size": {
+              "height": 44
+            }
+          },
+          "id": "d_meta",
+          "type": "label",
+          "text": "",
+          "colour": "secondaryLabelColor",
+          "font": {
+            "size": 11
+          },
+          "linebreak": "wordwrap"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal",
+            "size": {
+              "height": 46
+            }
+          },
+          "id": "d_keys",
+          "type": "label",
+          "text": "",
+          "colour": "tertiaryLabelColor",
+          "font": {
+            "size": 11
+          },
+          "linebreak": "wordwrap"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal",
+            "insets": {
+              "top": 8
+            }
+          },
+          "type": "label",
+          "text": "OVERVIEW",
+          "colour": "tertiaryLabelColor",
+          "font": {
+            "size": 10,
+            "weight": "semibold"
+          }
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal"
+          },
+          "id": "o_today",
+          "type": "label",
+          "text": "",
+          "colour": "secondaryLabelColor",
+          "font": {
+            "size": 11,
+            "monospaced": "digits"
+          },
+          "linebreak": "truncatetail"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal"
+          },
+          "id": "o_due",
+          "type": "label",
+          "text": "",
+          "colour": "secondaryLabelColor",
+          "font": {
+            "size": 11,
+            "monospaced": "digits"
+          },
+          "linebreak": "truncatetail"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal"
+          },
+          "id": "o_open",
+          "type": "label",
+          "text": "",
+          "colour": "secondaryLabelColor",
+          "font": {
+            "size": 11,
+            "monospaced": "digits"
+          },
+          "linebreak": "truncatetail"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal"
+          },
+          "id": "o_week",
+          "type": "label",
+          "text": "",
+          "colour": "secondaryLabelColor",
+          "font": {
+            "size": 11,
+            "monospaced": "digits"
+          },
+          "linebreak": "truncatetail"
+        },
+        {
+          "constraints": {
+            "position": "centre",
+            "stretch": "horizontal",
+            "insets": {
+              "top": 8
+            }
+          },
+          "type": "label",
+          "text": "OPEN BY AREA",
+          "colour": "tertiaryLabelColor",
+          "font": {
+            "size": 10,
+            "weight": "semibold"
+          }
+        }
+      ]
+    },
+    {
+      "constraints": {
+        "region": "centre"
+      },
+      "id": "areastats",
+      "type": "dataview",
+      "padding": 8,
+      "placeholder": "No areas yet",
+      "behaviour": {
+        "selection": {
+          "allowempty": true
+        }
+      },
+      "data": {
+        "type": "basic",
+        "src": []
+      },
+      "cell": {
+        "height": 22,
+        "root": {
+          "id": "arearow",
+          "type": "view",
+          "layout": "border",
+          "padding": 3,
+          "spacing": 8,
+          "components": [
+            {
+              "constraints": {
+                "region": "left",
+                "position": "left",
+                "size": {
+                  "width": 84
+                }
+              },
+              "id": "aname",
+              "type": "label",
+              "font": {
+                "size": 11
+              },
+              "linebreak": "truncatemiddle"
+            },
+            {
+              "constraints": {
+                "region": "centre",
+                "position": "centre",
+                "stretch": "horizontal"
+              },
+              "id": "abar",
+              "type": "progress",
+              "thickness": 4
+            },
+            {
+              "constraints": {
+                "region": "right",
+                "position": "right"
+              },
+              "type": "view",
+              "layout": "inline",
+              "spacing": 6,
+              "components": [
+                {
+                  "constraints": {
+                    "position": "centre",
+                    "size": {
+                      "width": 22
+                    }
+                  },
+                  "id": "acount",
+                  "type": "label",
+                  "textalign": "right",
+                  "colour": "secondaryLabelColor",
+                  "font": {
+                    "size": 11,
+                    "monospaced": "digits"
+                  }
+                },
+                {
+                  "constraints": {
+                    "position": "centre",
+                    "size": {
+                      "width": 48
+                    }
+                  },
+                  "id": "atoday",
+                  "type": "label",
+                  "colour": "systemOrangeColor",
+                  "font": {
+                    "size": 10,
+                    "monospaced": "digits"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

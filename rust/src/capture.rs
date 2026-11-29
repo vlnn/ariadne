@@ -1,4 +1,5 @@
 use crate::item::{parse_day, Item, Kind, Status, INBOX};
+use crate::store::Store;
 use chrono::{Days, NaiveDate};
 use std::collections::BTreeSet;
 
@@ -83,6 +84,17 @@ impl Draft {
             extra: Vec::new(),
         }
     }
+}
+
+pub fn record(store: &mut Store, line: &str, today: NaiveDate) -> Result<String, String> {
+    let draft = parse(line, today);
+    if draft.text.is_empty() {
+        return Err("Type some text to capture".into());
+    }
+    let item = store.add(draft, today);
+    let areas = item.areas.iter().map(|area| format!("#{area}")).collect::<Vec<_>>().join(" ");
+    let message = format!("Captured {} “{}” in {areas}", item.kind.name(), item.text);
+    store.save().map(|_| message)
 }
 
 fn or_inbox(areas: BTreeSet<String>) -> BTreeSet<String> {

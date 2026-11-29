@@ -1,5 +1,5 @@
 #!/bin/sh
-version=0.2.0
+version=0.3.0
 here=${0%/*}
 root=$here/../..
 build=${alfred_workflow_cache:-$root/.build}
@@ -8,9 +8,8 @@ advice="Could not build the Rust helper. Install Rust from rustup.rs, then try a
 
 fail() {
   case $1 in
-    ui) printf '{"update":{"ids":{"items":{"placeholder":"%s"},"status":{"text":"%s","colour":"systemRedColor"}}}}\n' \
+    ui) printf '{"update":{"ids":{"items":{"placeholder":"%s"},"notice":{"text":"%s","colour":"systemRedColor"}}}}\n' \
       "$advice" "Build log: $build/build.log" ;;
-    filter) printf '{"items":[{"title":"%s","subtitle":"%s","valid":false}]}\n' "$advice" "Build log: $build/build.log" ;;
     *) echo "areas: cargo build failed, see $build/build.log" >&2
       exit 1 ;;
   esac

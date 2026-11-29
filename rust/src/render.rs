@@ -1,6 +1,5 @@
 use crate::item::{format_day, Item, Kind, Status};
-use crate::view::{Query, Row, Scope};
-use chrono::NaiveDate;
+use crate::view::{Query, Row};
 use std::collections::BTreeSet;
 
 pub struct Overview<'a> {
@@ -8,16 +7,11 @@ pub struct Overview<'a> {
     pub sections: Vec<(String, Vec<&'a Item>)>,
 }
 
-pub fn title(scope: &Scope, query_text: &str, today: NaiveDate) -> String {
-    let parts = [scope.title(), query_text.trim().to_string(), format_day(today)];
-    parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
-}
-
-fn section_areas(rows: &[Row], scope: &Scope, query: &Query) -> BTreeSet<String> {
-    match scope {
-        _ if !query.areas.is_empty() => query.areas.clone(),
-        Scope::Area(area) => BTreeSet::from([area.clone()]),
-        _ => rows.iter().flat_map(|row| row.item.areas.iter().cloned()).collect(),
+fn section_areas(rows: &[Row], query: &Query) -> BTreeSet<String> {
+    if query.areas.is_empty() {
+        rows.iter().flat_map(|row| row.item.areas.iter().cloned()).collect()
+    } else {
+        query.areas.clone()
     }
 }
 
@@ -26,8 +20,8 @@ fn section<'a>(area: String, rows: &[Row<'a>]) -> Option<(String, Vec<&'a Item>)
     (!items.is_empty()).then_some((area, items))
 }
 
-pub fn overview<'a>(rows: &[Row<'a>], scope: &Scope, query: &Query, title: String) -> Overview<'a> {
-    let areas = section_areas(rows, scope, query);
+pub fn overview<'a>(rows: &[Row<'a>], query: &Query, title: String) -> Overview<'a> {
+    let areas = section_areas(rows, query);
     Overview { title, sections: areas.into_iter().filter_map(|area| section(area, rows)).collect() }
 }
 
@@ -115,15 +109,15 @@ mod tests {
         vec![bill, shed, moss, done]
     }
 
-    fn overview_of<'a>(items: &'a [Item], scope: &Scope, query: &str) -> Overview<'a> {
+    fn overview_of<'a>(items: &'a [Item], query: &str) -> Overview<'a> {
         let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
-        overview(&rows, scope, &Query::parse(query), title(scope, query, day("2026-11-29")))
+        overview(&rows, &Query::parse(query), "All open · 2026-11-29".into())
     }
 
     #[test]
     fn groups_items_under_each_of_their_areas() {
         let items = sample();
-        let overview = overview_of(&items, &Scope::All, "");
+        let overview = overview_of(&items, "");
         let layout: Vec<(String, usize)> = overview.sections.iter().map(|(area, items)| (area.clone(), items.len())).collect();
         assert_eq!(layout, [("admin".to_string(), 2), ("home".to_string(), 3)], "overview should repeat multi-area items per area");
     }
@@ -131,31 +125,24 @@ mod tests {
     #[test]
     fn restricts_sections_to_the_selected_areas() {
         let items = sample();
-        for (scope, query, expected) in [(Scope::Area("home".into()), "", "home"), (Scope::All, "#admin", "admin")] {
-            let overview = overview_of(&items, &scope, query);
+        for (query, expected) in [("#home", "home"), ("#admin", "admin")] {
+            let overview = overview_of(&items, query);
             let areas: Vec<&str> = overview.sections.iter().map(|(area, _)| area.as_str()).collect();
-            assert_eq!(areas, [expected], "overview should only show {expected} for {scope:?} {query:?}");
+            assert_eq!(areas, [expected], "overview should only show {expected} for {query:?}");
         }
-    }
-
-    #[test]
-    fn titles_join_scope_query_and_day() {
-        let scope = Scope::Area("home".into());
-        assert_eq!(title(&scope, " shed ", day("2026-11-29")), "#home · shed · 2026-11-29", "title should name scope, query and day");
-        assert_eq!(title(&Scope::Today, "", day("2026-11-29")), "Today · 2026-11-29", "title should skip an empty query");
     }
 
     #[test]
     fn renders_markdown_checkboxes() {
         let items = sample();
         let expected = "# All open · 2026-11-29\n\n## admin\n\n- [ ] Pay bill (due 2026-12-01)\n- [x] File taxes\n\n## home\n\n- [ ] Pay bill (due 2026-12-01)\n- [ ] **Rebuild shed**\n- Moss wall _(idea)_\n";
-        assert_eq!(markdown(&overview_of(&items, &Scope::All, "")), expected, "markdown should render areas as sections of checkboxes");
+        assert_eq!(markdown(&overview_of(&items, "")), expected, "markdown should render areas as sections of checkboxes");
     }
 
     #[test]
     fn renders_org_headings_with_deadlines() {
         let items = sample();
         let expected = "#+TITLE: All open · 2026-11-29\n\n* admin\n** TODO Pay bill\n   DEADLINE: <2026-12-01>\n** DONE File taxes\n\n* home\n** TODO Pay bill\n   DEADLINE: <2026-12-01>\n** TODO Rebuild shed :project:\n** Moss wall :idea:\n";
-        assert_eq!(org(&overview_of(&items, &Scope::All, "")), expected, "org should render TODO headings with deadlines and kind tags");
+        assert_eq!(org(&overview_of(&items, "")), expected, "org should render TODO headings with deadlines and kind tags");
     }
 }

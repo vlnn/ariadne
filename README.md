@@ -34,29 +34,30 @@ The same `#area` and `!kind` markers filter the window: `#home #work` shows item
 
 ## Alfred
 
-Everything happens on Alfred's own line after the keyword (default `areas`; shorten it in the configuration).
+`areas` ↩ opens a panel inside Alfred: a search line, the list under it, and on the right the selected item above an overview of the whole collection (today, due, open, done this week, open items per area).
 
-| Type | Shows |
+**The line only searches.** With nothing typed the list is today's open picks, then suggestions.
+
+| Type | Lists |
 |---|---|
-| nothing | today's open picks, then suggestions |
-| words, `#area`, `!idea`, `!project` | matching open items, then a row that captures the line as a new item |
-| `today` / `sug` / `all` + optional filter | that list |
-| `+ line` or `add line` | only the capture row, with a preview of how the line is parsed |
-| `pdf` / `md` / `org` + optional scope and filter | an export row on top of the items it covers |
-| `#` | every area with its open count; ⇥ completes |
-| `window` | opens the dashboard window |
+| words, `#area`, `!idea`, `!project` | open items that match; `#home #work` means either area |
+| `+today` | everything picked for today, finished ones included |
+| `+all` | every open item |
+| `+sug` | suggestions only |
+| `+done` | finished items, newest first |
 
-Two letters of a command word, or `#` plus the start of an area, offer a completion row; ⇥ accepts it.
+When the line is plain text, the last row is **Capture: …** with a preview of how it parses; ↩ on it adds the item.
 
-| Key | On an item |
+| Key | |
 |---|---|
-| ↩ | put it on today's list, or take it off |
-| ⇧↩ | done, or reopen |
-| ⌥↩ | drop |
+| ↑ ↓ | move through the list |
+| ↩ | menu for the selected item: put on / take off today's list, done / reopen, drop, copy its text, everything listed… |
+| ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, plus PDF, Markdown and Org exports of exactly these items |
+| ⎋ | from a menu back to the search; from the search, close |
 
-After any of these Alfred comes back with the same line, so you can keep picking. Capture posts a notification; exports open the file.
+In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line.
 
-`cap <line>` captures without listing anything. The window is still there (`areas window` or the hotkey) with ↑↓ for items, ⌥↑ ⌥↓ for areas, ↩ today, ⌘D done, ⌘⇧D drop, ⌘↩ capture, ⌘P / ⌘E / ⌘⇧E exports.
+`cap <line>` captures without opening the panel.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
 
@@ -69,8 +70,8 @@ Exports land in `<data folder>/export/`. If "PDF send command" is set in the con
 ```sh
 cd rust && cargo install --path .
 areas add "Call the bank #admin !today"
-areas list today
-areas export org all "#home #work"
+areas list +today
+areas export org "#home #work"
 cargo test
 ```
 
