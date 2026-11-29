@@ -518,6 +518,14 @@ mod tests {
     }
 
     #[test]
+    fn an_area_prefix_lists_every_area_it_starts() {
+        let mut store = store("prefix");
+        store.items.push(task("weekly", &["week"], "2026-11-06"));
+        let action = typed(&store, &spot("#w", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&action), ["picked", "weekly"], "#w should list items of #work and #week, and offer no capture");
+    }
+
+    #[test]
     fn enter_on_an_item_opens_its_menu_and_remembers_the_search() {
         let mut store = store("menu");
         let action = enter(&mut store, &spot("task", "tap", "", ""), day(TODAY)).unwrap();

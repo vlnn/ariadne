@@ -8,11 +8,8 @@ pub struct Overview<'a> {
 }
 
 fn section_areas(rows: &[Row], query: &Query) -> BTreeSet<String> {
-    if query.areas.is_empty() {
-        rows.iter().flat_map(|row| row.item.areas.iter().cloned()).collect()
-    } else {
-        query.areas.clone()
-    }
+    let listed = rows.iter().flat_map(|row| row.item.areas.iter());
+    listed.filter(|area| query.wants_area(area)).cloned().collect()
 }
 
 fn section<'a>(area: String, rows: &[Row<'a>]) -> Option<(String, Vec<&'a Item>)> {
@@ -125,10 +122,10 @@ mod tests {
     #[test]
     fn restricts_sections_to_the_selected_areas() {
         let items = sample();
-        for (query, expected) in [("#home", "home"), ("#admin", "admin")] {
+        for (query, expected) in [("#home", vec!["home"]), ("#admin", vec!["admin"]), ("#h", vec!["home"]), ("#a #h", vec!["admin", "home"])] {
             let overview = overview_of(&items, query);
             let areas: Vec<&str> = overview.sections.iter().map(|(area, _)| area.as_str()).collect();
-            assert_eq!(areas, [expected], "overview should only show {expected} for {query:?}");
+            assert_eq!(areas, expected, "overview should only show {expected:?} for {query:?}");
         }
     }
 

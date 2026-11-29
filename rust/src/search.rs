@@ -127,6 +127,8 @@ mod tests {
             ("  ", vec!["picked", "overdue", "tap"]),
             ("task", vec!["overdue", "picked", "tap", "idea"]),
             ("#home", vec!["tap", "idea"]),
+            ("#h", vec!["tap", "idea"]),
+            ("#w #a", vec!["overdue", "picked"]),
             ("+all", vec!["overdue", "picked", "tap", "idea"]),
             ("+today", vec!["picked", "finished"]),
             ("+sug", vec!["overdue", "tap"]),

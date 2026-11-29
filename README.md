@@ -30,7 +30,7 @@ Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Ed
 - `due:YYYY-MM-DD`, `due:today`, `due:tomorrow`, `due:+3`
 - `!today` puts it straight on today's list
 
-The same `#area` and `!kind` markers filter the panel: `#home #work` shows items in either area, plain words must all appear in the text.
+The same `#area` and `!kind` markers filter the panel, where `#` matches from the start of an area's name: `#w` shows `#work`, `#week` and every other area beginning with w, and `#home #w` shows any of those. Plain words must all appear in the text. In a captured line the area is taken as typed.
 
 ## Alfred
 
@@ -40,7 +40,7 @@ The same `#area` and `!kind` markers filter the panel: `#home #work` shows items
 
 | Type | Lists |
 |---|---|
-| words, `#area`, `!idea`, `!project` | open items that match; `#home #work` means either area |
+| words, `#area`, `!idea`, `!project` | open items that match; `#w` matches every area starting with w, and several `#` mean any of them |
 | `+today` | everything picked for today, finished ones included |
 | `+all` | every open item |
 | `+sug` | suggestions only |

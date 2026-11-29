@@ -4,7 +4,7 @@ Run in order; each step sets up the next. About ten minutes. `cargo test` in `ru
 
 ## Setup
 
-1. **Import** `Areas-0.3.1.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Areas-0.3.2.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `areas` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -15,6 +15,7 @@ Run in order; each step sets up the next. About ten minutes. `cargo test` in `ru
 4. **Default list:** with nothing typed, today's open picks come first, then suggestions with their reason ("carried over from …", "due in 2 d", "oldest in #home"). The bottom right says "N found · Today and suggested".
 5. **Filtering:** each keystroke narrows the list.
    - `#home` shows open items in that area; `#home #work` shows either.
+   - `#w` shows items of every area starting with w (`#work`, `#week`, …); a ⇧↩ export of that list has one section per such area.
    - `!idea` and `!project` show only that kind.
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".

@@ -42,8 +42,12 @@ impl Query {
         self.matches_area(item) && self.matches_kind(item) && self.matches_words(item)
     }
 
+    pub fn wants_area(&self, area: &str) -> bool {
+        self.areas.is_empty() || self.areas.iter().any(|prefix| area.starts_with(prefix.as_str()))
+    }
+
     fn matches_area(&self, item: &Item) -> bool {
-        self.areas.is_empty() || !self.areas.is_disjoint(&item.areas)
+        item.areas.iter().any(|area| self.wants_area(area))
     }
 
     fn matches_kind(&self, item: &Item) -> bool {
@@ -210,12 +214,17 @@ mod tests {
     }
 
     #[test]
-    fn query_matches_any_area_and_all_words() {
+    fn query_matches_any_area_prefix_and_all_words() {
         let item = task("x", &["home"], TODAY);
         for (text, expected) in [
             ("", true),
             ("#home #work", true),
             ("#work", false),
+            ("#h", true),
+            ("#ho #w", true),
+            ("#HOM", true),
+            ("#homes", false),
+            ("#ome", false),
             ("TASK x", true),
             ("task missing", false),
             ("!task", true),
