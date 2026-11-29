@@ -1,6 +1,6 @@
 # Areas
 
-A plain-file database of tasks, ideas and projects tagged by area, with an Alfred 6 window on top.
+A plain-file database of tasks, ideas and projects tagged by area, with an Alfred 6 panel on top.
 
 ## Data
 
@@ -30,7 +30,7 @@ Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Ed
 - `due:YYYY-MM-DD`, `due:today`, `due:tomorrow`, `due:+3`
 - `!today` puts it straight on today's list
 
-The same `#area` and `!kind` markers filter the window: `#home #work` shows items in either area, plain words must all appear in the text.
+The same `#area` and `!kind` markers filter the panel: `#home #work` shows items in either area, plain words must all appear in the text.
 
 ## Alfred
 
@@ -65,14 +65,27 @@ Exports land in `<data folder>/export/`. If "PDF send command" is set in the con
 
 ## The helper
 
-`rust/` holds the `areas` binary that does all the work; the window only displays its output. The first launch compiles it with `cargo build --release` into Alfred's cache folder for this workflow, so Rust must be installed. It also works from a terminal:
+`rust/` holds the `areas` binary that does all the work; the panel only displays its answers. Rust must be installed: the first launch after an install or update compiles the helper with `cargo build --release` into Alfred's cache folder for this workflow, which takes about a minute. Until it is ready the list says so, and typing never starts a build, so Alfred stays responsive.
+
+`areas.alfredui/scripts/areas` is the wrapper every call goes through. It installs the built helper as `areas-<version>` by renaming a fresh copy into place, passes the helper's answer on only when it exited cleanly, and otherwise shows the reason in the panel's bottom line.
+
+The helper also works from a terminal:
 
 ```sh
 cd rust && cargo install --path .
 areas add "Call the bank #admin !today"
 areas list +today
 areas export org "#home #work"
-cargo test
 ```
 
 It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
+
+## Development
+
+```sh
+cd rust && cargo test
+```
+
+runs the unit tests of the helper and `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
+
+The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script.

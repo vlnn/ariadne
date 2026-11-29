@@ -1,26 +1,50 @@
 #!/bin/sh
-version=0.3.0
+version=0.3.1
 here=${0%/*}
 root=$here/../..
 build=${alfred_workflow_cache:-$root/.build}
 bin=$build/areas-$version
-advice="Could not build the Rust helper. Install Rust from rustup.rs, then try again."
 
-fail() {
-  case $1 in
-    ui) printf '{"update":{"ids":{"items":{"placeholder":"%s"},"notice":{"text":"%s","colour":"systemRedColor"}}}}\n' \
-      "$advice" "Build log: $build/build.log" ;;
-    *) echo "areas: cargo build failed, see $build/build.log" >&2
-      exit 1 ;;
-  esac
-  exit 0
+report() {
+  if [ "$1" = "ui" ]; then
+    printf '{"update":{"ids":{"items":{"placeholder":"%s"},"notice":{"text":"%s","colour":"systemRedColor"}}}}\n' "$2" "$3"
+    exit 0
+  fi
+  echo "areas: $2 $3" >&2
+  exit 1
+}
+
+compile() {
+  mkdir -p "$build"
+  PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+  "${areas_cargo:-cargo}" build --release --manifest-path "$root/rust/Cargo.toml" --target-dir "$build" >"$build/build.log" 2>&1 ||
+    report "$1" "Could not build the Rust helper. Install Rust from rustup.rs, then reopen." "Build log: $build/build.log"
+}
+
+# a copy renamed into place is a new file: writing over a binary macOS has already run gets it killed on launch
+place() {
+  cp "$build/release/areas" "$bin.$$" && mv -f "$bin.$$" "$bin" ||
+    report "$1" "Could not install the Rust helper." "Check that $build is writable"
 }
 
 if [ ! -x "$bin" ]; then
-  mkdir -p "$build"
-  PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-  cargo build --release --manifest-path "$root/rust/Cargo.toml" --target-dir "$build" >"$build/build.log" 2>&1 || fail "$1"
-  cp "$build/release/areas" "$bin" || fail "$1"
+  if [ "$1" = "ui" ] && [ "$2" != "start" ]; then
+    report ui "Compiling the helper, about a minute on the first launch…" "The list fills in when the helper is ready"
+  fi
+  compile "$1"
+  place "$1"
 fi
 
-exec "$bin" "$@"
+answer=$("$bin" "$@")
+status=$?
+if [ "$status" -eq 126 ] || [ "$status" -eq 127 ] || [ "$status" -eq 137 ]; then
+  compile "$1"
+  place "$1"
+  answer=$("$bin" "$@")
+  status=$?
+fi
+if [ "$status" -ne 0 ] && [ "$1" = "ui" ]; then
+  report ui "The helper stopped with status $status." "Run it by hand to see why: $bin ui start"
+fi
+[ -z "$answer" ] || printf '%s\n' "$answer"
+exit "$status"
