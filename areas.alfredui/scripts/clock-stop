@@ -1,3 +1,0 @@
-#!/bin/sh
-message=$("${0%/*}/areas" clock stop 2>&1)
-osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Areas"' -e 'end run' "$message"

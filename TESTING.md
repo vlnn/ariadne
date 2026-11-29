@@ -4,11 +4,12 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 ## Setup
 
-1. **Import** `Areas-0.5.0.alfredworkflow` over the old one. The configuration keeps your data folder.
-2. **First launch:** `areas` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
+0. **Rename:** this build is a new workflow called Ariadne. Delete the old Areas workflow in Alfred, and either move `~/areas` to `~/ariadne` or set **Data folder** to where your files are. With neither done, the panel says where the data still is.
+1. **Import** `Ariadne-0.6.0.alfredworkflow` over the old one. The configuration keeps your data folder.
+2. **First launch:** `ari` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
-3. **Reopen:** ⎋, then `areas` ↩. The list should be there at once.
+3. **Reopen:** ⎋, then `ari` ↩. The list should be there at once.
 
 ## Search
 
@@ -20,17 +21,17 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".
 6. **Selection:** ↑ ↓ move through the list while the cursor stays in the search line. The top of the right pane follows: text, areas, due date, status, and the keys for that row.
-7. **Launch with a filter:** close, then `areas #home` ↩. The line is pre-filled and the list filtered.
+7. **Launch with a filter:** close, then `ari #home` ↩. The line is pre-filled and the list filtered.
 
 ## Capture
 
 8. Type `Try the panel #test due:+2 !today`. The last row reads "Capture: Try the panel" with "new task in #test · due … · on today's list".
 9. ↓ to that row, ↩. The line clears, the bottom left says "Captured task “Try the panel” in #test", and `#test` appears among the areas on the right.
-10. `cap Loose thought` ↩ from Alfred's normal line posts a notification; `areas #inbox` then shows it.
+10. `cap Loose thought` ↩ from Alfred's normal line posts a notification; `ari #inbox` then shows it.
 
 ## Item menu (↩)
 
-11. `areas`, type `try`, ↩ on the item. The list becomes its actions: Start the clock, Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
+11. `ari`, type `try`, ↩ on the item. The list becomes its actions: Start the clock, Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
 12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⎋ closes the panel from anywhere, here too.
 13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
 14. ↩, ↓ ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
@@ -73,7 +74,15 @@ C6. Give the workflow's second hotkey a key, start something, press it outside A
 C7. Start an item, then mark it done from its menu: the clock stops with it.
 C8. `stats`: the right pane leads with TIME TODAY and TIME THIS WEEK per area; `stats #home` narrows them. An item's details in the right pane end with "h:mm today · h:mm in all".
 C9. `journal.edn` beside `items.edn` has one line per transition: `:item`, `:line` or `:stop`.
-C10. Terminal: `areas import-tally "<path to tally.db>"` reports how many transitions it read and linked; run again, the journal size does not change. `areas clock` prints what is running.
+C11. `time`, ↩: today's blocks, newest first, each "HH:MM–HH:MM · h:mm · task"; the right pane shows TIME BY AREA and TIME BY TASK. Type `week`: a BY DAY section appears; `week #home` narrows list and bars; `yesterday` and `2026-11-28` show those days.
+C12. ↩ on a block: four hint rows. Type `end ` and a time ten minutes before its end: the row reads "End … at … instead of …". ↩: back in the time view with the shorter block and the sentence at the bottom left.
+C13. On the same block type `start 00:01` (before the block in front of it): one row says why it cannot be done, and ↩ does nothing. `delete` then ↩ removes a block.
+C14. ⌃[ to the list, type `undo`: "Undo: Delete …". ↩ brings the block back; `undo` again takes back the earlier edit; a third time says "Nothing to undo".
+C15. Stop the clock and wait 15 minutes (or set the last `:stop` in `journal.edn` back by 20 minutes). `ari`: the first row reads "Unclaimed 0:20 since HH:MM". ↩ on an item: under "Start the clock" there is "Start the clock since HH:MM · the whole gap". Free text shows the same as a second start row.
+C16. With a gap again, type `lunch 10, chat 5, review`: one row "Claim since HH:MM" laying out the three parts. ↩ logs them, and review keeps running. `undo` takes the whole claim back. With something running, the same line says there is no unclaimed time to split.
+C17. Leave the panel open for a minute with the clock running: the right pane's first line advances.
+C18. ⇧↩ → PDF: the last section is "Time this week" with a line per area.
+C10. Terminal: `ariadne import-tally "<path to tally.db>"` reports how many transitions it read and linked; run again, the journal size does not change. `ariadne clock` prints what is running.
 
 ## Overview pane
 

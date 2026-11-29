@@ -5,7 +5,10 @@ use std::collections::BTreeSet;
 pub struct Overview<'a> {
     pub title: String,
     pub sections: Vec<(String, Vec<&'a Item>)>,
+    pub time: Vec<(String, String)>,
 }
+
+pub const TIME_HEADING: &str = "Time this week";
 
 fn section_areas(rows: &[Row], query: &Query) -> BTreeSet<String> {
     let listed = rows.iter().flat_map(|row| row.item.areas.iter());
@@ -19,7 +22,7 @@ fn section<'a>(area: String, rows: &[Row<'a>]) -> Option<(String, Vec<&'a Item>)
 
 pub fn overview<'a>(rows: &[Row<'a>], query: &Query, title: String) -> Overview<'a> {
     let areas = section_areas(rows, query);
-    Overview { title, sections: areas.into_iter().filter_map(|area| section(area, rows)).collect() }
+    Overview { title, sections: areas.into_iter().filter_map(|area| section(area, rows)).collect(), time: Vec::new() }
 }
 
 pub fn due_note(item: &Item) -> Option<String> {
@@ -41,6 +44,10 @@ fn markdown_line(item: &Item) -> String {
     }
 }
 
+fn time_lines(overview: &Overview) -> String {
+    overview.time.iter().map(|(area, span)| format!("- #{area} {span}\n")).collect()
+}
+
 pub fn markdown(overview: &Overview) -> String {
     let mut text = format!("# {}\n", overview.title);
     for (area, items) in &overview.sections {
@@ -49,6 +56,9 @@ pub fn markdown(overview: &Overview) -> String {
             text.push_str(&markdown_line(item));
             text.push('\n');
         }
+    }
+    if !overview.time.is_empty() {
+        text.push_str(&format!("\n## {TIME_HEADING}\n\n{}", time_lines(overview)));
     }
     text
 }
@@ -81,6 +91,9 @@ pub fn org(overview: &Overview) -> String {
     for (area, items) in &overview.sections {
         text.push_str(&format!("\n* {area}\n"));
         items.iter().for_each(|item| text.push_str(&org_entry(item)));
+    }
+    if !overview.time.is_empty() {
+        text.push_str(&format!("\n* {TIME_HEADING}\n{}", time_lines(overview)));
     }
     text
 }
@@ -134,6 +147,15 @@ mod tests {
         let items = sample();
         let expected = "# All open · 2026-11-29\n\n## admin\n\n- [ ] Pay bill (due 2026-12-01)\n- [x] File taxes\n\n## home\n\n- [ ] Pay bill (due 2026-12-01)\n- [ ] **Rebuild shed**\n- Moss wall _(idea)_\n";
         assert_eq!(markdown(&overview_of(&items, "")), expected, "markdown should render areas as sections of checkboxes");
+    }
+
+    #[test]
+    fn appends_time_per_area_when_there_is_any() {
+        let items = sample();
+        let mut overview = overview_of(&items, "#admin");
+        overview.time = vec![("admin".to_string(), "1:30".to_string())];
+        assert!(markdown(&overview).ends_with("\n## Time this week\n\n- #admin 1:30\n"), "markdown should end with the time section");
+        assert!(org(&overview).ends_with("\n* Time this week\n- #admin 1:30\n"), "org should end with the time section");
     }
 
     #[test]

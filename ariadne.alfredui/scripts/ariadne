@@ -1,33 +1,36 @@
 #!/bin/sh
-version=0.5.0
+version=0.6.0
 here=${0%/*}
 root=$here/../..
 build=${alfred_workflow_cache:-$root/.build}
-bin=$build/areas-$version
+bin=$build/ariadne-$version
 
 report() {
   if [ "$1" = "ui" ]; then
     printf '{"update":{"ids":{"items":{"placeholder":"%s"},"notice":{"text":"%s","colour":"systemRedColor"}}}}\n' "$2" "$3"
     exit 0
   fi
-  echo "areas: $2 $3" >&2
+  echo "ariadne: $2 $3" >&2
   exit 1
 }
 
 compile() {
   mkdir -p "$build"
   PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-  "${areas_cargo:-cargo}" build --release --manifest-path "$root/rust/Cargo.toml" --target-dir "$build" >"$build/build.log" 2>&1 ||
+  "${ariadne_cargo:-cargo}" build --release --manifest-path "$root/rust/Cargo.toml" --target-dir "$build" >"$build/build.log" 2>&1 ||
     report "$1" "Could not build the Rust helper. Install Rust from rustup.rs, then reopen." "Build log: $build/build.log"
 }
 
 # a copy renamed into place is a new file: writing over a binary macOS has already run gets it killed on launch
 place() {
-  cp "$build/release/areas" "$bin.$$" && mv -f "$bin.$$" "$bin" ||
+  cp "$build/release/ariadne" "$bin.$$" && mv -f "$bin.$$" "$bin" ||
     report "$1" "Could not install the Rust helper." "Check that $build is writable"
 }
 
 if [ ! -x "$bin" ]; then
+  if [ "$1" = "ui" ] && [ "$2" = "tick" ]; then
+    exit 0
+  fi
   if [ "$1" = "ui" ] && [ "$2" != "start" ]; then
     report ui "Compiling the helper, about a minute on the first launch…" "The list fills in when the helper is ready"
   fi

@@ -108,8 +108,14 @@ fn oldest_bars(items: &[&Item], today: NaiveDate) -> Vec<Bar> {
 }
 
 pub fn time_rows(key: &str, title: &str, totals: &BTreeMap<String, Duration>) -> Vec<Value> {
-    let bars = totals.iter().map(|(area, span)| Bar { name: format!("#{area}"), size: span.num_minutes().max(0) as usize, shown: crate::clock::hm(*span) });
+    let named = |area: &str| if area == crate::clock::UNTAGGED { area.to_string() } else { format!("#{area}") };
+    let bars = totals.iter().map(|(area, span)| Bar { name: named(area), size: span.num_minutes().max(0) as usize, shown: crate::clock::hm(*span) });
     section(key, title, bars.filter(|bar| bar.size > 0).collect())
+}
+
+pub fn span_rows(key: &str, title: &str, spans: &[(String, Duration)]) -> Vec<Value> {
+    let bars = spans.iter().map(|(name, span)| Bar { name: name.clone(), size: span.num_minutes().max(0) as usize, shown: crate::clock::hm(*span) });
+    section(key, title, bars.collect())
 }
 
 pub fn area_rows(items: &[&Item], today: NaiveDate) -> Vec<Value> {

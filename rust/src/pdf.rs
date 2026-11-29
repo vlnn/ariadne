@@ -1,5 +1,5 @@
 use crate::item::{Item, Kind, Status};
-use crate::render::{due_note, Overview};
+use crate::render::{due_note, Overview, TIME_HEADING};
 use printpdf::{IndirectFontRef, Line, Mm, PdfDocument, PdfLayerReference, Point};
 use std::fs::{self, File};
 use std::io::{BufWriter, Cursor};
@@ -67,6 +67,10 @@ fn blocks(overview: &Overview) -> Vec<Block> {
     for (area, items) in &overview.sections {
         blocks.push(Block { text: area.clone(), size: HEADING_SIZE, mark: None, space_before: 7.0 });
         blocks.extend(items.iter().map(|item| entry(item)));
+    }
+    if !overview.time.is_empty() {
+        blocks.push(Block { text: TIME_HEADING.to_string(), size: HEADING_SIZE, mark: None, space_before: 7.0 });
+        blocks.extend(overview.time.iter().map(|(area, span)| Block { text: format!("#{area}  ·  {span}"), size: BODY_SIZE, mark: None, space_before: 1.2 }));
     }
     blocks
 }

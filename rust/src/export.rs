@@ -40,7 +40,7 @@ pub fn write(dir: &Path, overview: &Overview, format: &str) -> Result<PathBuf, S
 
 fn send(command: &str, path: &Path) -> Result<String, String> {
     let script = format!("{command} \"$1\"");
-    let output = Command::new("/bin/sh").args(["-c", &script, "areas"]).arg(path).output();
+    let output = Command::new("/bin/sh").args(["-c", &script, "ariadne"]).arg(path).output();
     match output {
         Ok(output) if output.status.success() => Ok(format!("Sent {}", path.display())),
         Ok(output) => Err(format!("send command failed: {}", String::from_utf8_lossy(&output.stderr).trim())),
@@ -69,8 +69,8 @@ mod tests {
 
     #[test]
     fn writes_text_exports_under_the_export_folder() {
-        let dir = env::temp_dir().join(format!("areas-export-test-{}", std::process::id()));
-        let overview = Overview { title: "Open · 2026-11-29".into(), sections: Vec::new() };
+        let dir = env::temp_dir().join(format!("ariadne-export-test-{}", std::process::id()));
+        let overview = Overview { title: "Open · 2026-11-29".into(), sections: Vec::new(), time: Vec::new() };
         for (format, expected) in [("md", "# Open · 2026-11-29\n"), ("org", "#+TITLE: Open · 2026-11-29\n")] {
             let path = write(&dir, &overview, format).unwrap();
             assert_eq!(path, dir.join("export").join(format!("Open-2026-11-29.{format}")), "write should name the file after the title");

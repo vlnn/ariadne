@@ -79,7 +79,7 @@
                 },
                 {
                   "type": "script",
-                  "src": "scripts/areas",
+                  "src": "scripts/ariadne",
                   "args": [
                     "ui",
                     "enter",

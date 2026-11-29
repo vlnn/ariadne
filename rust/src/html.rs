@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn empty_views_say_so() {
-        let overview = Overview { title: "Board".into(), sections: Vec::new() };
+        let overview = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
         assert!(board(&overview, day(TODAY)).contains("No open items match."), "an empty board should say so");
         assert!(timeline(&[], &Query::default(), "Timeline", day(TODAY)).contains("Nothing done or due matches."), "an empty timeline should say so");
     }

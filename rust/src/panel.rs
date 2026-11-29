@@ -1,16 +1,20 @@
+use crate::amend;
 use crate::capture::{self, Draft};
 use crate::charts;
 use crate::clock;
 use crate::edit::{self, Patch};
+use crate::days::{self, Window};
 use crate::export::{self, Delivery};
+use crate::gaps;
 use crate::guide::{self, View};
 use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
-use crate::journal::Target;
+use crate::journal::{self, Block, Target, Transition};
 use crate::render;
 use crate::search::{self, Search};
 use crate::store::Store;
 use crate::timewords::{self, Typed};
+use crate::undo;
 use crate::view::Row;
 use chrono::{Days, Duration, NaiveDate};
 use serde_json::{json, Map, Value};
@@ -23,6 +27,15 @@ const EDIT_VIEW: &str = "edit:";
 const EDIT_ALL_VIEW: &str = "editall";
 const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
+const TIME_VIEW: &str = "time";
+const BLOCK_VIEW: &str = "block:";
+const UNDO: &str = "undo";
+const SPLIT: &str = "split";
+const CLAIM_LINE: &str = "claim-line";
+const BLOCK_HINT: &str = "start 11:30 · end 13:30 · delete · or new text for a free line · ⌃[ back";
+const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · then words, #area · ↩ edits a block · ⌃[ back";
+const BLOCK_KEYS: &str = "↩ edit this block\n⌃[ back to the list";
+const TASKS_SHOWN: usize = 8;
 const OPEN_VIEW: &str = "view:";
 const SAVE: &str = "save";
 const NOTHING: &str = "none";
@@ -194,6 +207,55 @@ fn start_row(store: &Store, typed: &Typed) -> Value {
     acting_row(START_LINE, "play.circle", &format!("Start the clock: {}", clock::name(&target, &store.items)), &note)
 }
 
+fn gap(store: &Store) -> Option<chrono::NaiveDateTime> {
+    gaps::since(&store.journal, store.today_window(), store.now)
+}
+
+fn gap_note(store: &Store, since: chrono::NaiveDateTime) -> String {
+    format!("the whole gap  ·  {}", clock::hm(store.now - since))
+}
+
+fn gap_row(store: &Store) -> Option<Value> {
+    let since = gap(store)?;
+    let title = format!("Unclaimed {} since {}", clock::hm(store.now - since), clock::clock_time(since));
+    let note = "type what you were doing: the row under Start claims the whole gap  ·  or split it: lunch 30, chat 15, review";
+    Some(entry_row(&entry(&format!("{NOTHING}:gap"), "hourglass", &title, note)))
+}
+
+fn claim_row(store: &Store, typed: &Typed) -> Option<Value> {
+    let since = gap(store).filter(|_| typed.at.is_none() && typed.problem.is_empty())?;
+    let target = clock::linked(&typed.line, &store.items);
+    let title = format!("Start the clock: {} since {}", clock::name(&target, &store.items), clock::clock_time(since));
+    Some(acting_row(CLAIM_LINE, "play.circle", &title, &gap_note(store, since)))
+}
+
+fn split_starts(store: &Store, parts: &[gaps::Part]) -> Result<Vec<(chrono::NaiveDateTime, String)>, String> {
+    let running = store.journal.running(store.now).map(|block| format!("{} is running, so there is no unclaimed time to split", clock::name(&block.target, &store.items)));
+    let since = gap(store).ok_or_else(|| running.unwrap_or_else(|| "There is no unclaimed time since a stop today".to_string()))?;
+    gaps::claim(parts, since, store.now)
+}
+
+fn split_row(store: &Store, parts: &[gaps::Part]) -> Value {
+    match split_starts(store, parts) {
+        Ok(starts) => acting_row(SPLIT, "rectangle.split.3x1", &format!("Claim since {}", clock::clock_time(starts[0].0)), &gaps::described(&starts)),
+        Err(problem) => entry_row(&entry(NOTHING, "rectangle.split.3x1", "Nothing to claim", &problem)),
+    }
+}
+
+fn undo_row(store: &Store) -> Value {
+    match undo::last(&store.journal.dir) {
+        Some(said) => acting_row(UNDO, "arrow.uturn.backward", &format!("Undo: {said}"), "takes back the last edit of a block or the last claim"),
+        None => entry_row(&entry(NOTHING, "arrow.uturn.backward", "Nothing to undo", "edits of blocks and claims can be taken back, newest first")),
+    }
+}
+
+fn special_rows(store: &Store, typed: &str) -> Option<Vec<Value>> {
+    if typed.trim() == UNDO {
+        return Some(vec![undo_row(store)]);
+    }
+    gaps::split(typed).map(|parts| vec![split_row(store, &parts)])
+}
+
 fn timed(store: &Store, raw: &str) -> Typed {
     let typed = timewords::parse(raw, store.now);
     if typed.line.is_empty() {
@@ -279,10 +341,16 @@ fn empty_note(search: &Search) -> &'static str {
 fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let clocked = timed(store, typed);
     let search = search::parse(&clocked.line);
+    if let Some(rows) = special_rows(store, typed) {
+        let mut ids = list_ids(rows, "");
+        ids.insert("status".into(), status("", QUIET));
+        return ids;
+    }
     let found = search::found(&store.items, &search, today);
     let at_home = search.flag.is_none() && search.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
     if at_home {
+        rows.extend(gap_row(store));
         rows.extend(running_row(store));
         rows.extend(previous_rows(store, today));
     }
@@ -295,6 +363,7 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     rows.extend(free_text.iter().map(capture_row));
     if free_text.is_some() && !known_line(store, &clocked.line) {
         rows.push(start_row(store, &clocked));
+        rows.extend(claim_row(store, &clocked));
     }
     let mut ids = list_ids(rows, empty_note(&search));
     ids.insert("status".into(), status(&format!("{} found  ·  {}", found.len(), search::describe(&search)), QUIET));
@@ -376,10 +445,15 @@ fn clock_entry(store: &Store, item: &Item, back: &str) -> Option<Entry> {
     item.is_open().then(|| entry(key, "play.circle", "Start the clock", &note))
 }
 
+fn claim_entry(store: &Store, item: &Item, back: &str) -> Option<Entry> {
+    let since = gap(store).filter(|_| item.is_open() && timed(store, back).at.is_none())?;
+    Some(entry("claim", "play.circle", &format!("Start the clock since {}", clock::clock_time(since)), &gap_note(store, since)))
+}
+
 fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec<Entry> {
     let own = |key, glyph, title| entry(key, glyph, title, &item.text);
     let picked = item.is_picked_for(today);
-    let mut entries: Vec<Entry> = clock_entry(store, item, back).into_iter().collect();
+    let mut entries: Vec<Entry> = clock_entry(store, item, back).into_iter().chain(claim_entry(store, item, back)).collect();
     if item.is_open() {
         entries.push(own("today", "sun.max", if picked { "Take off today's list" } else { "Put on today's list" }));
     }
@@ -483,15 +557,125 @@ fn concerned<'a>(store: &'a Store, search: &Search) -> Vec<&'a Item> {
     store.items.iter().filter(|item| item.status != Status::Dropped && search.query.matches(item)).collect()
 }
 
+fn wants(store: &Store, search: &Search, target: &Target) -> bool {
+    match target {
+        Target::Item(id) => store.items.iter().any(|item| item.id == *id && search.query.matches(item)),
+        Target::Line(line) => line_matches(search, line),
+        Target::Stop => false,
+    }
+}
+
+fn week_time(store: &Store, search: &Search) -> Vec<(String, String)> {
+    let wanted = |target: &Target| wants(store, search, target);
+    let totals = clock::by_area(&store.journal, &store.items, store.week_window(), store.now, &wanted);
+    totals.into_iter().filter(|(_, span)| *span > Duration::zero()).map(|(area, span)| (area, clock::hm(span))).collect()
+}
+
+fn windowed(store: &Store, filter: &str) -> (Window, String, String) {
+    let mut words = filter.split_whitespace();
+    let first = words.next().unwrap_or_default();
+    match days::asked(first, store.now, store.starts) {
+        Some((window, label)) => (window, label, words.collect::<Vec<_>>().join(" ")),
+        None => (store.today_window(), "today".to_string(), filter.trim().to_string()),
+    }
+}
+
+fn block_span(block: &Block, now: chrono::NaiveDateTime) -> String {
+    let end = block.end.map_or("now".to_string(), clock::clock_time);
+    format!("{}–{end}  ·  {}", clock::clock_time(block.start), clock::hm(block.length(now)))
+}
+
+fn block_row(store: &Store, block: &Block) -> Value {
+    let what = clock::name(&block.target, &store.items);
+    let areas = clock::areas_of(&block.target, &store.items).iter().map(|area| format!("#{area}")).collect::<Vec<_>>().join(" ");
+    let day = block.start.format("%a %-d %b").to_string();
+    let glyph = if block.end.is_none() { "play.circle.fill" } else { "clock" };
+    let mut row = entry_row(&entry(&format!("{BLOCK_VIEW}{}", journal::format_moment(block.at)), glyph, &format!("{}  ·  {what}", block_span(block, store.now)), &joined([Some(day), Some(areas)])));
+    row["d_title"] = json!(what);
+    row["d_keys"] = json!(BLOCK_KEYS);
+    row
+}
+
+fn by_task(store: &Store, blocks: &[Block]) -> Vec<(String, Duration)> {
+    let mut totals: Vec<(String, Duration)> = Vec::new();
+    for block in blocks {
+        let what = clock::name(&block.target, &store.items);
+        match totals.iter_mut().find(|(known, _)| *known == what) {
+            Some((_, total)) => *total += block.length(store.now),
+            None => totals.push((what, block.length(store.now))),
+        }
+    }
+    totals.sort_by_key(|(_, total)| std::cmp::Reverse(*total));
+    totals.truncate(TASKS_SHOWN);
+    totals
+}
+
+fn by_day(store: &Store, window: Window, wanted: &dyn Fn(&Target) -> bool) -> Vec<(String, Duration)> {
+    let total = |day: &Window| {
+        let blocks: Vec<Block> = store.journal.blocks_within(day.since, day.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
+        journal::spent(&blocks, store.now)
+    };
+    window.each_day().iter().map(|day| (day.day.format("%a %-d").to_string(), total(day))).collect()
+}
+
+fn time_sections(store: &Store, window: Window, blocks: &[Block], wanted: &dyn Fn(&Target) -> bool) -> Vec<Value> {
+    let areas = clock::by_area(&store.journal, &store.items, window, store.now, wanted);
+    let days = if window.days() > 1 { charts::span_rows("day", "BY DAY", &by_day(store, window, wanted)) } else { Vec::new() };
+    [charts::time_rows("time", "TIME BY AREA", &areas), charts::span_rows("task", "TIME BY TASK", &by_task(store, blocks)), days].concat()
+}
+
+fn time_ids(store: &Store, filter: &str) -> Ids {
+    let (window, label, rest) = windowed(store, filter);
+    let search = search::parse(&rest);
+    let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
+    let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
+    let rows = blocks.iter().rev().map(|block| block_row(store, block)).collect();
+    let mut ids = list_ids(rows, "Nothing was logged then");
+    ids.insert("areastats".into(), json!({ "data": { "src": time_sections(store, window, &blocks, &wanted) } }));
+    let total = clock::hm(journal::spent(&blocks, store.now));
+    ids.insert("status".into(), status(&format!("{} blocks  ·  {total}  ·  {label}", blocks.len()), QUIET));
+    ids
+}
+
+fn block_at(view: &str) -> Result<chrono::NaiveDateTime, String> {
+    journal::parse_moment(&view[BLOCK_VIEW.len()..]).ok_or_else(|| "That block is not in the journal any more".to_string())
+}
+
+fn hint_rows() -> Vec<Value> {
+    amend::HINTS.iter().enumerate().map(|(number, (title, note))| entry_row(&entry(&format!("{NOTHING}:{number}"), "pencil", title, note))).collect()
+}
+
+fn planned(store: &Store, view: &str, text: &str) -> Result<Option<amend::Plan>, String> {
+    let at = block_at(view)?;
+    match amend::parse(text, at) {
+        Some(change) => amend::plan(&store.journal, at, &change, store.now, &store.items).map(Some),
+        None => Ok(None),
+    }
+}
+
+fn block_ids(store: &Store, view: &str, text: &str) -> Ids {
+    let rows = match planned(store, view, text) {
+        Ok(Some(plan)) => vec![save_row(&plan.said, "↩ does it  ·  undo takes it back")],
+        Ok(None) => hint_rows(),
+        Err(problem) => vec![unsaveable("That cannot be done", &problem)],
+    };
+    let mut ids = list_ids(rows, "");
+    ids.insert("status".into(), status("Editing one block", QUIET));
+    ids
+}
+
+fn block_view(store: &Store, view: &str, back: &str) -> Value {
+    let mut ids = block_ids(store, view, "");
+    ids.insert("query".into(), json!({ "text": "", "placeholder": BLOCK_HINT }));
+    ids.insert("notice".into(), status("", "labelColor"));
+    action(view, back, ids)
+}
+
 fn stats_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     let (search, rows) = listed(store, filter, today);
     let summary = format!("{} listed  ·  Stats · {}", rows.len(), search::describe(&search));
     let mut ids = list_ids(rows, "Nothing matches");
-    let wanted = |target: &Target| match target {
-        Target::Item(id) => store.items.iter().any(|item| item.id == *id && search.query.matches(item)),
-        Target::Line(line) => line_matches(&search, line),
-        Target::Stop => false,
-    };
+    let wanted = |target: &Target| wants(store, &search, target);
     let today_time = clock::by_area(&store.journal, &store.items, store.today_window(), store.now, &wanted);
     let week_time = clock::by_area(&store.journal, &store.items, store.week_window(), store.now, &wanted);
     let sections = [charts::time_rows("time", "TIME TODAY", &today_time), charts::time_rows("week", "TIME THIS WEEK", &week_time), charts::stats_rows(&concerned(store, &search), today)].concat();
@@ -530,6 +714,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
     match name {
         HELP_VIEW => Ok(help_ids(filter)),
         STATS_VIEW => Ok(stats_ids(store, filter, today)),
+        TIME_VIEW => Ok(time_ids(store, filter)),
         "board" => Ok(board_ids(store, filter, today)),
         "timeline" => Ok(timeline_ids(store, filter, today)),
         other => Err(format!("unknown view {other:?}")),
@@ -538,7 +723,11 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
 
 fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result<Value, String> {
     let mut ids = view_ids(store, name, filter, today)?;
-    let hint = if name == HELP_VIEW { HELP_HINT } else { VIEW_HINT };
+    let hint = match name {
+        HELP_VIEW => HELP_HINT,
+        TIME_VIEW => TIME_HINT,
+        _ => VIEW_HINT,
+    };
     ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
     ids.insert("notice".into(), status("", "labelColor"));
     Ok(action(name, "", ids))
@@ -602,6 +791,7 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
         SEARCH_VIEW => Ok(search_ids(store, text, today)),
         EDIT_ALL_VIEW => Ok(edit_all_ids(store, spot.back, text, today)),
         view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(text, today)),
+        view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
         view if is_menu(view) => {
             let (entries, heading) = entries_of(store, view, spot.back, today)?;
             Ok(menu_ids(entries, text, &heading))
@@ -631,15 +821,28 @@ pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, Stri
     }
 }
 
+fn search_of(store: &Store, view: &str, typed: &str) -> String {
+    if view == TIME_VIEW {
+        windowed(store, typed).2
+    } else {
+        typed.replace('\n', "")
+    }
+}
+
 pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
-    let back = if takes_everything(spot.view) { spot.typed } else { spot.back };
-    menu_view(store, ALL_VIEW, back, today)
+    let back = if takes_everything(spot.view) { search_of(store, spot.view, spot.typed) } else { spot.back.to_string() };
+    menu_view(store, ALL_VIEW, &back, today)
+}
+
+pub fn tick(store: &Store) -> Value {
+    json!({ "update": { "ids": { "o_clock": { "text": clock::status(&store.journal, &store.items, store.today_window(), store.now) } } } })
 }
 
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
     match spot.view {
         SEARCH_VIEW => json!({ "finish": {} }),
-        view if takes_everything(view) => search_view(store, &spot.typed.replace('\n', ""), today, None),
+        view if view.starts_with(BLOCK_VIEW) => open_view(store, TIME_VIEW, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
+        view if takes_everything(view) => search_view(store, &search_of(store, view, spot.typed), today, None),
         _ => search_view(store, spot.back, today, None),
     }
 }
@@ -655,8 +858,7 @@ fn settle_clock(store: &mut Store) -> Result<(), String> {
     Ok(())
 }
 
-fn start_item(store: &mut Store, id: &str, back: &str, today: NaiveDate) -> Result<String, String> {
-    let at = timed(store, back).at;
+fn start_item(store: &mut Store, id: &str, at: Option<chrono::NaiveDateTime>, today: NaiveDate) -> Result<String, String> {
     store.find_mut(id)?.today = Some(today);
     store.save()?;
     clock::start(&mut store.journal, Target::Item(id.to_string()), at, store.now, &store.items)
@@ -665,6 +867,23 @@ fn start_item(store: &mut Store, id: &str, back: &str, today: NaiveDate) -> Resu
 fn start_line(store: &mut Store, line: &str, at: Option<chrono::NaiveDateTime>) -> Result<String, String> {
     let target = clock::linked(line, &store.items);
     clock::start(&mut store.journal, target, at, store.now, &store.items)
+}
+
+fn claim_split(store: &mut Store, typed: &str) -> Result<String, String> {
+    let parts = gaps::split(typed).ok_or("That is not a split")?;
+    let starts = split_starts(store, &parts)?;
+    let said = format!("Claim since {}: {}", clock::clock_time(starts[0].0), gaps::described(&starts));
+    let claimed = starts.iter().map(|(at, line)| Transition { at: *at, target: clock::linked(line, &store.items), logged: journal::to_the_minute(store.now) });
+    let all = store.journal.transitions.iter().cloned().chain(claimed).collect();
+    undo::apply(&mut store.journal, &said, journal::tidied(all)).map(|_| said)
+}
+
+fn amended(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let plan = planned(store, spot.view, &spot.typed.replace('\n', ""))?.ok_or("Type start, end, delete or a new name first")?;
+    undo::apply(&mut store.journal, &plan.said, plan.transitions)?;
+    let mut action = open_view(store, TIME_VIEW, spot.back, today)?;
+    action["update"]["ids"]["notice"] = status(&plan.said, "labelColor");
+    Ok(action)
 }
 
 fn stop_clock(store: &mut Store) -> Result<String, String> {
@@ -733,7 +952,8 @@ fn export_found(store: &Store, back: &str, format: &str, today: NaiveDate) -> Re
     let search = search::parse(back);
     let found = search::found(&store.items, &search, today);
     let title = format!("{} · {}", search::describe(&search), format_day(today));
-    let overview = render::overview(&found, &search.query, title);
+    let mut overview = render::overview(&found, &search.query, title);
+    overview.time = week_time(store, &search);
     export::deliver(export::write(&store.dir, &overview, format)?, format)
 }
 
@@ -769,8 +989,9 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
         "every" => menu_view(store, ALL_VIEW, spot.back, today),
         "copy" => copied(store, id, spot.back, today),
         "edit" => edit_view(store, id, spot.back, today),
-        "start" => {
-            let message = start_item(store, id, spot.back, today)?;
+        "start" | "claim" => {
+            let at = if spot.selected == "claim" { gap(store) } else { timed(store, spot.back).at };
+            let message = start_item(store, id, at, today)?;
             Ok(search_view(store, "", today, Some(&message)))
         }
         "stop" => {
@@ -837,6 +1058,12 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         "" => return Err(NOTHING_SELECTED.into()),
         CAPTURE => return captured(store, typed, today),
         CLOCK => stop_clock(store)?,
+        UNDO => undo::undo(&mut store.journal)?,
+        SPLIT => claim_split(store, typed)?,
+        CLAIM_LINE => {
+            let since = gap(store);
+            start_line(store, &clocked.line, since)?
+        }
         START_LINE => start_line(store, &clocked.line, clocked.at)?,
         line if line.starts_with(RESUME) => start_line(store, &line[RESUME.len()..], clocked.at)?,
         id => return menu_view(store, &format!("{ONE_VIEW}{id}"), typed, today),
@@ -852,6 +1079,8 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
     match spot.view {
         view if view != ALL_VIEW && spot.selected.starts_with(OPEN_VIEW) => open_view(store, &spot.selected[OPEN_VIEW.len()..], "", today),
         SEARCH_VIEW | STATS_VIEW => enter_in_list(store, spot, &typed, today),
+        TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
+        view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
         ALL_VIEW => pick_for_found(store, spot, today),
         EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
         view if view.starts_with(EDIT_VIEW) && spot.selected == SAVE => saved(store, &view[EDIT_VIEW.len()..], spot, today),
@@ -861,7 +1090,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
 }
 
 pub fn failure(message: &str) -> Value {
-    json!({ "update": { "ids": { "notice": status(message, "systemRedColor") } }, "sound": { "src": "Basso" } })
+    json!({ "update": { "ids": { "notice": status(message, "systemRedColor"), "items": { "placeholder": message } } }, "sound": { "src": "Basso" } })
 }
 
 #[cfg(test)]
@@ -881,7 +1110,7 @@ mod tests {
         idea.kind = Kind::Idea;
         let mut finished = task("finished", &["home"], "2026-11-02");
         finished.toggle_done(day("2026-11-27"));
-        let dir = std::env::temp_dir().join(format!("areas-panel-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ariadne-panel-{name}-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
@@ -990,7 +1219,7 @@ mod tests {
     fn shift_enter_opens_the_menu_for_everything_listed() {
         let store = store("shift");
         for action in [typed(&store, &spot("task\n", "tap", "", ""), day(TODAY)).unwrap(), all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
-            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline"];
+            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:time"];
             assert_eq!(uids(&action), expected, "⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
             assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⇧↩ should remember the search without the line break");
             assert_eq!(text_of(&action, "query"), "", "⇧↩ should clear the field, line break included");
@@ -1071,12 +1300,13 @@ mod tests {
         let mut store = store("help");
         let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
         let listed = uids(&action);
-        assert_eq!(listed.len(), guide::LINES.len() + 3, "help should list every guide line and the three views");
-        assert_eq!(&listed[listed.len() - 3..], ["view:stats", "view:board", "view:timeline"], "help should end with the views");
+        assert_eq!(listed.len(), guide::LINES.len() + 4, "help should list every guide line and the four views");
+        assert_eq!(&listed[listed.len() - 4..], ["view:stats", "view:board", "view:timeline", "view:time"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
         let narrowed = typed(&store, &spot("edit", "", "help", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&narrowed), ["none:7"], "typing in help should narrow its rows");
-        let inert = enter(&mut store, &spot("", "none:7", "help", ""), day(TODAY)).unwrap();
+        let edit_line = guide::LINES.iter().position(|(title, _)| *title == "Edit…").unwrap();
+        assert_eq!(uids(&narrowed), [format!("none:{edit_line}")], "typing in help should narrow its rows");
+        let inert = enter(&mut store, &spot("", "none:3", "help", ""), day(TODAY)).unwrap();
         assert_eq!(inert, json!({}), "↩ on a guide line should do nothing");
         let opened = enter(&mut store, &spot("", "view:board", "help", ""), day(TODAY)).unwrap();
         assert_eq!(opened["variables"], json!({ "view": "board", "back": "" }), "↩ on a view row in help should open it");
@@ -1297,7 +1527,7 @@ mod tests {
         let exact = typed(&store, &spot("Task Tap", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(row(&exact, START_LINE)["title.text"], "Start the clock: task tap", "a line that is an item's text should start that item");
         let known = typed(&store, &spot("mail", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&known), ["line:mail #work", CAPTURE, START_LINE], "a line logged before should be offered to resume");
+        assert_eq!(uids(&known), ["line:mail #work", CAPTURE, START_LINE, CLAIM_LINE], "a line logged before should be offered to resume, and the gap since the stop to be claimed");
         assert_eq!(row(&known, "line:mail #work")["meta.text"], "logged before  ·  from now  ·  0:30 today  ·  0:30 in all", "a resume row should show its time");
         let same = typed(&store, &spot("mail #work", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&same), ["line:mail #work", CAPTURE], "typing a known line whole should not offer to start it twice");
@@ -1317,6 +1547,121 @@ mod tests {
         assert_eq!(&overview[overview.len() - 3..], [pair("TIME TODAY", ""), pair("#home", "1:30"), pair("#work", "0:30")], "the overview should end with time per area today");
         let stats = titles(&open_view(&store, STATS_VIEW, "#home", day(TODAY)).unwrap());
         assert_eq!(&stats[..4], [pair("TIME TODAY", ""), pair("#home", "1:30"), pair("TIME THIS WEEK", ""), pair("#home", "1:30")], "stats should lead with time for what the filter lists");
+    }
+
+    fn day_of_work(name: &str) -> Store {
+        clocked(name, &[("09:00", line("mail #work")), ("10:00", item("tap")), ("11:00", Target::Stop), ("12:00", line("review #work")), ("13:00", Target::Stop)])
+    }
+
+    fn side(action: &Value) -> Vec<(String, String)> {
+        let rows = action["update"]["ids"]["areastats"]["data"]["src"].as_array().unwrap();
+        rows.iter().map(|row| (row["aname.text"].as_str().unwrap().to_string(), row["acount.text"].as_str().unwrap().to_string())).collect()
+    }
+
+    fn pair(name: &str, count: &str) -> (String, String) {
+        (name.to_string(), count.to_string())
+    }
+
+    #[test]
+    fn the_time_view_lists_blocks_newest_first_with_totals() {
+        let store = day_of_work("time");
+        let action = open_view(&store, TIME_VIEW, "", day(TODAY)).unwrap();
+        assert_eq!(uids(&action), ["block:2026-11-29T12:00", "block:2026-11-29T10:00", "block:2026-11-29T09:00"], "the time view should list today's blocks, newest first");
+        let newest = row(&action, "block:2026-11-29T12:00");
+        assert_eq!((newest["title.text"].as_str().unwrap(), newest["meta.text"].as_str().unwrap()), ("12:00–13:00  ·  1:00  ·  review #work", "Sun 29 Nov  ·  #work"), "a block row should show its span, length, task, day and areas");
+        assert_eq!(text_of(&action, "status"), "3 blocks  ·  3:00  ·  today", "the status should total the window");
+        let expected = [pair("TIME BY AREA", ""), pair("#home", "1:00"), pair("#work", "2:00"), pair("TIME BY TASK", ""), pair("mail #work", "1:00"), pair("task tap", "1:00"), pair("review #work", "1:00")];
+        assert_eq!(side(&action), expected, "the side pane should total time by area and by task");
+    }
+
+    #[test]
+    fn the_time_view_takes_a_window_word_and_a_filter() {
+        let store = day_of_work("window");
+        let week = typed(&store, &spot("week #work", "", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&week).len(), 2, "a filter should keep only matching blocks");
+        assert_eq!(text_of(&week, "status"), "2 blocks  ·  2:00  ·  this week", "the first word should pick the window");
+        let days: Vec<(String, String)> = side(&week).into_iter().skip_while(|(name, _)| name != "BY DAY").collect();
+        assert_eq!((days.len(), days.last().cloned()), (8, Some(pair("Sun 29", "2:00"))), "a range should add a line per day");
+        let yesterday = typed(&store, &spot("yesterday", "", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&yesterday), Vec::<String>::new(), "another day should list its own blocks only");
+        let left = leave(&store, &spot("week #work", "", TIME_VIEW, ""), day(TODAY));
+        assert_eq!(text_of(&left, "query"), "#work", "leaving should keep the filter and drop the window word");
+    }
+
+    #[test]
+    fn a_block_is_edited_from_the_time_view_and_the_edit_can_be_undone() {
+        let mut store = day_of_work("amend");
+        let before = store.journal.transitions.clone();
+        let opened = enter(&mut store, &spot("", "block:2026-11-29T10:00", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(opened["variables"], json!({ "view": "block:2026-11-29T10:00", "back": "" }), "↩ on a block should open its edit list");
+        assert_eq!(uids(&opened).len(), amend::HINTS.len(), "with nothing typed the edit list should show hints");
+        let preview = typed(&store, &spot("end 10:40", "", "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&preview, SAVE)["title.text"], "End task tap at 10:40 instead of 11:00", "typing should preview the edit");
+        let refused = typed(&store, &spot("start 08:00", "", "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&refused, NOTHING)["meta.text"], "mail #work starts at 09:00; this block cannot start before that", "an impossible edit should say why");
+        let done = enter(&mut store, &spot("end 10:40", SAVE, "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
+        assert_eq!((done["variables"].clone(), text_of(&done, "notice")), (json!({ "view": "time", "back": "" }), "End task tap at 10:40 instead of 11:00"), "saving should return to the time view and report");
+        assert_eq!(row(&done, "block:2026-11-29T10:00")["title.text"], "10:00–10:40  ·  0:40  ·  task tap", "the block should show its new end");
+        let offered = typed(&store, &spot("undo", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&offered, UNDO)["title.text"], "Undo: End task tap at 10:40 instead of 11:00", "undo should offer the last edit");
+        let undone = enter(&mut store, &spot("undo", UNDO, "", ""), day(TODAY)).unwrap();
+        assert_eq!((text_of(&undone, "notice"), store.journal.transitions.clone()), ("Undone: End task tap at 10:40 instead of 11:00", before), "undo should restore the journal");
+        let nothing = typed(&store, &spot("undo", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&nothing, NOTHING)["title.text"], "Nothing to undo", "with no edits left undo should say so");
+    }
+
+    #[test]
+    fn leaving_a_block_returns_to_the_time_view() {
+        let store = day_of_work("leaveblock");
+        let back = leave(&store, &spot("del", "", "block:2026-11-29T10:00", "week"), day(TODAY));
+        assert_eq!((back["variables"].clone(), text_of(&back, "query")), (json!({ "view": "time", "back": "" }), "week"), "going back from a block should reopen the time view with its filter");
+    }
+
+    #[test]
+    fn unclaimed_time_is_offered_on_the_home_list_and_on_start_rows() {
+        let mut store = day_of_work("gap");
+        let home = start(&store, "", day(TODAY));
+        assert_eq!(row(&home, "none:gap")["title.text"], "Unclaimed 2:00 since 13:00", "the home list should lead with the unclaimed time");
+        let free = typed(&store, &spot("design", "", "", ""), day(TODAY)).unwrap();
+        let claim = row(&free, CLAIM_LINE);
+        assert_eq!((claim["title.text"].as_str().unwrap(), claim["meta.text"].as_str().unwrap()), ("Start the clock: design since 13:00", "the whole gap  ·  2:00"), "free text should offer to claim the whole gap");
+        let menu = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&menu)[..2], ["start", "claim"], "an item's menu should offer the gap after Start");
+        enter(&mut store, &spot("", "claim", "one:tap", ""), day(TODAY)).unwrap();
+        let running = store.journal.running(store.now).unwrap();
+        assert_eq!((running.target, running.start.format("%H:%M").to_string()), (item("tap"), "13:00".to_string()), "claiming should start the item where the gap began");
+    }
+
+    #[test]
+    fn a_split_claims_the_gap_for_several_things() {
+        let mut store = day_of_work("split");
+        let offered = typed(&store, &spot("lunch 30, chat 25, task tap", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&offered), [SPLIT], "a comma should make the line a split and nothing else");
+        assert_eq!(row(&offered, SPLIT)["meta.text"], "lunch 13:00–13:30, chat 13:30–13:55, task tap from 13:55", "the split should be laid out before it is made");
+        let action = enter(&mut store, &spot("lunch 30, chat 25, task tap", SPLIT, "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&action, "notice"), "Claim since 13:00: lunch 13:00–13:30, chat 13:30–13:55, task tap from 13:55", "claiming should report the split");
+        assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(item("tap")), "the last part should keep running, linked to its item");
+        let too_long = typed(&store, &spot("a 3h, b", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&too_long, NOTHING)["meta.text"], "task tap is running, so there is no unclaimed time to split", "a split with something running should say there is no gap");
+        enter(&mut store, &spot("undo", UNDO, "", ""), day(TODAY)).unwrap();
+        assert_eq!(store.journal.running(store.now), None, "undo should take the whole claim back");
+        let over = typed(&store, &spot("a 3h, b", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&over, NOTHING)["meta.text"], "3:00 of parts is more than the 2:00 gap", "parts longer than the gap should be refused");
+    }
+
+    #[test]
+    fn the_tick_refreshes_only_the_clock_line() {
+        let store = clocked("tick", &[("14:20", item("tap"))]);
+        let action = tick(&store);
+        assert_eq!(action, json!({ "update": { "ids": { "o_clock": { "text": "▶ task tap · 0:40 since 14:20  ·  0:40 logged today" } } } }), "the tick should touch nothing but the clock line");
+    }
+
+    #[test]
+    fn exports_end_with_time_this_week() {
+        let mut store = day_of_work("exporttime");
+        enter(&mut store, &spot("", "md", "all", "#home"), day(TODAY)).unwrap();
+        let written = std::fs::read_to_string(store.dir.join("export").join("Open-home-2026-11-29.md")).unwrap();
+        assert!(written.ends_with("\n## Time this week\n\n- #home 1:00\n"), "an export should end with the week's time for what it lists:\n{written}");
     }
 
     #[test]

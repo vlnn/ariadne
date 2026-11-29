@@ -40,6 +40,7 @@ pub struct Transition {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Block {
+    pub at: NaiveDateTime,
     pub start: NaiveDateTime,
     pub end: Option<NaiveDateTime>,
     pub target: Target,
@@ -57,7 +58,7 @@ impl Block {
     fn clipped(&self, since: NaiveDateTime, until: NaiveDateTime, now: NaiveDateTime) -> Block {
         let still_open = self.end.is_none() && now < until;
         let end = if still_open { None } else { Some(self.end.unwrap_or(now).min(until)) };
-        Block { start: self.start.max(since), end, target: self.target.clone() }
+        Block { at: self.at, start: self.start.max(since), end, target: self.target.clone() }
     }
 }
 
@@ -92,7 +93,7 @@ fn text_of(value: &Edn) -> Result<String, String> {
     }
 }
 
-fn transition_of(form: &Edn) -> Result<Transition, String> {
+pub fn transition_of(form: &Edn) -> Result<Transition, String> {
     let Edn::Map(entries) = form else {
         return Err(format!("expected a transition map, found {form}"));
     };
@@ -118,7 +119,7 @@ fn target_entry(target: &Target) -> (Edn, Edn) {
     }
 }
 
-fn transition_form(transition: &Transition) -> Edn {
+pub fn transition_form(transition: &Transition) -> Edn {
     let at = (keyword("at"), string(&format_moment(transition.at)));
     let logged = (keyword("logged"), string(&format_moment(transition.logged)));
     Edn::Map(vec![at, target_entry(&transition.target), logged])
@@ -201,7 +202,7 @@ impl Journal {
     pub fn blocks(&self) -> Vec<Block> {
         let ends = self.transitions.iter().skip(1).map(|after| Some(after.at)).chain([None]);
         let pairs = self.transitions.iter().zip(ends).filter(|(change, _)| !change.target.is_stop());
-        pairs.map(|(change, end)| Block { start: change.at, end, target: change.target.clone() }).collect()
+        pairs.map(|(change, end)| Block { at: change.at, start: change.at, end, target: change.target.clone() }).collect()
     }
 
     pub fn blocks_within(&self, since: NaiveDateTime, until: NaiveDateTime, now: NaiveDateTime) -> Vec<Block> {
@@ -211,7 +212,7 @@ impl Journal {
 
     pub fn running(&self, now: NaiveDateTime) -> Option<Block> {
         let last = self.last_before(now).filter(|last| !last.target.is_stop())?;
-        Some(Block { start: last.at, end: None, target: last.target.clone() })
+        Some(Block { at: last.at, start: last.at, end: None, target: last.target.clone() })
     }
 
     pub fn last_task(&self, now: NaiveDateTime) -> Option<&Transition> {
@@ -283,7 +284,7 @@ mod tests {
         let journal = journal(&[("09:00", line("mail")), ("09:30", item("tap"))]);
         let blocks = journal.blocks();
         assert_eq!((blocks[0].start, blocks[0].end), (at("09:00"), Some(at("09:30"))), "a new start should end the block before it");
-        assert_eq!(journal.running(at("10:00")), Some(Block { start: at("09:30"), end: None, target: item("tap") }), "the last start should be running");
+        assert_eq!(journal.running(at("10:00")), Some(Block { at: at("09:30"), start: at("09:30"), end: None, target: item("tap") }), "the last start should be running");
     }
 
     #[test]

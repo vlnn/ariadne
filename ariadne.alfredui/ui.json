@@ -1,8 +1,17 @@
 {
-  "bundleid": "me.vlnn.areas.ui",
+  "bundleid": "me.vlnn.ariadne.ui",
   "log": {
     "level": "warning",
     "internal": true
+  },
+  "pulse": {
+    "src": "scripts/ariadne",
+    "args": [
+      "ui",
+      "tick"
+    ],
+    "interval": 30,
+    "intervalmode": "delay"
   },
   "variablesconfig": {
     "typed": {
@@ -15,7 +24,7 @@
     "back": {
       "default": ""
     },
-    "areas_dir": {
+    "ariadne_dir": {
       "src": "variable",
       "scriptenv": true
     },
@@ -37,7 +46,7 @@
     }
   },
   "window": {
-    "title": "Areas",
+    "title": "Ariadne",
     "size": {
       "width": 900,
       "height": 600
@@ -58,7 +67,7 @@
           ],
           "action": {
             "type": "script",
-            "src": "scripts/areas",
+            "src": "scripts/ariadne",
             "args": [
               "ui",
               "start",
@@ -93,7 +102,7 @@
           "shortcut": "⎋",
           "action": {
             "type": "script",
-            "src": "scripts/areas",
+            "src": "scripts/ariadne",
             "args": [
               "ui",
               "leave",
@@ -108,7 +117,7 @@
           "shortcut": "⌃[",
           "action": {
             "type": "script",
-            "src": "scripts/areas",
+            "src": "scripts/ariadne",
             "args": [
               "ui",
               "leave",
@@ -123,7 +132,7 @@
           "shortcut": "⌘.",
           "action": {
             "type": "script",
-            "src": "scripts/areas",
+            "src": "scripts/ariadne",
             "args": [
               "ui",
               "leave",

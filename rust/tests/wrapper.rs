@@ -7,8 +7,8 @@ const FAKE_CARGO: &str = r#"#!/bin/sh
 echo build >>"$FAKE_LOG"
 while [ "$1" != "--target-dir" ]; do shift; done
 mkdir -p "$2/release"
-printf '#!/bin/sh\necho "ran $*"\nexit ${FAKE_STATUS:-0}\n' >"$2/release/areas"
-chmod +x "$2/release/areas"
+printf '#!/bin/sh\necho "ran $*"\nexit ${FAKE_STATUS:-0}\n' >"$2/release/ariadne"
+chmod +x "$2/release/ariadne"
 exit ${FAKE_BUILD_STATUS:-0}
 "#;
 
@@ -18,7 +18,7 @@ struct Bench {
 
 impl Bench {
     fn new(name: &str) -> Bench {
-        let dir = std::env::temp_dir().join(format!("areas-wrapper-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ariadne-wrapper-{name}-{}", std::process::id()));
         fs::remove_dir_all(&dir).ok();
         fs::create_dir_all(&dir).unwrap();
         let cargo = dir.join("cargo");
@@ -32,9 +32,9 @@ impl Bench {
     }
 
     fn run(&self, args: &[&str], settings: &[(&str, &str)]) -> Output {
-        let wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join("../areas.alfredui/scripts/areas");
+        let wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ariadne.alfredui/scripts/ariadne");
         let mut command = Command::new(wrapper);
-        command.args(args).env("alfred_workflow_cache", self.cache()).env("areas_cargo", self.dir.join("cargo")).env("FAKE_LOG", self.dir.join("log"));
+        command.args(args).env("alfred_workflow_cache", self.cache()).env("ariadne_cargo", self.dir.join("cargo")).env("FAKE_LOG", self.dir.join("log"));
         command.envs(settings.iter().copied()).output().unwrap()
     }
 
@@ -43,12 +43,12 @@ impl Bench {
     }
 
     fn installed(&self) -> PathBuf {
-        self.cache().join(format!("areas-{}", env!("CARGO_PKG_VERSION")))
+        self.cache().join(format!("ariadne-{}", env!("CARGO_PKG_VERSION")))
     }
 
     fn leftovers(&self) -> Vec<String> {
         let names = fs::read_dir(self.cache()).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned());
-        names.filter(|name| name.starts_with("areas-") && *name != format!("areas-{}", env!("CARGO_PKG_VERSION"))).collect()
+        names.filter(|name| name.starts_with("ariadne-") && *name != format!("ariadne-{}", env!("CARGO_PKG_VERSION"))).collect()
     }
 }
 
@@ -70,7 +70,7 @@ fn builds_once_and_installs_under_the_crate_version() {
     assert_eq!(stdout(&first), "ran ui start", "the first start should build, then run the helper with its arguments");
     assert_eq!(stdout(&second), "ran ui typed tap", "later calls should run the installed helper");
     assert_eq!(bench.builds(), 1, "the helper should be built only while it is missing");
-    assert!(bench.installed().is_file(), "the helper should be installed as areas-<Cargo.toml version>");
+    assert!(bench.installed().is_file(), "the helper should be installed as ariadne-<Cargo.toml version>");
     assert_eq!(bench.leftovers(), Vec::<String>::new(), "installing should leave no temporary copies behind");
 }
 

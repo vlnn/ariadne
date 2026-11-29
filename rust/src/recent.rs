@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const ECHO_MILLIS: u128 = 400;
-const STAMP: &str = "areas-last-back";
+const STAMP: &str = "ariadne-last-back";
 
 pub fn is_echo(now: u128, last_back: Option<u128>) -> bool {
     last_back.is_some_and(|last| now.saturating_sub(last) < ECHO_MILLIS)

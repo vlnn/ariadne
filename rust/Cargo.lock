@@ -18,8 +18,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "areas"
-version = "0.5.0"
+name = "ariadne"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "printpdf",

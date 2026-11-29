@@ -1,10 +1,12 @@
-# Areas
+# Ariadne
+
+Formerly Areas. The thread through the labyrinth: what there is to do, what you are doing, and where the time went.
 
 A plain-file database of tasks, ideas and projects tagged by area, with an Alfred 6 panel on top.
 
 ## Data
 
-Everything lives in one file, `items.edn`, in the folder set in the workflow configuration (default `~/areas`). One item per line:
+Everything lives in one file, `items.edn`, in the folder set in the workflow configuration (default `~/ariadne`). One item per line:
 
 ```clojure
 [{:id "mx2889yj" :kind :task :status :open :text "Renew passport" :areas #{:admin} :created "2026-11-20" :due "2026-12-01"}
@@ -36,7 +38,7 @@ The same `#area` and `!kind` markers filter the panel, where `#` matches from th
 
 ## Alfred
 
-`areas` ↩ opens a panel inside Alfred: a search line, the list under it, and on the right the selected item above an overview of the whole collection (today, due, open, done this week, open items per area). Type `?` there for the built-in help.
+`ari` ↩ opens a panel inside Alfred: a search line, the list under it, and on the right the selected item above an overview of the whole collection (today, due, open, done this week, open items per area). Type `?` there for the built-in help.
 
 **The line only searches.** With nothing typed the list is today's open picks, then suggestions.
 
@@ -68,13 +70,29 @@ Time is logged by switching, as in tally: starting anything ends whatever was ru
 - **On anything else:** type it. Words that are no item end the list with "Start the clock: coffee"; a free line logged in the last 30 days is offered as "Resume: coffee". `#tags` on a free line count as areas. A line that is exactly an item's text starts that item.
 - **Back then:** a time or a span at the end of the line starts the clock in the past: `mail 14:30`, `coffee -20m`, `-1h30m long lunch`. It works on items too: search `tap 14:05`, ↩ ↩. A time that has not happened yet is refused.
 - **Stopping:** with nothing typed, the running task is the first row and ↩ on it stops it; the task before it is the second row, so switching back is two keys. The workflow also has a stop hotkey that works without opening the panel; Alfred clears hotkeys on import, so give it a key once.
-- **Seeing it:** the right pane shows what runs and how much is logged today, and time per area today under the open counts. `stats` leads with time today and this week for whatever its filter lists. An item's details show its time today and in all.
+- **Seeing it:** the right pane shows what runs and how much is logged today, refreshed every half minute while the panel is open, and time per area today under the open counts. PDF, Markdown and Org exports end with the week's time for the areas they list. `stats` leads with time today and this week for whatever its filter lists. An item's details show its time today and in all.
 
 The journal is `journal.edn` beside `items.edn`: one transition per line, either to an item (`:item "id"`), to a free line (`:line "coffee #break"`) or to nothing (`:stop true`). Blocks, totals and what is running are all read from that, so nothing stored can disagree with anything else. **Day starts at** in the configuration (default `00:00`) decides which day the small hours belong to, for the clock and for "today" alike.
 
-`areas import-tally /path/to/tally.db` copies tally's transitions into the journal, linking each line whose text is an item's to that item. It needs the `sqlite3` command that macOS ships, leaves tally.db untouched, and can be run again without doubling anything.
+`ariadne import-tally /path/to/tally.db` copies tally's transitions into the journal, linking each line whose text is an item's to that item. It needs the `sqlite3` command that macOS ships, leaves tally.db untouched, and can be run again without doubling anything.
 
-Still to come from tally: day and week views, editing blocks with undo, claiming unclaimed time, reminders, nudges and the menu bar.
+**Unclaimed time.** When nothing has run for 15 minutes since a stop today, the list starts with "Unclaimed 0:45 since 10:30". Then:
+
+- "Start the clock" on an item or a line means from now; the entry or row under it, "… since 10:30", claims the whole gap.
+- A comma makes the line a split that fills the gap in order: `lunch 30, hallway chat 25, review pr 212`. Every part but the last carries a length (`30`, `30m`, `1h`, `1h30m`); the last keeps running, so `review pr 212` is a name. Parts longer than the gap are refused, and so is a split while something runs. A part that is an item's text is logged on that item.
+
+**Editing blocks.** The `time` view lists blocks; ↩ on one opens its edit list, where what you type is the edit and the row says what it will do before you press ↩:
+
+```
+start 11:30       Start call at 11:30 instead of 11:05     later leaves the time untracked, earlier takes from what was before
+end 13:30         End call at 13:30 instead of 13:40       earlier leaves a gap, later moves the next start
+delete            Delete call · 13:10–13:40 becomes untracked
+inbox zero #work  Rename mail to inbox zero #work          free lines only; an item is renamed by editing the item
+```
+
+An edit that cannot be done (a start before the block in front, an end past the one after, a time that has not happened) is one row saying why. Type `undo` in the list and ↩ takes back the last edit or claim, then the one before; `undo.edn` keeps the last 30.
+
+Still to come from tally: reminders, nudges, the menu bar with its unclaimed counter, and tag aliases.
 
 ### Editing
 
@@ -92,10 +110,11 @@ Type the name of a view and it is a row: first when typed whole, after the match
 | `stats` | the list stays, and the right pane becomes bars for what is listed: open by area, by kind and by due date, done per week over six weeks, and the five oldest open items |
 | `board` | areas side by side as columns, each with its open items; today's picks and overdue items are marked |
 | `timeline` | weeks across (two back, this one, three ahead, plus Earlier and Later), areas down: what was done when and what is due when; undated items are counted beside the area |
+| `time` | the clock's blocks, newest first, with time by area and by task in the right pane; the first word of the line picks the window (`today`, `yesterday`, `week`, `lastweek`, `month`, `lastmonth` or a date, a range adding a line per day), the rest filters; ↩ on a block edits it |
 
-The same three are in the ⇧↩ menu as "Board of these", "Timeline of these" and "Stats of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
+The ⇧↩ menu has them as "Board of these", "Timeline of these", "Stats of these" and "Time of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
 
-`cap <line>` captures without opening the panel.
+`cap <line>` captures without opening the panel. The keyword `ari` and this one are both set in the configuration.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
 
@@ -103,23 +122,24 @@ Exports land in `<data folder>/export/`. If "PDF send command" is set in the con
 
 ## The helper
 
-`rust/` holds the `areas` binary that does all the work; the panel only displays its answers. Rust must be installed: the first launch after an install or update compiles the helper with `cargo build --release` into Alfred's cache folder for this workflow, which takes about a minute. Until it is ready the list says so, and typing never starts a build, so Alfred stays responsive.
+`rust/` holds the `ariadne` binary that does all the work; the panel only displays its answers. Rust must be installed: the first launch after an install or update compiles the helper with `cargo build --release` into Alfred's cache folder for this workflow, which takes about a minute. Until it is ready the list says so, and typing never starts a build, so Alfred stays responsive.
 
-`areas.alfredui/scripts/areas` is the wrapper every call goes through. It installs the built helper as `areas-<version>` by renaming a fresh copy into place, passes the helper's answer on only when it exited cleanly, and otherwise shows the reason in the panel's bottom line.
+`ariadne.alfredui/scripts/ariadne` is the wrapper every call goes through. It installs the built helper as `ariadne-<version>` by renaming a fresh copy into place, passes the helper's answer on only when it exited cleanly, and otherwise shows the reason in the panel's bottom line.
 
 The helper also works from a terminal:
 
 ```sh
 cd rust && cargo install --path .
-areas add "Call the bank #admin !today"
-areas list +today
-areas export org "#home #work"
-areas clock start mail "#work" 14:30
-areas clock
-areas clock stop
+ariadne add "Call the bank #admin !today"
+ariadne list +today
+ariadne export org "#home #work"
+ariadne clock start mail "#work" 14:30
+ariadne clock
+ariadne clock stop
+ariadne undo
 ```
 
-It reads `areas_dir`, `day_starts`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
+It reads `ariadne_dir`, `day_starts`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
 
 ## Development
 
@@ -129,4 +149,4 @@ cd rust && cargo test
 
 runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, and `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`). The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts) and `clock.rs` (start, stop, totals, the tally import).
+The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back) and `gaps.rs` (unclaimed time and splits).

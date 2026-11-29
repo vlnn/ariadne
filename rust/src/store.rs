@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FILE_NAME: &str = "items.edn";
-const DEFAULT_DIR: &str = "~/areas";
+const DEFAULT_DIR: &str = "~/ariadne";
 
 pub struct Store {
     pub dir: PathBuf,
@@ -22,8 +22,17 @@ pub struct Store {
 }
 
 pub fn data_dir() -> PathBuf {
-    let configured = env::var("areas_dir").ok().filter(|dir| !dir.trim().is_empty());
+    let configured = env::var("ariadne_dir").ok().filter(|dir| !dir.trim().is_empty());
     expand_home(configured.as_deref().unwrap_or(DEFAULT_DIR).trim())
+}
+
+fn stranded_in(dir: &Path, default_dir: &Path, old_dir: &Path) -> Option<String> {
+    let moved_on = dir != default_dir || dir.join(FILE_NAME).exists() || !old_dir.join(FILE_NAME).exists();
+    (!moved_on).then(|| format!("Your data is still in {}: move that folder to {}, or set the data folder in the workflow configuration", old_dir.display(), dir.display()))
+}
+
+pub fn stranded(dir: &Path) -> Option<String> {
+    stranded_in(dir, &expand_home(DEFAULT_DIR), &expand_home("~/areas"))
 }
 
 pub fn expand_home(path: &str) -> PathBuf {
@@ -126,7 +135,7 @@ mod tests {
     }
 
     fn scratch_dir(name: &str) -> PathBuf {
-        let dir = env::temp_dir().join(format!("areas-test-{name}-{}", millis_now()));
+        let dir = env::temp_dir().join(format!("ariadne-test-{name}-{}", millis_now()));
         fs::remove_dir_all(&dir).ok();
         dir
     }
@@ -173,9 +182,23 @@ mod tests {
     }
 
     #[test]
+    fn points_at_data_left_under_the_old_name() {
+        let home = scratch_dir("oldname");
+        let (old, new, custom) = (home.join("areas"), home.join("ariadne"), home.join("custom"));
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join(FILE_NAME), "[]").unwrap();
+        let warned = stranded_in(&new, &new, &old);
+        assert!(warned.is_some_and(|message| message.contains("still in")), "an empty default folder beside data under the old name should be pointed out");
+        assert_eq!(stranded_in(&custom, &new, &old), None, "a folder set by hand should pass");
+        fs::create_dir_all(&new).unwrap();
+        fs::write(new.join(FILE_NAME), "[]").unwrap();
+        assert_eq!(stranded_in(&new, &new, &old), None, "data already in place should pass");
+    }
+
+    #[test]
     fn expands_the_home_prefix() {
         let home = env::var("HOME").unwrap();
-        assert_eq!(expand_home("~/areas"), Path::new(&home).join("areas"), "expand_home should resolve ~/");
+        assert_eq!(expand_home("~/ariadne"), Path::new(&home).join("ariadne"), "expand_home should resolve ~/");
         assert_eq!(expand_home("/tmp/x"), PathBuf::from("/tmp/x"), "expand_home should leave absolute paths alone");
     }
 }

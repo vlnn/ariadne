@@ -4,16 +4,16 @@ use std::thread::sleep;
 use std::time::Duration;
 
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("areas-leave-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("ariadne-leave-{name}-{}", std::process::id()));
     std::fs::remove_dir_all(&dir).ok();
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
 fn leave(dir: &PathBuf, view: &str, back: &str, typed: &str) -> serde_json::Value {
-    let output = Command::new(env!("CARGO_BIN_EXE_areas"))
+    let output = Command::new(env!("CARGO_BIN_EXE_ariadne"))
         .args(["ui", "leave", view, back, typed])
-        .env("areas_dir", dir)
+        .env("ariadne_dir", dir)
         .env("alfred_workflow_cache", dir)
         .output()
         .unwrap();

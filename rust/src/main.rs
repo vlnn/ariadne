@@ -1,3 +1,4 @@
+mod amend;
 mod capture;
 mod charts;
 mod clock;
@@ -5,6 +6,7 @@ mod days;
 mod edit;
 mod edn;
 mod export;
+mod gaps;
 mod guide;
 mod html;
 mod item;
@@ -16,6 +18,7 @@ mod render;
 mod search;
 mod store;
 mod timewords;
+mod undo;
 mod view;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
@@ -27,19 +30,20 @@ use std::process::ExitCode;
 use store::Store;
 
 const USAGE: &str = "usage:
-  areas add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow !today>
-  areas list [search]
-  areas export <md|org|pdf> [search]
-  areas clock                      what is running and how much is logged today
-  areas clock start <line [14:30|-20m]>
-  areas clock stop
-  areas import-tally <path/to/tally.db>
+  ariadne add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow !today>
+  ariadne list [search]
+  ariadne export <md|org|pdf> [search]
+  ariadne clock                      what is running and how much is logged today
+  ariadne clock start <line [14:30|-20m]>
+  ariadne clock stop
+  ariadne undo                     take back the last edit of a block or the last claim
+  ariadne import-tally <path/to/tally.db>
 search: words, #area, !idea, !project, +today, +all, +sug, +done; empty lists today and suggestions";
 
 fn pinned_now() -> Option<NaiveDateTime> {
-    let moment = env::var("AREAS_NOW").ok().and_then(|text| journal::parse_moment(&text));
+    let moment = env::var("ARIADNE_NOW").ok().and_then(|text| journal::parse_moment(&text));
     let noon = NaiveTime::from_hms_opt(12, 0, 0).unwrap_or(NaiveTime::MIN);
-    let day = || env::var("AREAS_TODAY").ok().and_then(|text| item::parse_day(&text)).map(|day| day.and_time(noon));
+    let day = || env::var("ARIADNE_TODAY").ok().and_then(|text| item::parse_day(&text)).map(|day| day.and_time(noon));
     moment.or_else(day)
 }
 
@@ -49,7 +53,11 @@ fn now() -> NaiveDateTime {
 
 fn opened() -> Result<Store, String> {
     let starts = days::offset(&env::var("day_starts").unwrap_or_default());
-    Store::open(store::data_dir(), now(), starts)
+    let dir = store::data_dir();
+    match store::stranded(&dir) {
+        Some(message) => Err(message),
+        None => Store::open(dir, now(), starts),
+    }
 }
 
 fn clock_command(store: &mut Store, args: &[String]) -> Result<String, String> {
@@ -100,6 +108,7 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         "enter" => panel::enter(&mut store, &spot, today),
         "all" => panel::all(&store, &spot, today),
         "leave" => Ok(left(&store, args)),
+        "tick" => Ok(panel::tick(&store)),
         other => Err(format!("unknown ui action {other:?}")),
     }
 }
@@ -111,6 +120,7 @@ fn cli(args: &[String]) -> Result<String, String> {
     match arg(args, 0) {
         "add" => capture::record(&mut store, &rest(1), today),
         "clock" => clock_command(&mut store, &args[1..]),
+        "undo" => undo::undo(&mut store.journal),
         "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items),
         "list" => Ok(render::markdown(&overview(&store, &rest(1), today)).trim_end().to_string()),
         "export" => export::write(&store.dir, &overview(&store, &rest(2), today), arg(args, 1)).map(|path| path.display().to_string()),
