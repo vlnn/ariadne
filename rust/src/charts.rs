@@ -1,5 +1,5 @@
 use crate::item::{Item, Kind, Status};
-use chrono::{Datelike, Days, NaiveDate};
+use chrono::{Datelike, Days, Duration, NaiveDate};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -107,6 +107,11 @@ fn oldest_bars(items: &[&Item], today: NaiveDate) -> Vec<Bar> {
     open.iter().take(OLDEST).map(|item| Bar { name: item.text.clone(), size: age(item), shown: format!("{} d", age(item)) }).collect()
 }
 
+pub fn time_rows(key: &str, title: &str, totals: &BTreeMap<String, Duration>) -> Vec<Value> {
+    let bars = totals.iter().map(|(area, span)| Bar { name: format!("#{area}"), size: span.num_minutes().max(0) as usize, shown: crate::clock::hm(*span) });
+    section(key, title, bars.filter(|bar| bar.size > 0).collect())
+}
+
 pub fn area_rows(items: &[&Item], today: NaiveDate) -> Vec<Value> {
     section("area", "OPEN BY AREA", area_bars(items, today))
 }
@@ -194,6 +199,14 @@ mod tests {
         let oldest: Vec<(String, String)> = shown(&rows(), "old").into_iter().map(|(name, count, _)| (name, count)).collect();
         let expected = [("task overdue", "30 d"), ("task picked", "28 d"), ("task idea", "25 d"), ("task soon", "9 d")];
         assert_eq!(oldest, expected.map(|(name, count)| (name.to_string(), count.to_string())), "the oldest section should list open items by age");
+    }
+
+    #[test]
+    fn time_sections_show_hours_and_skip_empty_areas() {
+        let totals = BTreeMap::from([("home".to_string(), Duration::minutes(90)), ("work".to_string(), Duration::minutes(45)), ("idle".to_string(), Duration::zero())]);
+        let rows = time_rows("time", "TIME TODAY", &totals);
+        assert_eq!(shown(&rows, "time"), [triple("#home", "1:30", 1.0), triple("#work", "0:45", 0.5)], "time_rows should scale bars to the longest and show h:mm");
+        assert!(time_rows("time", "TIME TODAY", &BTreeMap::new()).is_empty(), "time_rows should be empty when nothing was logged");
     }
 
     #[test]

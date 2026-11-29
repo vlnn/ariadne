@@ -19,6 +19,8 @@ Everything lives in one file, `items.edn`, in the folder set in the workflow con
 | `:created`, `:due`, `:done` | `"YYYY-MM-DD"` |
 | `:today` | the day the item was picked for; it is on today's list while that day is today |
 
+Time lives in a second file, `journal.edn`; see "The clock" below.
+
 Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Edit the file by hand whenever you like.
 
 ## Capture syntax
@@ -51,21 +53,38 @@ When the line is plain text, the last row is **Capture: …** with a preview of 
 | Key | |
 |---|---|
 | ↑ ↓ | move through the list |
-| ↩ | menu for the selected item: put on / take off today's list, done / reopen, drop, edit, copy its text, everything listed… |
+| ↩ | menu for the selected item: start (or stop) the clock, put on / take off today's list, done / reopen, drop, edit, copy its text, everything listed… |
 | ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, then Edit all…, Copy their text, PDF / Markdown / Org exports, and the board, timeline and stats of exactly these items |
-| ⎋ (or ⌃[ or ⌘.) | from a menu or a view one step back to the list; from the list, close |
+| ⌃[ (or ⌘.) | from a menu, an edit, the help or a view one step back to the list |
+| ⎋ | closes the panel from anywhere; Alfred keeps this key to itself |
 
 In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line. The line's placeholder always says what typing does where you are.
 
+### The clock
+
+Time is logged by switching, as in tally: starting anything ends whatever was running, so there is no timer to remember.
+
+- **On an item:** ↩ ↩. "Start the clock" is the first entry of an item's menu and says what it will end (`from now · ends mail at 15:00`). Starting also puts the item on today's list. On the running item the first entry is "Stop the clock". Marking the running item done or dropping it stops the clock too.
+- **On anything else:** type it. Words that are no item end the list with "Start the clock: coffee"; a free line logged in the last 30 days is offered as "Resume: coffee". `#tags` on a free line count as areas. A line that is exactly an item's text starts that item.
+- **Back then:** a time or a span at the end of the line starts the clock in the past: `mail 14:30`, `coffee -20m`, `-1h30m long lunch`. It works on items too: search `tap 14:05`, ↩ ↩. A time that has not happened yet is refused.
+- **Stopping:** with nothing typed, the running task is the first row and ↩ on it stops it; the task before it is the second row, so switching back is two keys. The workflow also has a stop hotkey that works without opening the panel; Alfred clears hotkeys on import, so give it a key once.
+- **Seeing it:** the right pane shows what runs and how much is logged today, and time per area today under the open counts. `stats` leads with time today and this week for whatever its filter lists. An item's details show its time today and in all.
+
+The journal is `journal.edn` beside `items.edn`: one transition per line, either to an item (`:item "id"`), to a free line (`:line "coffee #break"`) or to nothing (`:stop true`). Blocks, totals and what is running are all read from that, so nothing stored can disagree with anything else. **Day starts at** in the configuration (default `00:00`) decides which day the small hours belong to, for the clock and for "today" alike.
+
+`areas import-tally /path/to/tally.db` copies tally's transitions into the journal, linking each line whose text is an item's to that item. It needs the `sqlite3` command that macOS ships, leaves tally.db untouched, and can be run again without doubling anything.
+
+Still to come from tally: day and week views, editing blocks with undo, claiming unclaimed time, reminders, nudges and the menu bar.
+
 ### Editing
 
-**Edit…** in an item's menu brings the item into the line as it would be captured: `Fix tap #home !project due:2026-12-04 !today`. Change anything, ↩ saves, ⎋ cancels. What is not in the line is removed: no `due:` means no due date, no `#area` means the inbox.
+**Edit…** in an item's menu brings the item into the line as it would be captured: `Fix tap #home !project due:2026-12-04 !today`. Change anything, ↩ saves, ⌃[ cancels. What is not in the line is removed: no `due:` means no due date, no `#area` means the inbox.
 
 **Edit all…** in the ⇧↩ menu takes a change instead of a whole item, applied to everything listed: `#area` adds an area, `-#area` removes one, `!idea` / `!project` / `!task` set the kind, `due:+3` or `due:2026-12-24` set the due date, `due:none` clears it, `!today` puts them on today's list. The row under the line says what will change on how many items before you press ↩. So "list all ideas and move some": `!idea`, ⇧↩, Edit all…, `#someday -#inbox`.
 
 ### Views
 
-Type the name of a view and it is a row: first when typed whole, after the matching items when typed roughly. ↩ opens it; inside, the line filters what it shows, and ⎋ returns to the list with that filter.
+Type the name of a view and it is a row: first when typed whole, after the matching items when typed roughly. ↩ opens it; inside, the line filters what it shows, and ⌃[ returns to the list with that filter.
 
 | View | Shows |
 |---|---|
@@ -95,9 +114,12 @@ cd rust && cargo install --path .
 areas add "Call the bank #admin !today"
 areas list +today
 areas export org "#home #work"
+areas clock start mail "#work" 14:30
+areas clock
+areas clock stop
 ```
 
-It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
+It reads `areas_dir`, `day_starts`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
 
 ## Development
 
@@ -105,6 +127,6 @@ It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environm
 cd rust && cargo test
 ```
 
-runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, and `tests/leave.rs`, which checks what ⎋ does through the built helper. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
+runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, and `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`). The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help.
+The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts) and `clock.rs` (start, stop, totals, the tally import).

@@ -1,20 +1,24 @@
 mod capture;
 mod charts;
+mod clock;
+mod days;
 mod edit;
 mod edn;
 mod export;
 mod guide;
 mod html;
 mod item;
+mod journal;
 mod panel;
 mod pdf;
 mod recent;
 mod render;
 mod search;
 mod store;
+mod timewords;
 mod view;
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use panel::Spot;
 use render::Overview;
 use serde_json::Value;
@@ -26,11 +30,42 @@ const USAGE: &str = "usage:
   areas add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow !today>
   areas list [search]
   areas export <md|org|pdf> [search]
+  areas clock                      what is running and how much is logged today
+  areas clock start <line [14:30|-20m]>
+  areas clock stop
+  areas import-tally <path/to/tally.db>
 search: words, #area, !idea, !project, +today, +all, +sug, +done; empty lists today and suggestions";
 
-fn today() -> NaiveDate {
-    let pinned = env::var("AREAS_TODAY").ok().and_then(|text| item::parse_day(&text));
-    pinned.unwrap_or_else(|| chrono::Local::now().date_naive())
+fn pinned_now() -> Option<NaiveDateTime> {
+    let moment = env::var("AREAS_NOW").ok().and_then(|text| journal::parse_moment(&text));
+    let noon = NaiveTime::from_hms_opt(12, 0, 0).unwrap_or(NaiveTime::MIN);
+    let day = || env::var("AREAS_TODAY").ok().and_then(|text| item::parse_day(&text)).map(|day| day.and_time(noon));
+    moment.or_else(day)
+}
+
+fn now() -> NaiveDateTime {
+    pinned_now().unwrap_or_else(|| chrono::Local::now().naive_local())
+}
+
+fn opened() -> Result<Store, String> {
+    let starts = days::offset(&env::var("day_starts").unwrap_or_default());
+    Store::open(store::data_dir(), now(), starts)
+}
+
+fn clock_command(store: &mut Store, args: &[String]) -> Result<String, String> {
+    let line = args.get(1..).unwrap_or_default().join(" ");
+    match arg(args, 0) {
+        "" => Ok(clock::status(&store.journal, &store.items, store.today_window(), store.now)),
+        "stop" => clock::stop(&mut store.journal, store.now, &store.items),
+        "start" => {
+            let typed = timewords::parse(&line, store.now);
+            if !typed.problem.is_empty() || typed.line.is_empty() {
+                return Err(if typed.problem.is_empty() { timewords::NEEDS_TEXT.to_string() } else { typed.problem });
+            }
+            clock::start(&mut store.journal, clock::linked(&typed.line, &store.items), typed.at, store.now, &store.items)
+        }
+        other => Err(format!("unknown clock command {other:?}")),
+    }
 }
 
 fn arg(args: &[String], index: usize) -> &str {
@@ -52,29 +87,33 @@ fn left(store: &Store, args: &[String]) -> Value {
     if !spot.view.is_empty() {
         recent::note_back();
     }
-    panel::leave(store, &spot, today())
+    panel::leave(store, &spot, store.today())
 }
 
 fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
-    let mut store = Store::open(store::data_dir())?;
+    let mut store = opened()?;
+    let today = store.today();
     let spot = Spot { typed: arg(args, 0), selected: arg(args, 1), view: arg(args, 2), back: arg(args, 3) };
     match verb {
-        "start" => Ok(panel::start(&store, spot.typed, today())),
-        "typed" => panel::typed(&store, &spot, today()),
-        "enter" => panel::enter(&mut store, &spot, today()),
-        "all" => panel::all(&store, &spot, today()),
+        "start" => Ok(panel::start(&store, spot.typed, today)),
+        "typed" => panel::typed(&store, &spot, today),
+        "enter" => panel::enter(&mut store, &spot, today),
+        "all" => panel::all(&store, &spot, today),
         "leave" => Ok(left(&store, args)),
         other => Err(format!("unknown ui action {other:?}")),
     }
 }
 
 fn cli(args: &[String]) -> Result<String, String> {
-    let mut store = Store::open(store::data_dir())?;
+    let mut store = opened()?;
+    let today = store.today();
     let rest = |from: usize| args.get(from..).unwrap_or_default().join(" ");
     match arg(args, 0) {
-        "add" => capture::record(&mut store, &rest(1), today()),
-        "list" => Ok(render::markdown(&overview(&store, &rest(1), today())).trim_end().to_string()),
-        "export" => export::write(&store.dir, &overview(&store, &rest(2), today()), arg(args, 1)).map(|path| path.display().to_string()),
+        "add" => capture::record(&mut store, &rest(1), today),
+        "clock" => clock_command(&mut store, &args[1..]),
+        "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items),
+        "list" => Ok(render::markdown(&overview(&store, &rest(1), today)).trim_end().to_string()),
+        "export" => export::write(&store.dir, &overview(&store, &rest(2), today), arg(args, 1)).map(|path| path.display().to_string()),
         _ => Err(USAGE.into()),
     }
 }

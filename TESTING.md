@@ -1,10 +1,10 @@
 # First-session test
 
-Run in order; each step sets up the next. About fifteen minutes. `cargo test` in `rust/` covers the helper and the wrapper script; this list covers what only Alfred can show.
+Run in order; each step sets up the next. About twenty minutes. `cargo test` in `rust/` covers the helper and the wrapper script; this list covers what only Alfred can show.
 
 ## Setup
 
-1. **Import** `Areas-0.4.1.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Areas-0.5.0.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `areas` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -30,10 +30,10 @@ Run in order; each step sets up the next. About fifteen minutes. `cargo test` in
 
 ## Item menu (↩)
 
-11. `areas`, type `try`, ↩ on the item. The list becomes its actions: Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
-12. Type `dr`: only Drop remains. ⎋: back to the list with `try` in the line again, and the panel stays open. A second ⎋ a moment later closes it. If ⎋ closes the panel from the menu, check that ⌃[ goes back and note it.
-13. ↩ ↩ (the first entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
-14. ↩, ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
+11. `areas`, type `try`, ↩ on the item. The list becomes its actions: Start the clock, Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
+12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⎋ closes the panel from anywhere, here too.
+13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
+14. ↩, ↓ ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
 15. ↩, Copy its text, then paste somewhere: the item's text.
 
 ## Menu for everything listed (⇧↩)
@@ -48,19 +48,32 @@ Run in order; each step sets up the next. About fifteen minutes. `cargo test` in
 ## Editing
 
 22. ↩ on an item, Edit…. The line holds the item, e.g. `Try the panel #test due:2026-12-01`; the only row reads "Save: Try the panel".
-23. Change the text, add `#extra`, delete the `due:` word. The row previews "task in #extra #test". ↩: bottom left says "Saved: …", and the list shows the new text, both areas, no due date. ⎋ instead of ↩ changes nothing.
+23. Change the text, add `#extra`, delete the `due:` word. The row previews "task in #extra #test". ↩: bottom left says "Saved: …", and the list shows the new text, both areas, no due date. ⌃[ instead of ↩ changes nothing.
 24. Delete all the text in an edit: the row says "Nothing to save yet" and ↩ does nothing.
 25. `!idea`, ⇧↩, Edit all…. The row asks what to change. Type `#someday -#inbox due:none`: it reads "Change N items" with "add #someday · remove #inbox · clear the due date". ↩, then check `#someday` lists them and `items.edn` shows the new areas.
 26. ⇧↩, Copy their text, paste somewhere: one line per listed item.
 
 ## Help and views
 
-27. Type `?`: one row, Help. ↩: the guide lines, then Stats, Board, Timeline. Type `edit`: only the Edit… line remains. ⎋ returns to the search.
+27. Type `?`: one row, Help. ↩: the guide lines, then Stats, Board, Timeline. Type `edit`: only the Edit… line remains. ⌃[ returns to the list.
 28. Type `sta`: Stats is offered after any matching items. Type `stats`: it is the first row. ↩: the list shows every open item and the right pane fills with OPEN BY AREA, OPEN BY KIND, OPEN BY DUE DATE, DONE PER WEEK, OLDEST OPEN. Type `#home`: list and bars narrow together. ↩ on an item still opens its menu.
-29. Type `board`, ↩: the list is replaced by one column per area with its open items; overdue dates are red, today's picks have a sun. Type `#w`: only the areas starting with w remain. ⎋: back to the list, with `#w` still in the line.
+29. Type `board`, ↩: the list is replaced by one column per area with its open items; overdue dates are red, today's picks have a sun. Type `#w`: only the areas starting with w remain. ⌃[: back to the list, with `#w` still in the line.
 30. Type `timeline`, ↩: weeks across with this week tinted, areas down, finished items ticked in green, overdue in red, "N undated" beside an area. ⇧↩ there opens the menu for those items.
 31. `#home`, ⇧↩, "Board of these": the board opens already filtered to `#home`.
 32. Things to judge by eye: the web view's background against Alfred's theme, whether the list shows through or flickers when a view opens or closes, and whether heading rows in the stats pane look like headings.
+
+## The clock
+
+C1. ↩ ↩ on an item. Bottom left: "… from HH:MM". The list returns to its start with a first row "▶ …" that counts up, the item carries "today", and the right pane's first line reads "▶ … since HH:MM · 0:00 logged today".
+C2. ↩ ↩ on another item: the first row changes to it, and the one before is the second row with "the clock was on it from HH:MM". ↩ ↩ on that second row switches back.
+C3. Type `coffee #break -20m`: the last row reads "Start the clock: coffee #break" with "from HH:MM · ends …" twenty minutes ago. ↩ starts it. Type `coffee` later: "Resume: coffee #break" is offered with its time today.
+C4. Search an item with a time, `try 9:05`, ↩: the first entry says "from 09:05". With a time still ahead (`try 23:59`) it says that time has not happened yet and ↩ does nothing.
+C5. With nothing typed, ↩ on the "▶" row: "Stopped … · h:mm", and the right pane says "Nothing running".
+C6. Give the workflow's second hotkey a key, start something, press it outside Alfred: a notification says what stopped.
+C7. Start an item, then mark it done from its menu: the clock stops with it.
+C8. `stats`: the right pane leads with TIME TODAY and TIME THIS WEEK per area; `stats #home` narrows them. An item's details in the right pane end with "h:mm today · h:mm in all".
+C9. `journal.edn` beside `items.edn` has one line per transition: `:item`, `:line` or `:stop`.
+C10. Terminal: `areas import-tally "<path to tally.db>"` reports how many transitions it read and linked; run again, the journal size does not change. `areas clock` prints what is running.
 
 ## Overview pane
 

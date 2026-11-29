@@ -1,7 +1,9 @@
 use crate::capture::Draft;
 use crate::edn::{self, Edn};
+use crate::days::{self, Window};
 use crate::item::Item;
-use chrono::NaiveDate;
+use crate::journal::Journal;
+use chrono::{Duration, NaiveDate, NaiveDateTime};
 use std::env;
 use std::fs;
 use std::io::ErrorKind;
@@ -14,6 +16,9 @@ const DEFAULT_DIR: &str = "~/areas";
 pub struct Store {
     pub dir: PathBuf,
     pub items: Vec<Item>,
+    pub journal: Journal,
+    pub now: NaiveDateTime,
+    pub starts: Duration,
 }
 
 pub fn data_dir() -> PathBuf {
@@ -56,14 +61,27 @@ fn millis_now() -> u128 {
 }
 
 impl Store {
-    pub fn open(dir: PathBuf) -> Result<Store, String> {
+    pub fn open(dir: PathBuf, now: NaiveDateTime, starts: Duration) -> Result<Store, String> {
         let path = dir.join(FILE_NAME);
         let items = match fs::read_to_string(&path) {
             Ok(source) => parse_items(&source).map_err(|error| format!("{}: {error}", path.display()))?,
             Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
             Err(error) => return Err(format!("{}: {error}", path.display())),
         };
-        Ok(Store { dir, items })
+        let journal = Journal::open(&dir)?;
+        Ok(Store { dir, items, journal, now, starts })
+    }
+
+    pub fn today(&self) -> NaiveDate {
+        days::day_of(self.now, self.starts)
+    }
+
+    pub fn today_window(&self) -> Window {
+        days::today(self.now, self.starts)
+    }
+
+    pub fn week_window(&self) -> Window {
+        days::week(self.now, self.starts)
     }
 
     pub fn path(&self) -> PathBuf {
@@ -103,6 +121,10 @@ mod tests {
     use crate::capture;
     use crate::item::fixtures::day;
 
+    fn open_at(dir: PathBuf) -> Result<Store, String> {
+        Store::open(dir, day("2026-11-29").and_hms_opt(15, 0, 0).unwrap(), Duration::zero())
+    }
+
     fn scratch_dir(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("areas-test-{name}-{}", millis_now()));
         fs::remove_dir_all(&dir).ok();
@@ -111,18 +133,18 @@ mod tests {
 
     #[test]
     fn opens_a_missing_file_as_empty() {
-        let store = Store::open(scratch_dir("missing")).unwrap();
+        let store = open_at(scratch_dir("missing")).unwrap();
         assert!(store.items.is_empty(), "open should treat a missing file as an empty database");
     }
 
     #[test]
     fn saves_and_reloads_items_with_distinct_ids() {
-        let mut store = Store::open(scratch_dir("reload")).unwrap();
+        let mut store = open_at(scratch_dir("reload")).unwrap();
         for line in ["first #home", "second #work due:+1"] {
             store.add(capture::parse(line, day("2026-11-29")), day("2026-11-29"));
         }
         store.save().unwrap();
-        let reloaded = Store::open(store.dir.clone()).unwrap();
+        let reloaded = open_at(store.dir.clone()).unwrap();
         assert_eq!(reloaded.items, store.items, "open should read back what save wrote");
         assert_ne!(store.items[0].id, store.items[1].id, "add should give every item its own id");
     }
@@ -132,8 +154,16 @@ mod tests {
         let dir = scratch_dir("broken");
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(FILE_NAME), "[{:id 1}]").unwrap();
-        let error = Store::open(dir).err().unwrap_or_default();
+        let error = open_at(dir).err().unwrap_or_default();
         assert!(error.contains(FILE_NAME), "open should name the broken file, got {error:?}");
+    }
+
+    #[test]
+    fn the_day_follows_when_it_starts() {
+        let mut store = open_at(scratch_dir("daystart")).unwrap();
+        store.now = day("2026-11-29").and_hms_opt(1, 30, 0).unwrap();
+        store.starts = Duration::hours(4);
+        assert_eq!(store.today(), day("2026-11-28"), "today should be the evening before while the day has not started");
     }
 
     #[test]

@@ -12,7 +12,7 @@ pub const VIEWS: [View; 4] = [
     View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
 ];
 
-pub const LINES: [(&str, &str); 10] = [
+pub const LINES: [(&str, &str); 13] = [
     ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
     ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
     ("!idea  !project  !task", "only that kind"),
@@ -21,7 +21,10 @@ pub const LINES: [(&str, &str); 10] = [
     ("↩ on an item", "a menu of what can be done with it: today, done, drop, copy, edit"),
     ("⇧↩ or ⌘⇧↩", "the same menu for everything listed, plus exports and the board, timeline and stats of just those"),
     ("Edit…", "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none"),
-    ("⎋", "back to the search from a list such as this one · in the search, closes · ⌃[ and ⌘. do the same"),
+    ("Start the clock", "first in an item's menu, so ↩ ↩ starts it and ends whatever was running · it also goes on today's list"),
+    ("Words that are no item", "the last rows start the clock on them as a free line, or resume one logged before · #tags count as areas"),
+    ("mail 14:30 · coffee -20m", "a time or a span at the end of the line starts the clock back then · ↩ on the running row stops it"),
+    ("⌃[", "one step back to the list from a menu, an edit, the help or a view · ⎋ always closes the panel"),
     ("stats, board, timeline, help or ?", "type one and it is a row; ↩ opens it"),
 ];
 

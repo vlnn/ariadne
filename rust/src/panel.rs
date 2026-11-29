@@ -1,15 +1,18 @@
 use crate::capture::{self, Draft};
 use crate::charts;
+use crate::clock;
 use crate::edit::{self, Patch};
 use crate::export::{self, Delivery};
 use crate::guide::{self, View};
 use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
+use crate::journal::Target;
 use crate::render;
 use crate::search::{self, Search};
 use crate::store::Store;
+use crate::timewords::{self, Typed};
 use crate::view::Row;
-use chrono::{Days, NaiveDate};
+use chrono::{Days, Duration, NaiveDate};
 use serde_json::{json, Map, Value};
 
 pub const CAPTURE: &str = "capture";
@@ -24,16 +27,21 @@ const OPEN_VIEW: &str = "view:";
 const SAVE: &str = "save";
 const NOTHING: &str = "none";
 const SEARCH_HINT: &str = "Search · #area !idea +today +all +done · ? for help · or type a new item";
-const MENU_HINT: &str = "Pick what to do · type to narrow · ⎋ back to the search";
-const EDIT_HINT: &str = "Change the line · ↩ saves · ⎋ cancels";
+const MENU_HINT: &str = "Pick what to do · type to narrow · ⌃[ back to the list";
+const EDIT_HINT: &str = "Change the line · ↩ saves · ⌃[ cancels";
 const EDIT_ALL_HINT: &str = "#area adds · -#area removes · !idea !project !task · due:+3 · due:none · !today";
-const HELP_HINT: &str = "Type to narrow the help · ⎋ back to the search";
-const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for these · ⎋ back to the list";
-const SAVE_KEYS: &str = "↩ save\n⎋ cancel";
+const HELP_HINT: &str = "Type to narrow the help · ⌃[ back to the list";
+const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for these · ⌃[ back to the list";
+const SAVE_KEYS: &str = "↩ save\n⌃[ cancel";
 const GONE: &str = "That item is not in the file any more";
 const QUIET: &str = "secondaryLabelColor";
 const SEARCH_KEYS: &str = "↩ actions for this item\n⇧↩ actions for everything listed\n⎋ close";
-const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⎋ back to the search";
+const ACT_KEYS: &str = "↩ do it\n⎋ close";
+const CLOCK: &str = "clock";
+const START_LINE: &str = "start-line";
+const RESUME: &str = "line:";
+const LINES_BACK_DAYS: i64 = 30;
+const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
 const NOTHING_SELECTED: &str = "Nothing is selected";
 
 #[derive(Clone, Copy)]
@@ -93,16 +101,111 @@ fn facts(item: &Item) -> String {
     joined([Some(state), Some(created), done])
 }
 
-fn item_row(row: &Row, today: NaiveDate) -> Value {
+fn target_of(item: &Item) -> Target {
+    Target::Item(item.id.clone())
+}
+
+fn clock_note(store: &Store, target: &Target) -> Option<String> {
+    let running = store.journal.running(store.now).filter(|block| block.target.same(target))?;
+    Some(format!("▶ {} since {}", clock::hm(running.length(store.now)), clock::clock_time(running.start)))
+}
+
+fn time_note(store: &Store, target: &Target) -> Option<String> {
+    let today = clock::spent_on(&store.journal, target, Some(store.today_window()), store.now);
+    let total = clock::spent_on(&store.journal, target, None, store.now);
+    (total > Duration::zero()).then(|| format!("{} today  ·  {} in all", clock::hm(today), clock::hm(total)))
+}
+
+fn item_row(store: &Store, row: &Row, today: NaiveDate) -> Value {
+    let target = target_of(row.item);
+    let running = clock_note(store, &target);
+    let mark = if running.is_some() { "play.circle.fill" } else { item_symbol(row.item, today) };
+    let shown = joined([running, Some(meta(row, today))]);
+    let details = [Some(shown.clone()), Some(facts(row.item)), time_note(store, &target)];
     json!({
         "uid": row.item.id,
-        "mark.image": symbol(item_symbol(row.item, today)),
+        "mark.image": symbol(mark),
         "title.text": row.item.text,
-        "meta.text": meta(row, today),
+        "meta.text": shown,
         "d_title": row.item.text,
-        "d_meta": format!("{}\n{}", meta(row, today), facts(row.item)),
+        "d_meta": details.into_iter().flatten().collect::<Vec<_>>().join("\n"),
         "d_keys": SEARCH_KEYS,
     })
+}
+
+fn acting_row(uid: &str, glyph: &'static str, title: &str, note: &str) -> Value {
+    let mut row = entry_row(&entry(uid, glyph, title, note));
+    row["d_keys"] = json!(ACT_KEYS);
+    row
+}
+
+fn running_row(store: &Store) -> Option<Value> {
+    let running = store.journal.running(store.now)?;
+    let note = format!("↩ stops it  ·  {} since {}", clock::hm(running.length(store.now)), clock::clock_time(running.start));
+    Some(acting_row(CLOCK, "stop.circle", &format!("▶ {}", clock::name(&running.target, &store.items)), &note))
+}
+
+fn resume_row(store: &Store, line: &str, at: Option<chrono::NaiveDateTime>, lead: &str) -> Value {
+    let target = Target::Line(line.to_string());
+    let note = joined([Some(lead.to_string()), Some(clock::effect(&store.journal, &target, at, store.now, &store.items)), time_note(store, &target)]);
+    acting_row(&format!("{RESUME}{line}"), "play.circle", &format!("Resume: {line}"), &note)
+}
+
+fn previous_rows(store: &Store, today: NaiveDate) -> Vec<Value> {
+    let Some(previous) = store.journal.previous_task(store.now) else {
+        return Vec::new();
+    };
+    let since = format!("the clock was on it from {}", clock::clock_time(previous.at));
+    match &previous.target {
+        Target::Line(line) => vec![resume_row(store, line, None, &since)],
+        Target::Item(id) => {
+            let open = store.items.iter().find(|item| item.id == *id && item.is_open());
+            open.map(|item| item_row(store, &Row { item, reason: Some(since) }, today)).into_iter().collect()
+        }
+        Target::Stop => Vec::new(),
+    }
+}
+
+fn line_matches(search: &Search, line: &str) -> bool {
+    let folded = line.to_lowercase();
+    let areas = clock::areas_of(&Target::Line(line.to_string()), &[]);
+    let in_area = search.query.areas.is_empty() || areas.iter().any(|area| search.query.wants_area(area));
+    in_area && search.query.kinds.is_empty() && search.query.words.iter().all(|word| folded.contains(word))
+}
+
+fn resume_rows(store: &Store, search: &Search, typed: &Typed) -> Vec<Value> {
+    if search.flag.is_some() || search.query.is_empty() {
+        return Vec::new();
+    }
+    let since = store.now - Duration::days(LINES_BACK_DAYS);
+    let known = store.journal.lines_since(since).into_iter().filter_map(|change| match &change.target {
+        Target::Line(line) if line_matches(search, line) => Some(line.clone()),
+        _ => None,
+    });
+    known.map(|line| resume_row(store, &line, typed.at, "logged before")).collect()
+}
+
+fn start_row(store: &Store, typed: &Typed) -> Value {
+    if !typed.problem.is_empty() {
+        return entry_row(&entry(NOTHING, "play.slash", "The clock cannot start", &typed.problem));
+    }
+    let target = clock::linked(&typed.line, &store.items);
+    let note = clock::effect(&store.journal, &target, typed.at, store.now, &store.items);
+    acting_row(START_LINE, "play.circle", &format!("Start the clock: {}", clock::name(&target, &store.items)), &note)
+}
+
+fn timed(store: &Store, raw: &str) -> Typed {
+    let typed = timewords::parse(raw, store.now);
+    if typed.line.is_empty() {
+        Typed { line: raw.split_whitespace().collect::<Vec<_>>().join(" "), at: None, problem: String::new() }
+    } else {
+        typed
+    }
+}
+
+fn known_line(store: &Store, line: &str) -> bool {
+    let target = Target::Line(line.to_string());
+    store.journal.transitions.iter().any(|change| change.target.same(&target))
 }
 
 fn draft_note(draft: &Draft) -> String {
@@ -174,12 +277,25 @@ fn empty_note(search: &Search) -> &'static str {
 }
 
 fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
-    let search = search::parse(typed);
+    let clocked = timed(store, typed);
+    let search = search::parse(&clocked.line);
     let found = search::found(&store.items, &search, today);
+    let at_home = search.flag.is_none() && search.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
-    rows.extend(found.iter().map(|row| item_row(row, today)));
+    if at_home {
+        rows.extend(running_row(store));
+        rows.extend(previous_rows(store, today));
+    }
+    let shown: Vec<&str> = rows.iter().filter_map(|row| row["uid"].as_str()).collect();
+    let fresh: Vec<Value> = found.iter().filter(|row| !shown.contains(&row.item.id.as_str())).map(|row| item_row(store, row, today)).collect();
+    rows.extend(fresh);
+    rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
-    rows.extend(search::draft(&search, today).filter(|_| guide::exact(typed).is_none()).map(|draft| capture_row(&draft)));
+    let free_text = search::draft(&search::parse(typed), today).filter(|_| guide::exact(typed).is_none());
+    rows.extend(free_text.iter().map(capture_row));
+    if free_text.is_some() && !known_line(store, &clocked.line) {
+        rows.push(start_row(store, &clocked));
+    }
     let mut ids = list_ids(rows, empty_note(&search));
     ids.insert("status".into(), status(&format!("{} found  ·  {}", found.len(), search::describe(&search)), QUIET));
     ids
@@ -216,7 +332,12 @@ fn stats(items: &[Item], today: NaiveDate) -> Stats {
     }
 }
 
-fn overview_ids(items: &[Item], today: NaiveDate) -> Ids {
+fn everyone(_: &Target) -> bool {
+    true
+}
+
+fn overview_ids(store: &Store, today: NaiveDate) -> Ids {
+    let items = &store.items;
     let stats = stats(items, today);
     let line = |text: String| json!({ "text": text });
     let mut ids = Ids::new();
@@ -224,8 +345,11 @@ fn overview_ids(items: &[Item], today: NaiveDate) -> Ids {
     ids.insert("o_due".into(), line(format!("{} overdue  ·  {} due within 3 days", stats.overdue, stats.due_soon)));
     ids.insert("o_open".into(), line(format!("{} open  ·  {} projects  ·  {} ideas", stats.open, stats.projects, stats.ideas)));
     ids.insert("o_week".into(), line(format!("{} done in the last 7 days", stats.done_week)));
+    ids.insert("o_clock".into(), line(clock::status(&store.journal, items, store.today_window(), store.now)));
     let everything: Vec<&Item> = items.iter().collect();
-    ids.insert("areastats".into(), json!({ "data": { "src": charts::area_rows(&everything, today) } }));
+    let time = clock::by_area(&store.journal, items, store.today_window(), store.now, &everyone);
+    let sections = [charts::area_rows(&everything, today), charts::time_rows("time", "TIME TODAY", &time)].concat();
+    ids.insert("areastats".into(), json!({ "data": { "src": sections } }));
     ids
 }
 
@@ -236,15 +360,26 @@ fn action(view: &str, back: &str, ids: Ids) -> Value {
 fn search_view(store: &Store, typed: &str, today: NaiveDate, message: Option<&str>) -> Value {
     let mut ids = search_ids(store, typed, today);
     ids.insert("query".into(), json!({ "text": typed, "placeholder": SEARCH_HINT }));
-    ids.extend(overview_ids(&store.items, today));
+    ids.extend(overview_ids(store, today));
     ids.insert("notice".into(), status(message.unwrap_or_default(), "labelColor"));
     action(SEARCH_VIEW, "", ids)
 }
 
-fn item_entries(item: &Item, today: NaiveDate) -> Vec<Entry> {
+fn clock_entry(store: &Store, item: &Item, back: &str) -> Option<Entry> {
+    let target = target_of(item);
+    if let Some(note) = clock_note(store, &target) {
+        return Some(entry("stop", "stop.circle", "Stop the clock", &note));
+    }
+    let typed = timed(store, back);
+    let note = if typed.problem.is_empty() { clock::effect(&store.journal, &target, typed.at, store.now, &store.items) } else { typed.problem.clone() };
+    let key = if typed.problem.is_empty() { "start" } else { NOTHING };
+    item.is_open().then(|| entry(key, "play.circle", "Start the clock", &note))
+}
+
+fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec<Entry> {
     let own = |key, glyph, title| entry(key, glyph, title, &item.text);
     let picked = item.is_picked_for(today);
-    let mut entries = Vec::new();
+    let mut entries: Vec<Entry> = clock_entry(store, item, back).into_iter().collect();
     if item.is_open() {
         entries.push(own("today", "sun.max", if picked { "Take off today's list" } else { "Put on today's list" }));
     }
@@ -310,7 +445,7 @@ fn narrowed(entries: Vec<Entry>, typed: &str) -> Vec<Entry> {
 
 fn menu_ids(entries: Vec<Entry>, typed: &str, heading: &str) -> Ids {
     let rows = narrowed(entries, typed).iter().map(entry_row).collect();
-    let mut ids = list_ids(rows, "No such action. ⎋ goes back to the search");
+    let mut ids = list_ids(rows, "No such action. ⌃[ goes back to the list");
     ids.insert("status".into(), status(heading, QUIET));
     ids
 }
@@ -322,7 +457,7 @@ fn item_of<'a>(store: &'a Store, id: &str) -> Result<&'a Item, String> {
 fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<(Vec<Entry>, String), String> {
     if let Some(id) = view.strip_prefix(ONE_VIEW) {
         let item = item_of(store, id)?;
-        return Ok((item_entries(item, today), format!("Actions for: {}", item.text)));
+        return Ok((item_entries(store, item, back, today), format!("Actions for: {}", item.text)));
     }
     let search = search::parse(back);
     let found = search::found(&store.items, &search, today);
@@ -340,7 +475,7 @@ fn menu_view(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<
 
 fn listed(store: &Store, filter: &str, today: NaiveDate) -> (Search, Vec<Value>) {
     let search = search::widened(search::parse(filter));
-    let rows = search::found(&store.items, &search, today).iter().map(|row| item_row(row, today)).collect();
+    let rows = search::found(&store.items, &search, today).iter().map(|row| item_row(store, row, today)).collect();
     (search, rows)
 }
 
@@ -352,7 +487,15 @@ fn stats_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     let (search, rows) = listed(store, filter, today);
     let summary = format!("{} listed  ·  Stats · {}", rows.len(), search::describe(&search));
     let mut ids = list_ids(rows, "Nothing matches");
-    ids.insert("areastats".into(), json!({ "data": { "src": charts::stats_rows(&concerned(store, &search), today) } }));
+    let wanted = |target: &Target| match target {
+        Target::Item(id) => store.items.iter().any(|item| item.id == *id && search.query.matches(item)),
+        Target::Line(line) => line_matches(&search, line),
+        Target::Stop => false,
+    };
+    let today_time = clock::by_area(&store.journal, &store.items, store.today_window(), store.now, &wanted);
+    let week_time = clock::by_area(&store.journal, &store.items, store.week_window(), store.now, &wanted);
+    let sections = [charts::time_rows("time", "TIME TODAY", &today_time), charts::time_rows("week", "TIME THIS WEEK", &week_time), charts::stats_rows(&concerned(store, &search), today)].concat();
+    ids.insert("areastats".into(), json!({ "data": { "src": sections } }));
     ids.insert("status".into(), status(&summary, QUIET));
     ids
 }
@@ -378,7 +521,7 @@ fn help_ids(typed: &str) -> Ids {
     let lines = guide::LINES.iter().enumerate().map(|(number, (title, note))| entry(&format!("{NOTHING}:{number}"), "info.circle", title, note));
     let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW).map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note));
     let rows = narrowed(lines.chain(views).collect(), typed).iter().map(entry_row).collect();
-    let mut ids = list_ids(rows, "No help on that. ⎋ goes back to the search");
+    let mut ids = list_ids(rows, "No help on that. ⌃[ goes back to the list");
     ids.insert("status".into(), status("Help", QUIET));
     ids
 }
@@ -501,6 +644,33 @@ pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
     }
 }
 
+fn settle_clock(store: &mut Store) -> Result<(), String> {
+    let finished = store.journal.running(store.now).is_some_and(|block| match &block.target {
+        Target::Item(id) => !store.items.iter().any(|item| item.id == *id && item.is_open()),
+        _ => false,
+    });
+    if finished {
+        clock::stop(&mut store.journal, store.now, &store.items)?;
+    }
+    Ok(())
+}
+
+fn start_item(store: &mut Store, id: &str, back: &str, today: NaiveDate) -> Result<String, String> {
+    let at = timed(store, back).at;
+    store.find_mut(id)?.today = Some(today);
+    store.save()?;
+    clock::start(&mut store.journal, Target::Item(id.to_string()), at, store.now, &store.items)
+}
+
+fn start_line(store: &mut Store, line: &str, at: Option<chrono::NaiveDateTime>) -> Result<String, String> {
+    let target = clock::linked(line, &store.items);
+    clock::start(&mut store.journal, target, at, store.now, &store.items)
+}
+
+fn stop_clock(store: &mut Store) -> Result<String, String> {
+    clock::stop(&mut store.journal, store.now, &store.items)
+}
+
 fn change_one(store: &mut Store, id: &str, key: &str, today: NaiveDate) -> Result<String, String> {
     let item = store.find_mut(id)?;
     let message = match key {
@@ -519,7 +689,8 @@ fn change_one(store: &mut Store, id: &str, key: &str, today: NaiveDate) -> Resul
         other => return Err(format!("unknown action {other:?}")),
     };
     let message = format!("{message}: {}", item.text);
-    store.save().map(|_| message)
+    store.save()?;
+    settle_clock(store).map(|_| message)
 }
 
 fn applies(key: &str, item: &Item, today: NaiveDate) -> bool {
@@ -553,7 +724,9 @@ fn change_found(store: &mut Store, back: &str, key: &'static str, today: NaiveDa
         "all-reopen" => "Reopened",
         _ => "Dropped",
     };
-    store.save().map(|_| format!("{verb}: {}", counted(ids.len())))
+    store.save()?;
+    settle_clock(store)?;
+    Ok(format!("{verb}: {}", counted(ids.len())))
 }
 
 fn export_found(store: &Store, back: &str, format: &str, today: NaiveDate) -> Result<Delivery, String> {
@@ -596,6 +769,14 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
         "every" => menu_view(store, ALL_VIEW, spot.back, today),
         "copy" => copied(store, id, spot.back, today),
         "edit" => edit_view(store, id, spot.back, today),
+        "start" => {
+            let message = start_item(store, id, spot.back, today)?;
+            Ok(search_view(store, "", today, Some(&message)))
+        }
+        "stop" => {
+            let message = stop_clock(store)?;
+            Ok(search_view(store, spot.back, today, Some(&message)))
+        }
         key => {
             let message = change_one(store, id, key, today)?;
             Ok(search_view(store, spot.back, today, Some(&message)))
@@ -651,11 +832,16 @@ fn nothing_to_do() -> Value {
 }
 
 fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
-    match spot.selected {
-        "" => Err(NOTHING_SELECTED.into()),
-        CAPTURE => captured(store, typed, today),
-        id => menu_view(store, &format!("{ONE_VIEW}{id}"), typed, today),
-    }
+    let clocked = timed(store, typed);
+    let acted = match spot.selected {
+        "" => return Err(NOTHING_SELECTED.into()),
+        CAPTURE => return captured(store, typed, today),
+        CLOCK => stop_clock(store)?,
+        START_LINE => start_line(store, &clocked.line, clocked.at)?,
+        line if line.starts_with(RESUME) => start_line(store, &line[RESUME.len()..], clocked.at)?,
+        id => return menu_view(store, &format!("{ONE_VIEW}{id}"), typed, today),
+    };
+    Ok(search_view(store, "", today, Some(&acted)))
 }
 
 pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
@@ -697,7 +883,9 @@ mod tests {
         finished.toggle_done(day("2026-11-27"));
         let dir = std::env::temp_dir().join(format!("areas-panel-{name}-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
-        Store { dir, items: vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")] }
+        let journal = crate::journal::Journal::empty(&dir);
+        let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero() }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -746,7 +934,7 @@ mod tests {
     fn typing_filters_the_list_and_offers_capture_last() {
         let store = store("typing");
         let action = typed(&store, &spot("task #home", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&action), ["tap", "idea", CAPTURE], "typing should list matches, then the capture row");
+        assert_eq!(uids(&action), ["tap", "idea", CAPTURE, START_LINE], "typing should list matches, then the capture and start rows");
         assert_eq!(text_of(&action, "status"), "2 found  ·  Open · task #home", "typing should summarise the search");
         assert!(action["update"]["ids"].get("query").is_none(), "typing should not rewrite the field");
         assert_eq!(text_of(&action, "d_title"), "task tap", "typing should show the first row in the side pane");
@@ -764,7 +952,7 @@ mod tests {
     fn enter_on_an_item_opens_its_menu_and_remembers_the_search() {
         let mut store = store("menu");
         let action = enter(&mut store, &spot("task", "tap", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&action), ["today", "done", "drop", "edit", "copy", "every"], "↩ should list the item's actions");
+        assert_eq!(uids(&action), ["start", "today", "done", "drop", "edit", "copy", "every"], "↩ should list the item's actions, the clock first");
         assert_eq!(action["variables"], json!({ "view": "one:tap", "back": "task" }), "↩ should remember the item and the search");
         assert_eq!(text_of(&action, "query"), "", "↩ should clear the field for narrowing");
         assert_eq!(text_of(&action, "status"), "Actions for: task tap", "↩ should say whose actions these are");
@@ -795,7 +983,7 @@ mod tests {
         assert_eq!(action["variables"], json!({ "view": "", "back": "" }), "picking should return to the search view");
         assert_eq!(text_of(&action, "query"), "task", "picking should restore the search text");
         assert_eq!(text_of(&action, "notice"), "On today's list: task tap", "picking should report what happened");
-        assert_eq!(Store::open(store.dir.clone()).unwrap().items, store.items, "picking should save the file");
+        assert_eq!(Store::open(store.dir.clone(), store.now, store.starts).unwrap().items, store.items, "picking should save the file");
     }
 
     #[test]
@@ -873,7 +1061,7 @@ mod tests {
         let whole = typed(&store, &spot("stats", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&whole), ["view:stats", "stamps"], "a whole view name should lead the list and suppress capture");
         let rough = typed(&store, &spot("sta", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&rough), ["stamps", "view:stats", CAPTURE], "a roughly typed view name should follow the items");
+        assert_eq!(uids(&rough), ["stamps", "view:stats", CAPTURE, START_LINE], "a roughly typed view name should follow the items");
         let help = typed(&store, &spot("?", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&help), ["view:help"], "? should offer the help");
     }
@@ -946,7 +1134,7 @@ mod tests {
         let item = &store.items[4];
         assert_eq!((item.text.as_str(), item.kind, item.areas.len()), ("Fix the tap", Kind::Project, 2), "saving should rewrite the item");
         assert_eq!((text_of(&saved, "notice"), text_of(&saved, "query")), ("Saved: Fix the tap", "task"), "saving should report and return to the search");
-        assert_eq!(Store::open(store.dir.clone()).unwrap().items, store.items, "saving should write the file");
+        assert_eq!(Store::open(store.dir.clone(), store.now, store.starts).unwrap().items, store.items, "saving should write the file");
     }
 
     #[test]
@@ -996,6 +1184,139 @@ mod tests {
         let edit = enter(&mut store, &spot("", "edit", "one:tap", ""), day(TODAY)).unwrap();
         let back = leave(&store, &spot("", "", "one:tap", ""), day(TODAY));
         assert_eq!([placeholder(&menu), placeholder(&edit), placeholder(&back)], [MENU_HINT, EDIT_HINT, SEARCH_HINT], "each view should say what the line is for");
+    }
+
+    fn clocked(name: &str, entries: &[(&str, Target)]) -> Store {
+        let mut store = store(name);
+        for (time, target) in entries {
+            let at = day(TODAY).and_hms_opt(time[..2].parse().unwrap(), time[3..].parse().unwrap(), 0).unwrap();
+            store.journal.record(at, target.clone(), at);
+        }
+        store
+    }
+
+    fn row<'a>(action: &'a Value, uid: &str) -> &'a Value {
+        let rows = action["update"]["ids"]["items"]["data"]["src"].as_array().unwrap();
+        rows.iter().find(|row| row["uid"] == uid).unwrap_or_else(|| panic!("no row {uid}"))
+    }
+
+    fn line(text: &str) -> Target {
+        Target::Line(text.to_string())
+    }
+
+    fn item(id: &str) -> Target {
+        Target::Item(id.to_string())
+    }
+
+    #[test]
+    fn the_running_task_and_the_one_before_lead_the_home_list() {
+        let store = clocked("running", &[("13:00", line("mail #work")), ("14:20", item("tap"))]);
+        let action = start(&store, "", day(TODAY));
+        assert_eq!(uids(&action), [CLOCK, "line:mail #work", "picked", "overdue", "tap"], "the home list should start with the running task and the previous one");
+        let running = row(&action, CLOCK);
+        assert_eq!((running["title.text"].as_str().unwrap(), running["meta.text"].as_str().unwrap()), ("▶ task tap", "↩ stops it  ·  0:40 since 14:20"), "the running row should say what runs and for how long");
+        assert_eq!(row(&action, "tap")["meta.text"], "▶ 0:40 since 14:20  ·  #home  ·  oldest in #home", "the running item should be marked in the list");
+        assert_eq!(text_of(&action, "o_clock"), "▶ task tap · 0:40 since 14:20  ·  2:00 logged today", "the overview should show the clock");
+    }
+
+    #[test]
+    fn a_previous_item_is_listed_once_with_why() {
+        let store = clocked("previous", &[("13:00", item("tap")), ("14:20", line("mail"))]);
+        let action = start(&store, "", day(TODAY));
+        assert_eq!(uids(&action), [CLOCK, "tap", "picked", "overdue"], "a previous item should move up, not appear twice");
+        assert_eq!(row(&action, "tap")["meta.text"], "#home  ·  the clock was on it from 13:00", "the previous item should say why it is on top");
+    }
+
+    #[test]
+    fn enter_on_the_running_row_stops_the_clock() {
+        let mut store = clocked("stop", &[("14:20", item("tap"))]);
+        let action = enter(&mut store, &spot("", CLOCK, "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&action, "notice"), "Stopped task tap · 0:40", "stopping should report what ran and how long");
+        assert_eq!(store.journal.running(store.now), None, "nothing should run after stopping");
+        assert_eq!(text_of(&action, "o_clock"), "Nothing running  ·  0:40 logged today", "the overview should follow");
+    }
+
+    #[test]
+    fn starting_from_an_item_menu_switches_the_clock_and_picks_the_item() {
+        let mut store = clocked("switch", &[("14:20", line("mail"))]);
+        let menu = enter(&mut store, &spot("task", "tap", "", ""), day(TODAY)).unwrap();
+        let start_entry = row(&menu, "start");
+        assert_eq!((start_entry["title.text"].as_str().unwrap(), start_entry["meta.text"].as_str().unwrap()), ("Start the clock", "from now  ·  ends mail at 15:00"), "the first entry should start the clock and say what it ends");
+        let action = enter(&mut store, &spot("", "start", "one:tap", "task"), day(TODAY)).unwrap();
+        assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(item("tap")), "starting should switch the clock to the item");
+        assert!(store.items[4].is_picked_for(day(TODAY)), "starting should put the item on today's list");
+        assert_eq!((text_of(&action, "notice"), text_of(&action, "query")), ("task tap from 15:00", ""), "starting should report and return to the home list");
+        assert_eq!(uids(&action)[0], CLOCK, "the home list should then lead with the running row");
+    }
+
+    #[test]
+    fn a_time_at_the_end_of_the_search_backfills_the_start() {
+        let mut store = clocked("backfill", &[("13:00", line("mail"))]);
+        let found = typed(&store, &spot("tap 14:05", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&found)[0], "tap", "a trailing time should not be part of the search");
+        let menu = enter(&mut store, &spot("tap 14:05", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&menu, "start")["meta.text"], "from 14:05  ·  ends mail at 14:05", "the start entry should carry the typed time");
+        enter(&mut store, &spot("", "start", "one:tap", "tap 14:05"), day(TODAY)).unwrap();
+        let started = store.journal.transitions.last().unwrap();
+        assert_eq!((started.at.format("%H:%M").to_string(), started.target.clone()), ("14:05".to_string(), item("tap")), "starting should record the typed time");
+    }
+
+    #[test]
+    fn a_time_that_has_not_happened_cannot_start_the_clock() {
+        let mut store = store("future");
+        let menu = enter(&mut store, &spot("tap 18:00", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!((uids(&menu)[0].as_str(), row(&menu, NOTHING)["meta.text"].as_str().unwrap()), (NOTHING, "18:00 has not happened yet"), "a future time should disable the start entry and say why");
+        let free = typed(&store, &spot("coffee 18:00", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&free, NOTHING)["title.text"], "The clock cannot start", "a free line with a future time should not be startable");
+    }
+
+    #[test]
+    fn the_running_item_offers_stop_and_finishing_it_stops_the_clock() {
+        let mut store = clocked("finish", &[("14:20", item("tap"))]);
+        let menu = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!((uids(&menu)[0].as_str(), row(&menu, "stop")["meta.text"].as_str().unwrap()), ("stop", "▶ 0:40 since 14:20"), "the running item's menu should lead with Stop");
+        enter(&mut store, &spot("", "done", "one:tap", ""), day(TODAY)).unwrap();
+        assert_eq!(store.journal.running(store.now), None, "marking the running item done should stop the clock");
+    }
+
+    #[test]
+    fn free_text_starts_the_clock_on_a_line_with_a_backfill() {
+        let mut store = store("free");
+        let offered = typed(&store, &spot("coffee #break -20m", "", "", ""), day(TODAY)).unwrap();
+        let start_row = row(&offered, START_LINE);
+        assert_eq!((start_row["title.text"].as_str().unwrap(), start_row["meta.text"].as_str().unwrap()), ("Start the clock: coffee #break", "from 14:40"), "plain words should offer to start the clock, with the time read off the end");
+        let action = enter(&mut store, &spot("coffee #break -20m", START_LINE, "", ""), day(TODAY)).unwrap();
+        let running = store.journal.running(store.now).unwrap();
+        assert_eq!((running.target, running.start.format("%H:%M").to_string()), (line("coffee #break"), "14:40".to_string()), "↩ on it should start the line back then");
+        assert_eq!(text_of(&action, "notice"), "coffee #break from 14:40", "starting a line should report it");
+    }
+
+    #[test]
+    fn words_matching_an_item_start_that_item_and_known_lines_are_resumed() {
+        let mut store = clocked("resume", &[("09:00", line("mail #work")), ("09:30", Target::Stop)]);
+        let exact = typed(&store, &spot("Task Tap", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&exact, START_LINE)["title.text"], "Start the clock: task tap", "a line that is an item's text should start that item");
+        let known = typed(&store, &spot("mail", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&known), ["line:mail #work", CAPTURE, START_LINE], "a line logged before should be offered to resume");
+        assert_eq!(row(&known, "line:mail #work")["meta.text"], "logged before  ·  from now  ·  0:30 today  ·  0:30 in all", "a resume row should show its time");
+        let same = typed(&store, &spot("mail #work", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&same), ["line:mail #work", CAPTURE], "typing a known line whole should not offer to start it twice");
+        enter(&mut store, &spot("mail", "line:mail #work", "", ""), day(TODAY)).unwrap();
+        assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(line("mail #work")), "↩ on a resume row should start that line");
+    }
+
+    #[test]
+    fn time_appears_in_the_overview_and_in_stats_for_the_filter() {
+        let store = clocked("time", &[("09:00", item("tap")), ("10:30", line("mail #work")), ("11:00", Target::Stop)]);
+        let titles = |action: &Value| -> Vec<(String, String)> {
+            let rows = action["update"]["ids"]["areastats"]["data"]["src"].as_array().unwrap();
+            rows.iter().map(|row| (row["aname.text"].as_str().unwrap().to_string(), row["acount.text"].as_str().unwrap().to_string())).collect()
+        };
+        let overview = titles(&start(&store, "", day(TODAY)));
+        let pair = |name: &str, count: &str| (name.to_string(), count.to_string());
+        assert_eq!(&overview[overview.len() - 3..], [pair("TIME TODAY", ""), pair("#home", "1:30"), pair("#work", "0:30")], "the overview should end with time per area today");
+        let stats = titles(&open_view(&store, STATS_VIEW, "#home", day(TODAY)).unwrap());
+        assert_eq!(&stats[..4], [pair("TIME TODAY", ""), pair("#home", "1:30"), pair("TIME THIS WEEK", ""), pair("#home", "1:30")], "stats should lead with time for what the filter lists");
     }
 
     #[test]

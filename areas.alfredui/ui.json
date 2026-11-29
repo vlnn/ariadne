@@ -19,6 +19,10 @@
       "src": "variable",
       "scriptenv": true
     },
+    "day_starts": {
+      "src": "variable",
+      "scriptenv": true
+    },
     "pdf_font": {
       "src": "variable",
       "scriptenv": true
