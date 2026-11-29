@@ -156,6 +156,8 @@ Type the name of a view and it is a row: first when typed whole, after the match
 
 The ⇧↩ menu has them as "… of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
 
+The workflow has two hotkeys for the panel. The first opens it empty. The second opens it with **Second hotkey's filter** (default `#w`) and a space already in the line, so the list starts narrowed and whatever you type after it is searched, captured or clocked inside that filter: a new item typed there gets the area, and so does a free line you start the clock on. Alfred clears hotkeys on import, so give each a key once.
+
 `cap <line>` captures without opening the panel. The keyword `ari` and this one are both set in the configuration.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.

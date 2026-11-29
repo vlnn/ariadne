@@ -5,7 +5,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 ## Setup
 
 0. **Rename:** this build is a new workflow called Ariadne. Delete the old Areas workflow in Alfred, and either move `~/areas` to `~/ariadne` or set **Data folder** to where your files are. With neither done, the panel says where the data still is.
-1. **Import** `Ariadne-0.8.2.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Ariadne-0.8.3.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `ari` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -20,6 +20,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
    - `!idea` and `!project` show only that kind.
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".
+4a. **Second hotkey:** give the second panel hotkey a key and press it. The panel opens with `#w ` in the line and the list narrowed to areas starting with w. Check that the cursor sits after the space, so typing adds to the line instead of replacing it. Type `Call Ola`, ↩ on the capture row: the new item is in the area `#w` stands for.
 5a. **Bare symbols:** `#` lists every area ("N open · N today") and then every open item; `#w` only the areas starting with w and their items; ↩ on an area row completes it in the line. `^` lists every project with its progress, then the items inside projects. `!` lists the three kinds, `+` the four lists.
 6. **Selection:** ↑ ↓ move through the list while the cursor stays in the search line. The top of the right pane follows: text, areas, due date, status, and the keys for that row.
 7. **Launch with a filter:** close, then `ari #home` ↩. The line is pre-filled and the list filtered.

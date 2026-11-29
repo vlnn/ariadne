@@ -19,6 +19,32 @@
 				<false/>
 			</dict>
 		</array>
+		<key>6E5AAC3B-54C1-4E16-BC9F-CB210234F372</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>6FAC52F9-9063-460F-81B0-1A028CE19412</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>6E5AAC3B-54C1-4E16-BC9F-CB210234F372</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>A53D4923-7829-4CB5-98F6-F1FDB9162CA3</key>
 		<array>
 			<dict>
@@ -315,6 +341,54 @@
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>action</key>
+				<integer>0</integer>
+				<key>argument</key>
+				<integer>0</integer>
+				<key>focusedappvariable</key>
+				<false/>
+				<key>focusedappvariablename</key>
+				<string></string>
+				<key>hotkey</key>
+				<integer>0</integer>
+				<key>hotmod</key>
+				<integer>0</integer>
+				<key>hotstring</key>
+				<string></string>
+				<key>leftcursor</key>
+				<false/>
+				<key>modsmode</key>
+				<integer>0</integer>
+				<key>relatedAppsMode</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.hotkey</string>
+			<key>uid</key>
+			<string>6FAC52F9-9063-460F-81B0-1A028CE19412</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argument</key>
+				<string>{var:hotkey_filter} </string>
+				<key>passthroughargument</key>
+				<false/>
+				<key>variables</key>
+				<dict/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.utility.argument</string>
+			<key>uid</key>
+			<string>6E5AAC3B-54C1-4E16-BC9F-CB210234F372</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
 	</array>
 	<key>readme</key>
 	<string># Ariadne
@@ -475,6 +549,8 @@ Type the name of a view and it is a row: first when typed whole, after the match
 
 The ⇧↩ menu has them as "… of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
 
+The workflow has two hotkeys for the panel. The first opens it empty. The second opens it with **Second hotkey's filter** (default `#w`) and a space already in the line, so the list starts narrowed and whatever you type after it is searched, captured or clocked inside that filter: a new item typed there gets the area, and so does a free line you start the clock on. Alfred clears hotkeys on import, so give each a key once.
+
 `cap &lt;line&gt;` captures without opening the panel. The keyword `ari` and this one are both set in the configuration.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
@@ -541,6 +617,22 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<integer>320</integer>
 			<key>ypos</key>
 			<integer>540</integer>
+		</dict>
+		<key>6E5AAC3B-54C1-4E16-BC9F-CB210234F372</key>
+		<dict>
+			<key>xpos</key>
+			<integer>210</integer>
+			<key>ypos</key>
+			<integer>180</integer>
+		</dict>
+		<key>6FAC52F9-9063-460F-81B0-1A028CE19412</key>
+		<dict>
+			<key>note</key>
+			<string>Opens Ariadne with the hotkey filter in the line</string>
+			<key>xpos</key>
+			<integer>80</integer>
+			<key>ypos</key>
+			<integer>150</integer>
 		</dict>
 		<key>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</key>
 		<dict>
@@ -803,6 +895,27 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<key>config</key>
 			<dict>
 				<key>default</key>
+				<string>#w</string>
+				<key>placeholder</key>
+				<string>#w</string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>What the second hotkey puts in the search line, followed by a space: #w, or ^shed, or +today #home</string>
+			<key>label</key>
+			<string>Second hotkey's filter</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>hotkey_filter</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
 				<string>cap</string>
 				<key>placeholder</key>
 				<string></string>
@@ -887,7 +1000,7 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.8.2</string>
+	<string>0.8.3</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>
