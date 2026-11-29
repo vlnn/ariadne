@@ -4,7 +4,7 @@ Run in order; each step sets up the next. About fifteen minutes. `cargo test` in
 
 ## Setup
 
-1. **Import** `Areas-0.4.0.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Areas-0.4.1.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `areas` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -31,7 +31,7 @@ Run in order; each step sets up the next. About fifteen minutes. `cargo test` in
 ## Item menu (↩)
 
 11. `areas`, type `try`, ↩ on the item. The list becomes its actions: Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
-12. Type `dr`: only Drop remains. ⎋: back to the search with `try` in the line again.
+12. Type `dr`: only Drop remains. ⎋: back to the list with `try` in the line again, and the panel stays open. A second ⎋ a moment later closes it. If ⎋ closes the panel from the menu, check that ⌃[ goes back and note it.
 13. ↩ ↩ (the first entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
 14. ↩, ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
 15. ↩, Copy its text, then paste somewhere: the item's text.

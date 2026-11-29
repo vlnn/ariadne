@@ -87,7 +87,48 @@
         },
         {
           "shortcut": "⎋",
-          "action": "{file:actions/leave.json}"
+          "action": {
+            "type": "script",
+            "src": "scripts/areas",
+            "args": [
+              "ui",
+              "leave",
+              "{var:view}",
+              "{var:back}",
+              "{value:query.text}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "shortcut": "⌃[",
+          "action": {
+            "type": "script",
+            "src": "scripts/areas",
+            "args": [
+              "ui",
+              "leave",
+              "{var:view}",
+              "{var:back}",
+              "{value:query.text}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "shortcut": "⌘.",
+          "action": {
+            "type": "script",
+            "src": "scripts/areas",
+            "args": [
+              "ui",
+              "leave",
+              "{var:view}",
+              "{var:back}",
+              "{value:query.text}"
+            ],
+            "async": true
+          }
         }
       ],
       "components": [

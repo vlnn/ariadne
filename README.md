@@ -53,7 +53,7 @@ When the line is plain text, the last row is **Capture: …** with a preview of 
 | ↑ ↓ | move through the list |
 | ↩ | menu for the selected item: put on / take off today's list, done / reopen, drop, edit, copy its text, everything listed… |
 | ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, then Edit all…, Copy their text, PDF / Markdown / Org exports, and the board, timeline and stats of exactly these items |
-| ⎋ | from a menu or a view back to the search; from the search, close |
+| ⎋ (or ⌃[ or ⌘.) | from a menu or a view one step back to the list; from the list, close |
 
 In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line. The line's placeholder always says what typing does where you are.
 
@@ -105,6 +105,6 @@ It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environm
 cd rust && cargo test
 ```
 
-runs the unit tests of the helper and `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
+runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, and `tests/leave.rs`, which checks what ⎋ does through the built helper. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
 The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help.

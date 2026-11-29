@@ -8,6 +8,7 @@ mod html;
 mod item;
 mod panel;
 mod pdf;
+mod recent;
 mod render;
 mod search;
 mod store;
@@ -43,6 +44,17 @@ fn overview<'a>(store: &'a Store, typed: &str, today: NaiveDate) -> Overview<'a>
     render::overview(&found, &search.query, title)
 }
 
+fn left(store: &Store, args: &[String]) -> Value {
+    let spot = Spot { view: arg(args, 0), back: arg(args, 1), typed: arg(args, 2), selected: "" };
+    if spot.view.is_empty() && recent::is_echo(recent::now(), recent::last_back()) {
+        return serde_json::json!({});
+    }
+    if !spot.view.is_empty() {
+        recent::note_back();
+    }
+    panel::leave(store, &spot, today())
+}
+
 fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
     let mut store = Store::open(store::data_dir())?;
     let spot = Spot { typed: arg(args, 0), selected: arg(args, 1), view: arg(args, 2), back: arg(args, 3) };
@@ -51,7 +63,7 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         "typed" => panel::typed(&store, &spot, today()),
         "enter" => panel::enter(&mut store, &spot, today()),
         "all" => panel::all(&store, &spot, today()),
-        "leave" => Ok(panel::leave(&store, &spot, today())),
+        "leave" => Ok(left(&store, args)),
         other => Err(format!("unknown ui action {other:?}")),
     }
 }

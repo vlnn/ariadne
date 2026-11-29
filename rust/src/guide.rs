@@ -21,7 +21,7 @@ pub const LINES: [(&str, &str); 10] = [
     ("↩ on an item", "a menu of what can be done with it: today, done, drop, copy, edit"),
     ("⇧↩ or ⌘⇧↩", "the same menu for everything listed, plus exports and the board, timeline and stats of just those"),
     ("Edit…", "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none"),
-    ("⎋", "back to the search from a list such as this one · in the search, closes"),
+    ("⎋", "back to the search from a list such as this one · in the search, closes · ⌃[ and ⌘. do the same"),
     ("stats, board, timeline, help or ?", "type one and it is a row; ↩ opens it"),
 ];
 
