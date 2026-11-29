@@ -1,0 +1,8 @@
+[
+  {
+    "type": "function",
+    "src": "scopes",
+    "args": "selectprevious"
+  },
+  "{file:actions/items.json}"
+]

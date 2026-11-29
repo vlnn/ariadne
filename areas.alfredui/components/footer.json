@@ -1,0 +1,145 @@
+{
+  "constraints": {
+    "region": "bottom"
+  },
+  "type": "view",
+  "layout": "border",
+  "padding": 8,
+  "spacing": 12,
+  "components": [
+    {
+      "constraints": {
+        "region": "centre",
+        "position": "left",
+        "stretch": "horizontal"
+      },
+      "id": "status",
+      "type": "label",
+      "text": "",
+      "colour": "secondaryLabelColor",
+      "linebreak": "truncatemiddle",
+      "font": {
+        "size": 11
+      }
+    },
+    {
+      "constraints": {
+        "region": "right",
+        "position": "right"
+      },
+      "type": "view",
+      "layout": "inline",
+      "spacing": 6,
+      "components": [
+        {
+          "type": "button",
+          "bordered": false,
+          "text": "⌘↑↓  Area",
+          "font": {
+            "size": 11
+          },
+          "contenttintcolour": "secondaryLabelColor",
+          "tooltip": "Next area or view; ⌘1 Today, ⌘2 Suggested, ⌘3 All open",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": "{file:actions/scope-next.json}"
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "bordered": false,
+          "text": "↩  Today",
+          "font": {
+            "size": 11
+          },
+          "contenttintcolour": "secondaryLabelColor",
+          "tooltip": "Put the selected item on today's list, or take it off",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": "{file:actions/today.json}"
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "bordered": false,
+          "text": "⌘D  Done",
+          "font": {
+            "size": 11
+          },
+          "contenttintcolour": "secondaryLabelColor",
+          "tooltip": "Mark the selected item done, or reopen it",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": "{file:actions/done.json}"
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "bordered": false,
+          "text": "⌘↩  Capture",
+          "font": {
+            "size": 11
+          },
+          "contenttintcolour": "secondaryLabelColor",
+          "tooltip": "Save the typed line as a new item",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": "{file:actions/add.json}"
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "bordered": false,
+          "text": "⌘P  PDF",
+          "font": {
+            "size": 11
+          },
+          "contenttintcolour": "secondaryLabelColor",
+          "tooltip": "Write this view as a PDF for the tablet",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": "{file:actions/pdf.json}"
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "bordered": false,
+          "text": "⌘E  Markdown",
+          "font": {
+            "size": 11
+          },
+          "contenttintcolour": "secondaryLabelColor",
+          "tooltip": "Export this view as Markdown (⌘⇧E for Org)",
+          "events": [
+            {
+              "triggers": [
+                "actioned"
+              ],
+              "action": "{file:actions/md.json}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

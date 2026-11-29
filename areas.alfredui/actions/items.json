@@ -1,0 +1,10 @@
+{
+  "type": "script",
+  "src": "scripts/areas",
+  "args": [
+    "ui",
+    "items",
+    "{value:scopes.selected.scope}",
+    "{value:query.text}"
+  ]
+}

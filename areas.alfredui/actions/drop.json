@@ -1,0 +1,11 @@
+{
+  "type": "script",
+  "src": "scripts/areas",
+  "args": [
+    "ui",
+    "drop",
+    "{value:scopes.selected.scope}",
+    "{value:query.text}",
+    "{value:items.selected.uid}"
+  ]
+}

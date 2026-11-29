@@ -1,0 +1,26 @@
+[
+  {
+    "type": "json",
+    "src": {
+      "update": {
+        "ids": {
+          "status": {
+            "text": "Writing PDF…",
+            "colour": "secondaryLabelColor"
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "script",
+    "src": "scripts/areas",
+    "args": [
+      "ui",
+      "pdf",
+      "{value:scopes.selected.scope}",
+      "{value:query.text}"
+    ],
+    "async": true
+  }
+]

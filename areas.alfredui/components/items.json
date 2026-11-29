@@ -1,0 +1,88 @@
+{
+  "constraints": {
+    "region": "centre"
+  },
+  "id": "items",
+  "type": "dataview",
+  "padding": 6,
+  "placeholder": "Loading…",
+  "data": {
+    "type": "basic",
+    "src": []
+  },
+  "cell": {
+    "height": 46,
+    "init": {
+      "itemrow.background": null,
+      "title.colour": "labelColor",
+      "meta.colour": "secondaryLabelColor",
+      "mark.contenttintcolour": "secondaryLabelColor"
+    },
+    "selected": {
+      "itemrow.background": "alfredSelectedResultBackgroundColor",
+      "title.colour": "alfredSelectedResultTextColor",
+      "meta.colour": "alfredSelectedResultTextColor",
+      "mark.contenttintcolour": "alfredSelectedResultTextColor"
+    },
+    "root": {
+      "id": "itemrow",
+      "type": "view",
+      "layout": "border",
+      "padding": 6,
+      "spacing": 10,
+      "cornerradius": 7,
+      "events": [
+        {
+          "triggers": [
+            "doubleclicked"
+          ],
+          "action": "{file:actions/today.json}"
+        }
+      ],
+      "components": [
+        {
+          "constraints": {
+            "region": "left",
+            "position": "centre",
+            "size": {
+              "width": 18,
+              "height": 18
+            }
+          },
+          "id": "mark",
+          "type": "imageview",
+          "resize": "fit"
+        },
+        {
+          "constraints": {
+            "region": "centre",
+            "position": "left",
+            "stretch": "horizontal"
+          },
+          "type": "view",
+          "layout": "inline",
+          "direction": "vertical",
+          "spacing": 1,
+          "components": [
+            {
+              "id": "title",
+              "type": "label",
+              "linebreak": "truncatetail",
+              "font": {
+                "size": 14
+              }
+            },
+            {
+              "id": "meta",
+              "type": "label",
+              "linebreak": "truncatetail",
+              "font": {
+                "size": 11
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "constraints": {
+    "region": "top"
+  },
+  "type": "view",
+  "layout": "border",
+  "padding": 12,
+  "components": [
+    {
+      "constraints": {
+        "region": "centre"
+      },
+      "id": "query",
+      "type": "textfield",
+      "focus": true,
+      "text": "{var:initial_query}",
+      "placeholder": "Filter: words #area !idea !project   ·   ⌘↩ captures the line as a new item",
+      "bordered": false,
+      "focusring": false,
+      "font": {
+        "size": "large"
+      },
+      "events": [
+        {
+          "triggers": [
+            "changed"
+          ],
+          "action": "{file:actions/items.json}"
+        },
+        {
+          "triggers": [
+            "actioned"
+          ],
+          "action": "{file:actions/today.json}"
+        }
+      ]
+    }
+  ]
+}

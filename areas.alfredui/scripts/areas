@@ -1,0 +1,27 @@
+#!/bin/sh
+version=0.2.0
+here=${0%/*}
+root=$here/../..
+build=${alfred_workflow_cache:-$root/.build}
+bin=$build/areas-$version
+advice="Could not build the Rust helper. Install Rust from rustup.rs, then try again."
+
+fail() {
+  case $1 in
+    ui) printf '{"update":{"ids":{"items":{"placeholder":"%s"},"status":{"text":"%s","colour":"systemRedColor"}}}}\n' \
+      "$advice" "Build log: $build/build.log" ;;
+    filter) printf '{"items":[{"title":"%s","subtitle":"%s","valid":false}]}\n' "$advice" "Build log: $build/build.log" ;;
+    *) echo "areas: cargo build failed, see $build/build.log" >&2
+      exit 1 ;;
+  esac
+  exit 0
+}
+
+if [ ! -x "$bin" ]; then
+  mkdir -p "$build"
+  PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+  cargo build --release --manifest-path "$root/rust/Cargo.toml" --target-dir "$build" >"$build/build.log" 2>&1 || fail "$1"
+  cp "$build/release/areas" "$bin" || fail "$1"
+fi
+
+exec "$bin" "$@"

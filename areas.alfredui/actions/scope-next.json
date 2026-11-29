@@ -1,0 +1,8 @@
+[
+  {
+    "type": "function",
+    "src": "scopes",
+    "args": "selectnext"
+  },
+  "{file:actions/items.json}"
+]

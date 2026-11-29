@@ -1,0 +1,4 @@
+#!/bin/sh
+here=$(cd "$(dirname "$0")" && pwd)
+message=$("$here/areas" add "$1" 2>&1)
+osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Areas"' -e 'end run' "$message"

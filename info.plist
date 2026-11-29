@@ -1,0 +1,548 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>me.vlnn.areas</string>
+	<key>connections</key>
+	<dict>
+		<key>457E7921-9300-46EC-843E-5F592502172B</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>625CF128-D0A6-4B62-BDBE-D8D4767FA0B7</string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>9E1F6E2A-904C-4E42-BEB1-0B8240FB7DB1</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>CEF4A66F-E586-48BD-82CC-A19EF61F8AF9</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>E84C3B09-03C1-40D8-96F2-8DB3587DFDC5</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>1B91EC41-ED89-4CB4-BE6E-1B818635419A</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string>vlnn</string>
+	<key>description</key>
+	<string>Tasks, ideas and projects by area, kept in one EDN file</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>Areas</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>keyword</key>
+				<string>{var:areas_keyword}</string>
+				<key>queuedelaycustom</key>
+				<integer>3</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string>Loading… (the first run after an update compiles the helper)</string>
+				<key>script</key>
+				<string></string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string>areas.alfredui/scripts/filter</string>
+				<key>subtext</key>
+				<string>Today, suggestions, search and capture</string>
+				<key>title</key>
+				<string>Areas</string>
+				<key>type</key>
+				<integer>8</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>CEF4A66F-E586-48BD-82CC-A19EF61F8AF9</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>conditions</key>
+				<array>
+					<dict>
+						<key>inputstring</key>
+						<string>{var:action}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>window</string>
+						<key>outputlabel</key>
+						<string>Window</string>
+						<key>uid</key>
+						<string>625CF128-D0A6-4B62-BDBE-D8D4767FA0B7</string>
+					</dict>
+				</array>
+				<key>elselabel</key>
+				<string>Act</string>
+				<key>hideelse</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.utility.conditional</string>
+			<key>uid</key>
+			<string>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string></string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string>areas.alfredui/scripts/act</string>
+				<key>type</key>
+				<integer>8</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>9E1F6E2A-904C-4E42-BEB1-0B8240FB7DB1</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>action</key>
+				<integer>0</integer>
+				<key>argument</key>
+				<integer>0</integer>
+				<key>focusedappvariable</key>
+				<false/>
+				<key>focusedappvariablename</key>
+				<string></string>
+				<key>hotkey</key>
+				<integer>0</integer>
+				<key>hotmod</key>
+				<integer>0</integer>
+				<key>hotstring</key>
+				<string></string>
+				<key>leftcursor</key>
+				<false/>
+				<key>modsmode</key>
+				<integer>0</integer>
+				<key>relatedAppsMode</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.hotkey</string>
+			<key>uid</key>
+			<string>457E7921-9300-46EC-843E-5F592502172B</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>launchmode</key>
+				<integer>1</integer>
+				<key>path</key>
+				<string>areas.alfredui</string>
+				<key>stackview</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.userinterface.alfredui</string>
+			<key>uid</key>
+			<string>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>keyword</key>
+				<string>{var:capture_keyword}</string>
+				<key>subtext</key>
+				<string>text #area !idea !project due:+3 !today</string>
+				<key>text</key>
+				<string>Capture to Areas</string>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.keyword</string>
+			<key>uid</key>
+			<string>E84C3B09-03C1-40D8-96F2-8DB3587DFDC5</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string></string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string>areas.alfredui/scripts/capture</string>
+				<key>type</key>
+				<integer>8</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>1B91EC41-ED89-4CB4-BE6E-1B818635419A</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string># Areas
+
+A plain-file database of tasks, ideas and projects tagged by area, with an Alfred 6 window on top.
+
+## Data
+
+Everything lives in one file, `items.edn`, in the folder set in the workflow configuration (default `~/areas`). One item per line:
+
+```clojure
+[{:id "mx2889yj" :kind :task :status :open :text "Renew passport" :areas #{:admin} :created "2026-11-20" :due "2026-12-01"}
+ {:id "mx2889ym" :kind :project :status :open :text "Rebuild garden shed" :areas #{:garden :home} :created "2026-11-22"}]
+```
+
+| Key | Values |
+|---|---|
+| `:kind` | `:task`, `:idea`, `:project` |
+| `:status` | `:open`, `:done`, `:dropped` |
+| `:areas` | set of keywords; untagged items go to `:inbox` |
+| `:created`, `:due`, `:done` | `"YYYY-MM-DD"` |
+| `:today` | the day the item was picked for; it is on today's list while that day is today |
+
+Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Edit the file by hand whenever you like.
+
+## Capture syntax
+
+`Renew passport #admin #home due:2026-12-15 !today`
+
+- `#area` tags an area (several allowed)
+- `!idea`, `!project` set the kind (default is a task)
+- `due:YYYY-MM-DD`, `due:today`, `due:tomorrow`, `due:+3`
+- `!today` puts it straight on today's list
+
+The same `#area` and `!kind` markers filter the window: `#home #work` shows items in either area, plain words must all appear in the text.
+
+## Alfred
+
+Everything happens on Alfred's own line after the keyword (default `areas`; shorten it in the configuration).
+
+| Type | Shows |
+|---|---|
+| nothing | today's open picks, then suggestions |
+| words, `#area`, `!idea`, `!project` | matching open items, then a row that captures the line as a new item |
+| `today` / `sug` / `all` + optional filter | that list |
+| `+ line` or `add line` | only the capture row, with a preview of how the line is parsed |
+| `pdf` / `md` / `org` + optional scope and filter | an export row on top of the items it covers |
+| `#` | every area with its open count; ⇥ completes |
+| `window` | opens the dashboard window |
+
+Two letters of a command word, or `#` plus the start of an area, offer a completion row; ⇥ accepts it.
+
+| Key | On an item |
+|---|---|
+| ↩ | put it on today's list, or take it off |
+| ⇧↩ | done, or reopen |
+| ⌥↩ | drop |
+
+After any of these Alfred comes back with the same line, so you can keep picking. Capture posts a notification; exports open the file.
+
+`cap &lt;line&gt;` captures without listing anything. The window is still there (`areas window` or the hotkey) with ↑↓ for items, ⌥↑ ⌥↓ for areas, ↩ today, ⌘D done, ⌘⇧D drop, ⌘↩ capture, ⌘P / ⌘E / ⌘⇧E exports.
+
+Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
+
+Exports land in `&lt;data folder&gt;/export/`. If "PDF send command" is set in the configuration, the PDF path is appended to it and the command is run instead of opening the file.
+
+## The helper
+
+`rust/` holds the `areas` binary that does all the work; the window only displays its output. The first launch compiles it with `cargo build --release` into Alfred's cache folder for this workflow, so Rust must be installed. It also works from a terminal:
+
+```sh
+cd rust &amp;&amp; cargo install --path .
+areas add "Call the bank #admin !today"
+areas list today
+areas export org all "#home #work"
+cargo test
+```
+
+It reads `areas_dir`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
+</string>
+	<key>uidata</key>
+	<dict>
+		<key>1B91EC41-ED89-4CB4-BE6E-1B818635419A</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>440</integer>
+		</dict>
+		<key>457E7921-9300-46EC-843E-5F592502172B</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>300</integer>
+		</dict>
+		<key>7F95C58B-F1CA-43D5-95C7-E56C683F4E7A</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>100</integer>
+		</dict>
+		<key>9E1F6E2A-904C-4E42-BEB1-0B8240FB7DB1</key>
+		<dict>
+			<key>xpos</key>
+			<integer>520</integer>
+			<key>ypos</key>
+			<integer>180</integer>
+		</dict>
+		<key>AED1F6E0-C03A-4008-B8D4-88659D48B5F1</key>
+		<dict>
+			<key>xpos</key>
+			<integer>520</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>CEF4A66F-E586-48BD-82CC-A19EF61F8AF9</key>
+		<dict>
+			<key>xpos</key>
+			<integer>80</integer>
+			<key>ypos</key>
+			<integer>80</integer>
+		</dict>
+		<key>E84C3B09-03C1-40D8-96F2-8DB3587DFDC5</key>
+		<dict>
+			<key>xpos</key>
+			<integer>80</integer>
+			<key>ypos</key>
+			<integer>440</integer>
+		</dict>
+	</dict>
+	<key>userconfigurationconfig</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>~/areas</string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Holds items.edn and the export folder</string>
+			<key>label</key>
+			<string>Data folder</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>areas_dir</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>areas</string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Starts the single-line interface</string>
+			<key>label</key>
+			<string>Keyword</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>areas_keyword</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>cap</string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Adds an item without opening the window</string>
+			<key>label</key>
+			<string>Capture keyword</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>capture_keyword</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>a5</string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>a5 or a4</string>
+			<key>label</key>
+			<string>PDF page size</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>pdf_page</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>/System/Library/Fonts/Supplemental/Georgia.ttf</string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Path to a .ttf file that covers the scripts you write in</string>
+			<key>label</key>
+			<string>PDF font</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>pdf_font</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string>for example a command that uploads to your tablet</string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Optional. Runs with the PDF path appended instead of opening the file</string>
+			<key>label</key>
+			<string>PDF send command</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>pdf_command</string>
+		</dict>
+	</array>
+	<key>variablesdontexport</key>
+	<array/>
+	<key>version</key>
+	<string>0.2.0</string>
+	<key>webaddress</key>
+	<string></string>
+</dict>
+</plist>

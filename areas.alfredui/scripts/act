@@ -1,0 +1,20 @@
+#!/bin/sh
+tab=$(printf '\t')
+result=$("${0%/*}/areas" act "$1" 2>&1)
+kind=${result%%"$tab"*}
+payload=${result#*"$tab"}
+
+notify() {
+  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Areas"' -e 'end run' "$1"
+}
+
+reopen() {
+  osascript -e 'on run argv' -e 'tell application id "com.runningwithcrayons.Alfred" to search (item 1 of argv)' -e 'end run' "$1"
+}
+
+case $kind in
+  reopen) reopen "$areas_keyword $query" ;;
+  open) open "$payload" ;;
+  notify) notify "$payload" ;;
+  *) notify "$result" ;;
+esac
