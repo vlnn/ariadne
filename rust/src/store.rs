@@ -105,9 +105,10 @@ impl Store {
             .map_err(|error| format!("{}: {error}", self.path().display()))
     }
 
-    pub fn add(&mut self, draft: Draft, today: NaiveDate) -> &Item {
+    pub fn add(&mut self, draft: Draft, today: NaiveDate, project: Option<&str>) -> &Item {
         let id = self.fresh_id();
-        self.items.push(draft.into_item(id, today));
+        let project = project.and_then(|id| self.items.iter().find(|item| item.id == id)).cloned();
+        self.items.push(draft.into_item_of(id, today, project.as_ref()));
         &self.items[self.items.len() - 1]
     }
 
@@ -150,7 +151,7 @@ mod tests {
     fn saves_and_reloads_items_with_distinct_ids() {
         let mut store = open_at(scratch_dir("reload")).unwrap();
         for line in ["first #home", "second #work due:+1"] {
-            store.add(capture::parse(line, day("2026-11-29")), day("2026-11-29"));
+            store.add(capture::parse(line, day("2026-11-29")), day("2026-11-29"), None);
         }
         store.save().unwrap();
         let reloaded = open_at(store.dir.clone()).unwrap();

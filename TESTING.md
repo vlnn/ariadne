@@ -5,7 +5,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 ## Setup
 
 0. **Rename:** this build is a new workflow called Ariadne. Delete the old Areas workflow in Alfred, and either move `~/areas` to `~/ariadne` or set **Data folder** to where your files are. With neither done, the panel says where the data still is.
-1. **Import** `Ariadne-0.6.0.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Ariadne-0.7.0.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `ari` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -62,6 +62,16 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 30. Type `timeline`, ↩: weeks across with this week tinted, areas down, finished items ticked in green, overdue in red, "N undated" beside an area. ⇧↩ there opens the menu for those items.
 31. `#home`, ⇧↩, "Board of these": the board opens already filtered to `#home`.
 32. Things to judge by eye: the web view's background against Alfred's theme, whether the list shows through or flickers when a view opens or closes, and whether heading rows in the stats pane look like headings.
+
+## Projects
+
+P1. Capture `Rebuild shed !project #home`. Then type `Buy timber ^shed`: the capture row reads "new task · in ^Rebuild shed". ↩, and the new task has `#home` without your typing it.
+P2. Type `Buy sail ^yacht`: the row says no project matches, and ↩ does nothing.
+P3. `^shed`: the project first with "0 of 1 done", then its task with "^Rebuild shed". `!project` lists only projects.
+P4. ↩ on the project, "Its tasks…": the line becomes `^rebuild-shed` and lists the same.
+P5. ↩ on the task, Edit…: the line ends with `^rebuild-shed`. Delete that word, ↩: the task no longer shows the project. Put it back with ⇧↩ on a search that lists it, Edit all…, `^shed`.
+P6. Mark the task done: the project row reads "1 of 1 done". With time logged on the task, the project's details in the right pane end with "h:mm on its tasks".
+P7. `items.edn`: the task has `:project "<the project's id>"`.
 
 ## The clock
 

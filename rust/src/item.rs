@@ -58,6 +58,7 @@ pub struct Item {
     pub due: Option<NaiveDate>,
     pub today: Option<NaiveDate>,
     pub done: Option<NaiveDate>,
+    pub project: Option<String>,
     pub extra: Vec<(Edn, Edn)>,
 }
 
@@ -114,6 +115,7 @@ impl Item {
             "due" => self.due = Some(day_of(value)?),
             "today" => self.today = Some(day_of(value)?),
             "done" => self.done = Some(day_of(value)?),
+            "project" => self.project = Some(text_of(value)?),
             _ => self.extra.push((key.clone(), value.clone())),
         }
         Ok(())
@@ -130,6 +132,7 @@ impl Item {
         ];
         let optional = [("due", self.due), ("today", self.today), ("done", self.done)];
         entries.extend(optional.into_iter().filter_map(|(name, day)| day.map(|day| (keyword(name), day_form(day)))));
+        entries.extend(self.project.iter().map(|id| (keyword("project"), string(id))));
         entries.extend(self.extra.iter().cloned());
         Edn::Map(entries)
     }
@@ -146,6 +149,7 @@ fn blank_item() -> Item {
         due: None,
         today: None,
         done: None,
+        project: None,
         extra: Vec::new(),
     }
 }
@@ -220,7 +224,7 @@ mod tests {
     use super::*;
     use crate::edn::parse;
 
-    const FULL: &str = r#"{:id "a1" :kind :idea :status :done :text "Learn org" :areas #{:study :tools} :created "2026-11-01" :due "2026-12-01" :today "2026-11-29" :done "2026-11-29" :note "kept"}"#;
+    const FULL: &str = r#"{:id "a1" :kind :idea :status :done :text "Learn org" :areas #{:study :tools} :created "2026-11-01" :due "2026-12-01" :today "2026-11-29" :done "2026-11-29" :project "p1" :note "kept"}"#;
 
     #[test]
     fn round_trips_every_field_and_unknown_keys() {

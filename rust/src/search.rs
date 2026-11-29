@@ -28,10 +28,10 @@ fn flag_of(word: &str) -> Option<Flag> {
     }
 }
 
-pub fn parse(text: &str) -> Search {
+pub fn parse(text: &str, items: &[Item]) -> Search {
     let (flags, words): (Vec<&str>, Vec<&str>) = text.split_whitespace().partition(|word| flag_of(word).is_some());
     let words = words.join(" ");
-    Search { flag: flags.last().copied().and_then(flag_of), query: Query::parse(&words), words }
+    Search { flag: flags.last().copied().and_then(flag_of), query: Query::parse(&words).within(items), words }
 }
 
 fn plain(item: &Item) -> Row<'_> {
@@ -114,14 +114,14 @@ mod tests {
 
     fn ids(text: &str) -> Vec<String> {
         let items = sample();
-        found(&items, &parse(text), day(TODAY)).iter().map(|row| row.item.id.clone()).collect()
+        found(&items, &parse(text, &sample()), day(TODAY)).iter().map(|row| row.item.id.clone()).collect()
     }
 
     #[test]
     fn splits_flags_from_the_query() {
-        let search = parse("tap +all #home");
+        let search = parse("tap +all #home", &sample());
         assert_eq!((search.flag, search.words.as_str()), (Some(Flag::All), "tap #home"), "parse should lift +flags out of the words");
-        assert_eq!(parse("a+b").flag, None, "parse should leave a + inside a word alone");
+        assert_eq!(parse("a+b", &sample()).flag, None, "parse should leave a + inside a word alone");
     }
 
     #[test]
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn a_widened_search_lists_every_open_item_instead_of_the_home_list() {
         let items = sample();
-        let ids = |text: &str| found(&items, &widened(parse(text)), day(TODAY)).iter().map(|row| row.item.id.clone()).collect::<Vec<_>>();
+        let ids = |text: &str| found(&items, &widened(parse(text, &sample())), day(TODAY)).iter().map(|row| row.item.id.clone()).collect::<Vec<_>>();
         assert_eq!(ids(""), ["overdue", "picked", "tap", "idea"], "a widened empty search should list every open item");
         assert_eq!(ids("+done"), ["finished", "earlier"], "a widened search should keep an explicit flag");
     }
@@ -155,14 +155,14 @@ mod tests {
     #[test]
     fn offers_a_draft_only_for_plain_text() {
         for (text, expected) in [("Buy milk #home", true), ("", false), ("#home", false), ("+all milk", false), ("#", false)] {
-            assert_eq!(draft(&parse(text), day(TODAY)).is_some(), expected, "draft for {text:?} should exist: {expected}");
+            assert_eq!(draft(&parse(text, &sample()), day(TODAY)).is_some(), expected, "draft for {text:?} should exist: {expected}");
         }
     }
 
     #[test]
     fn describes_what_is_listed() {
         for (text, expected) in [("", "Today and suggested"), ("#home tap", "Open · #home tap"), ("+done", "Done"), ("+today x", "Today · x")] {
-            assert_eq!(describe(&parse(text)), expected, "describe should name the list for {text:?}");
+            assert_eq!(describe(&parse(text, &sample())), expected, "describe should name the list for {text:?}");
         }
     }
 }

@@ -10,6 +10,7 @@ use crate::guide::{self, View};
 use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
 use crate::journal::{self, Block, Target, Transition};
+use crate::project;
 use crate::render;
 use crate::search::{self, Search};
 use crate::store::Store;
@@ -39,7 +40,7 @@ const TASKS_SHOWN: usize = 8;
 const OPEN_VIEW: &str = "view:";
 const SAVE: &str = "save";
 const NOTHING: &str = "none";
-const SEARCH_HINT: &str = "Search · #area !idea +today +all +done · ? for help · or type a new item";
+const SEARCH_HINT: &str = "Search · #area ^project !idea +today +all +done · ? for help · or type a new item";
 const MENU_HINT: &str = "Pick what to do · type to narrow · ⌃[ back to the list";
 const EDIT_HINT: &str = "Change the line · ↩ saves · ⌃[ cancels";
 const EDIT_ALL_HINT: &str = "#area adds · -#area removes · !idea !project !task · due:+3 · due:none · !today";
@@ -129,12 +130,25 @@ fn time_note(store: &Store, target: &Target) -> Option<String> {
     (total > Duration::zero()).then(|| format!("{} today  ·  {} in all", clock::hm(today), clock::hm(total)))
 }
 
+fn project_note(store: &Store, item: &Item) -> Option<String> {
+    if item.kind == Kind::Project {
+        return project::progress(&store.items, item);
+    }
+    project::of(&store.items, item).map(|project| format!("^{}", project.text))
+}
+
+fn project_time(store: &Store, item: &Item) -> Option<String> {
+    let tasks = project::tasks(&store.items, item);
+    let spent = tasks.iter().fold(Duration::zero(), |total, task| total + clock::spent_on(&store.journal, &target_of(task), None, store.now));
+    (item.kind == Kind::Project && spent > Duration::zero()).then(|| format!("{} on its tasks", clock::hm(spent)))
+}
+
 fn item_row(store: &Store, row: &Row, today: NaiveDate) -> Value {
     let target = target_of(row.item);
     let running = clock_note(store, &target);
     let mark = if running.is_some() { "play.circle.fill" } else { item_symbol(row.item, today) };
-    let shown = joined([running, Some(meta(row, today))]);
-    let details = [Some(shown.clone()), Some(facts(row.item)), time_note(store, &target)];
+    let shown = joined([running, Some(meta(row, today)), project_note(store, row.item)]);
+    let details = [Some(shown.clone()), Some(facts(row.item)), time_note(store, &target), project_time(store, row.item)];
     json!({
         "uid": row.item.id,
         "mark.image": symbol(mark),
@@ -277,14 +291,30 @@ fn draft_note(draft: &Draft) -> String {
     joined([Some(format!("new {} in {areas}", draft.kind.name())), due, picked])
 }
 
-fn capture_row(draft: &Draft) -> Value {
+fn in_project(store: &Store, draft: &Draft) -> Result<Option<String>, String> {
+    let id = project::resolve(&store.items, draft.project.as_deref())?;
+    Ok(id.and_then(|id| store.items.iter().find(|item| item.id == id)).map(|project| format!("in ^{}", project.text)))
+}
+
+fn draft_line(store: &Store, draft: &Draft) -> Result<String, String> {
+    let project = in_project(store, draft)?;
+    let inherits = draft.areas.is_empty() && project.is_some();
+    let note = if inherits { draft_note(draft).replace(" in #inbox", "") } else { draft_note(draft) };
+    Ok(joined([Some(note), project]))
+}
+
+fn capture_row(store: &Store, draft: &Draft) -> Value {
+    let note = match draft_line(store, draft) {
+        Ok(note) => note,
+        Err(problem) => return entry_row(&entry(NOTHING, "plus.circle", "Cannot capture this yet", &problem)),
+    };
     json!({
         "uid": CAPTURE,
         "mark.image": symbol("plus.circle"),
         "title.text": format!("Capture: {}", draft.text),
-        "meta.text": draft_note(draft),
+        "meta.text": note,
         "d_title": draft.text,
-        "d_meta": draft_note(draft),
+        "d_meta": note,
         "d_keys": "↩ capture it as a new item\n⎋ close",
     })
 }
@@ -340,7 +370,7 @@ fn empty_note(search: &Search) -> &'static str {
 
 fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let clocked = timed(store, typed);
-    let search = search::parse(&clocked.line);
+    let search = search::parse(&clocked.line, &store.items);
     if let Some(rows) = special_rows(store, typed) {
         let mut ids = list_ids(rows, "");
         ids.insert("status".into(), status("", QUIET));
@@ -359,8 +389,8 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     rows.extend(fresh);
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
-    let free_text = search::draft(&search::parse(typed), today).filter(|_| guide::exact(typed).is_none());
-    rows.extend(free_text.iter().map(capture_row));
+    let free_text = search::draft(&search::parse(typed, &store.items), today).filter(|_| guide::exact(typed).is_none());
+    rows.extend(free_text.iter().map(|draft| capture_row(store, draft)));
     if free_text.is_some() && !known_line(store, &clocked.line) {
         rows.push(start_row(store, &clocked));
         rows.extend(claim_row(store, &clocked));
@@ -461,6 +491,10 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
         entries.push(own("done", "checkmark.circle", if item.is_open() { "Mark done" } else { "Reopen" }));
         entries.push(own("drop", "xmark.circle", "Drop"));
     }
+    if item.kind == Kind::Project {
+        let note = project::progress(&store.items, item).unwrap_or_else(|| format!("none yet: add {} to a task", project::marker(item)));
+        entries.push(entry("tasks", "list.bullet", "Its tasks…", &note));
+    }
     entries.push(own("edit", "pencil", "Edit…"));
     entries.push(own("copy", "doc.on.doc", "Copy its text"));
     entries.push(entry("every", "square.stack", "Everything listed…", "the same for all items of the search  ·  ⇧↩"));
@@ -533,7 +567,7 @@ fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result
         let item = item_of(store, id)?;
         return Ok((item_entries(store, item, back, today), format!("Actions for: {}", item.text)));
     }
-    let search = search::parse(back);
+    let search = search::parse(back, &store.items);
     let found = search::found(&store.items, &search, today);
     let heading = format!("Actions for all {} listed  ·  {}", found.len(), search::describe(&search));
     Ok((found_entries(&found, &search::describe(&search), today), heading))
@@ -548,7 +582,7 @@ fn menu_view(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<
 }
 
 fn listed(store: &Store, filter: &str, today: NaiveDate) -> (Search, Vec<Value>) {
-    let search = search::widened(search::parse(filter));
+    let search = search::widened(search::parse(filter, &store.items));
     let rows = search::found(&store.items, &search, today).iter().map(|row| item_row(store, row, today)).collect();
     (search, rows)
 }
@@ -626,7 +660,7 @@ fn time_sections(store: &Store, window: Window, blocks: &[Block], wanted: &dyn F
 
 fn time_ids(store: &Store, filter: &str) -> Ids {
     let (window, label, rest) = windowed(store, filter);
-    let search = search::parse(&rest);
+    let search = search::parse(&rest, &store.items);
     let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
     let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
     let rows = blocks.iter().rev().map(|block| block_row(store, block)).collect();
@@ -685,7 +719,7 @@ fn stats_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
 }
 
 fn board_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
-    let search = search::widened(search::parse(filter));
+    let search = search::widened(search::parse(filter, &store.items));
     let found = search::found(&store.items, &search, today);
     let title = format!("Board · {}", search::describe(&search));
     let mut ids = canvas_ids(html::board(&render::overview(&found, &search.query, title.clone()), today));
@@ -694,7 +728,7 @@ fn board_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
 }
 
 fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
-    let search = search::parse(filter);
+    let search = search::parse(filter, &store.items);
     let title = if search.words.is_empty() { "Timeline".to_string() } else { format!("Timeline · {}", search.words) };
     let mut ids = canvas_ids(html::timeline(&concerned(store, &search), &search.query, &title, today));
     ids.insert("status".into(), status(&title, QUIET));
@@ -743,23 +777,36 @@ fn unsaveable(title: &str, note: &str) -> Value {
     entry_row(&entry(NOTHING, "pencil", title, note))
 }
 
-fn edit_ids(line: &str, today: NaiveDate) -> Ids {
+fn edit_row(store: &Store, draft: &Draft) -> Value {
+    if draft.text.is_empty() {
+        return unsaveable("Nothing to save yet", "the line needs some text");
+    }
+    match in_project(store, draft) {
+        Ok(project) => save_row(&format!("Save: {}", draft.text), &joined([Some(draft_note(draft).replacen("new ", "", 1)), project])),
+        Err(problem) => unsaveable("That cannot be saved", &problem),
+    }
+}
+
+fn edit_ids(store: &Store, line: &str, today: NaiveDate) -> Ids {
     let draft = capture::parse(line, today);
-    let row = if draft.text.is_empty() { unsaveable("Nothing to save yet", "the line needs some text") } else { save_row(&format!("Save: {}", draft.text), &draft_note(&draft).replacen("new ", "", 1)) };
+    let row = edit_row(store, &draft);
     let mut ids = list_ids(vec![row], "");
     ids.insert("status".into(), status("Editing one item", QUIET));
     ids
 }
 
 fn edit_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
-    let line = edit::line_of(item_of(store, id)?, today);
-    let mut ids = edit_ids(&line, today);
+    let line = edit::line_of(item_of(store, id)?, &store.items, today);
+    let mut ids = edit_ids(store, &line, today);
     ids.insert("query".into(), json!({ "text": line, "placeholder": EDIT_HINT }));
     ids.insert("notice".into(), status("", "labelColor"));
     Ok(action(&format!("{EDIT_VIEW}{id}"), back, ids))
 }
 
-fn patch_row(patch: &Patch, number: usize) -> Value {
+fn patch_row(store: &Store, patch: &Patch, number: usize) -> Value {
+    if let Err(problem) = patch.link(&store.items) {
+        return unsaveable("That cannot be done", &problem);
+    }
     if patch.is_empty() {
         unsaveable(&format!("Type what to change on {}", counted(number)), EDIT_ALL_HINT)
     } else {
@@ -768,9 +815,9 @@ fn patch_row(patch: &Patch, number: usize) -> Value {
 }
 
 fn edit_all_ids(store: &Store, back: &str, line: &str, today: NaiveDate) -> Ids {
-    let search = search::parse(back);
+    let search = search::parse(back, &store.items);
     let number = search::found(&store.items, &search, today).len();
-    let mut ids = list_ids(vec![patch_row(&edit::parse_patch(line, today), number)], "");
+    let mut ids = list_ids(vec![patch_row(store, &edit::parse_patch(line, today), number)], "");
     ids.insert("status".into(), status(&format!("Editing all {number} listed  ·  {}", search::describe(&search)), QUIET));
     ids
 }
@@ -790,7 +837,7 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
     match spot.view {
         SEARCH_VIEW => Ok(search_ids(store, text, today)),
         EDIT_ALL_VIEW => Ok(edit_all_ids(store, spot.back, text, today)),
-        view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(text, today)),
+        view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(store, text, today)),
         view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
         view if is_menu(view) => {
             let (entries, heading) = entries_of(store, view, spot.back, today)?;
@@ -931,7 +978,7 @@ fn change(key: &str, item: &mut Item, today: NaiveDate) {
 }
 
 fn change_found(store: &mut Store, back: &str, key: &'static str, today: NaiveDate) -> Result<String, String> {
-    let search = search::parse(back);
+    let search = search::parse(back, &store.items);
     let ids: Vec<String> = search::found(&store.items, &search, today).iter().filter(|row| applies(key, row.item, today)).map(|row| row.item.id.clone()).collect();
     for id in &ids {
         change(key, store.find_mut(id)?, today);
@@ -949,7 +996,7 @@ fn change_found(store: &mut Store, back: &str, key: &'static str, today: NaiveDa
 }
 
 fn export_found(store: &Store, back: &str, format: &str, today: NaiveDate) -> Result<Delivery, String> {
-    let search = search::parse(back);
+    let search = search::parse(back, &store.items);
     let found = search::found(&store.items, &search, today);
     let title = format!("{} · {}", search::describe(&search), format_day(today));
     let mut overview = render::overview(&found, &search.query, title);
@@ -977,7 +1024,7 @@ fn copied(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value
 }
 
 fn copied_found(store: &Store, back: &str, today: NaiveDate) -> Value {
-    let found = search::found(&store.items, &search::parse(back), today);
+    let found = search::found(&store.items, &search::parse(back, &store.items), today);
     let text = found.iter().map(|row| row.item.text.as_str()).collect::<Vec<_>>().join("\n");
     let mut action = search_view(store, back, today, Some(&format!("Copied {}", counted(found.len()))));
     action["copy"] = json!({ "type": "text", "src": text });
@@ -989,6 +1036,7 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
         "every" => menu_view(store, ALL_VIEW, spot.back, today),
         "copy" => copied(store, id, spot.back, today),
         "edit" => edit_view(store, id, spot.back, today),
+        "tasks" => Ok(search_view(store, &project::marker(item_of(store, id)?), today, None)),
         "start" | "claim" => {
             let at = if spot.selected == "claim" { gap(store) } else { timed(store, spot.back).at };
             let message = start_item(store, id, at, today)?;
@@ -1026,13 +1074,15 @@ fn pick_for_found(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Va
 }
 
 fn captured(store: &mut Store, line: &str, today: NaiveDate) -> Result<Value, String> {
-    let message = capture::record(store, &search::parse(line).words, today)?;
+    let message = capture::record(store, &search::parse(line, &store.items).words, today)?;
     Ok(search_view(store, "", today, Some(&message)))
 }
 
 fn saved(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let line = spot.typed.replace('\n', "");
+    let link = project::resolve(&store.items, capture::parse(&line, today).project.as_deref())?;
     let item = store.find_mut(id)?;
-    edit::rewrite(item, &spot.typed.replace('\n', ""), today)?;
+    edit::rewrite(item, &line, link, today)?;
     let message = format!("Saved: {}", item.text);
     store.save()?;
     Ok(search_view(store, spot.back, today, Some(&message)))
@@ -1040,9 +1090,10 @@ fn saved(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> Result<V
 
 fn saved_all(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let patch = edit::parse_patch(&spot.typed.replace('\n', ""), today);
-    let ids: Vec<String> = search::found(&store.items, &search::parse(spot.back), today).iter().map(|row| row.item.id.clone()).collect();
+    let ids: Vec<String> = search::found(&store.items, &search::parse(spot.back, &store.items), today).iter().map(|row| row.item.id.clone()).collect();
+    let link = patch.link(&store.items)?;
     for id in &ids {
-        patch.apply(store.find_mut(id)?, today);
+        patch.apply(store.find_mut(id)?, &link, today);
     }
     store.save()?;
     Ok(search_view(store, spot.back, today, Some(&format!("Changed {}: {}", counted(ids.len()), patch.describe()))))
@@ -1662,6 +1713,81 @@ mod tests {
         enter(&mut store, &spot("", "md", "all", "#home"), day(TODAY)).unwrap();
         let written = std::fs::read_to_string(store.dir.join("export").join("Open-home-2026-11-29.md")).unwrap();
         assert!(written.ends_with("\n## Time this week\n\n- #home 1:00\n"), "an export should end with the week's time for what it lists:\n{written}");
+    }
+
+    fn with_project(name: &str) -> Store {
+        let mut store = store(name);
+        let mut shed = task("shed", &["home", "garden"], "2026-11-01");
+        shed.text = "Rebuild shed".into();
+        shed.kind = Kind::Project;
+        let mut roof = task("roof", &["home"], "2026-11-06");
+        roof.project = Some("shed".into());
+        roof.toggle_done(day("2026-11-20"));
+        store.items.push(shed);
+        store.items.push(roof);
+        store.items[4].project = Some("shed".into());
+        store
+    }
+
+    #[test]
+    fn a_marker_puts_a_new_task_in_a_project_and_gives_it_the_projects_areas() {
+        let mut store = with_project("capture-project");
+        let preview = typed(&store, &spot("Buy timber ^shed", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&preview, CAPTURE)["meta.text"], "new task  ·  in ^Rebuild shed", "the capture row should name the project");
+        enter(&mut store, &spot("Buy timber ^shed", CAPTURE, "", ""), day(TODAY)).unwrap();
+        let added = store.items.last().unwrap();
+        let areas: Vec<&str> = added.areas.iter().map(String::as_str).collect();
+        assert_eq!((added.project.as_deref(), areas), (Some("shed"), vec!["garden", "home"]), "the new task should be linked and inherit the project's areas");
+        let unknown = typed(&store, &spot("Buy sail ^yacht", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&unknown, NOTHING)["meta.text"], "No project matches ^yacht: make one first with !project", "an unknown project should be refused before capture");
+    }
+
+    #[test]
+    fn a_marker_in_the_search_lists_the_project_and_its_tasks() {
+        let store = with_project("search-project");
+        let found = typed(&store, &spot("^shed", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&found), ["shed", "tap"], "^shed should list the project and its open tasks, and offer no capture");
+        assert_eq!(row(&found, "shed")["meta.text"], "#garden #home  ·  1 of 2 done", "a project row should show its progress");
+        assert_eq!(row(&found, "tap")["meta.text"], "#home  ·  ^Rebuild shed", "a task row should name its project");
+        let done = typed(&store, &spot("^shed +done", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&done), ["roof"], "flags should combine with a project");
+        let kinds = typed(&store, &spot("!project", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&kinds)[0], "shed", "!project should still list the projects themselves");
+    }
+
+    #[test]
+    fn a_projects_menu_leads_to_its_tasks() {
+        let mut store = with_project("its-tasks");
+        let menu = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&menu, "tasks")["meta.text"], "1 of 2 done", "a project's menu should offer its tasks with progress");
+        let listed = enter(&mut store, &spot("", "tasks", "one:shed", ""), day(TODAY)).unwrap();
+        assert_eq!((text_of(&listed, "query"), uids(&listed)[..2].to_vec()), ("^rebuild-shed", vec!["shed".to_string(), "tap".to_string()]), "Its tasks… should search for the project's marker");
+    }
+
+    #[test]
+    fn editing_keeps_moves_or_removes_the_project() {
+        let mut store = with_project("edit-project");
+        let opened = enter(&mut store, &spot("", "edit", "one:tap", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&opened, "query"), "task tap #home ^rebuild-shed", "the edit line should carry the project marker");
+        assert_eq!(row(&opened, SAVE)["meta.text"], "task in #home  ·  in ^Rebuild shed", "the preview should name the project");
+        enter(&mut store, &spot("task tap #home", SAVE, "edit:tap", ""), day(TODAY)).unwrap();
+        assert_eq!(store.items[4].project, None, "saving without the marker should take the task out");
+        let refused = typed(&store, &spot("task tap ^yacht", SAVE, "edit:tap", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&refused, NOTHING)["title.text"], "That cannot be saved", "an unknown project should not be saveable");
+        enter(&mut store, &spot("^shed", SAVE, "editall", "!idea"), day(TODAY)).unwrap();
+        assert_eq!(store.items[2].project.as_deref(), Some("shed"), "Edit all… with a marker should move every listed item into the project");
+        enter(&mut store, &spot("^none", SAVE, "editall", "!idea"), day(TODAY)).unwrap();
+        assert_eq!(store.items[2].project, None, "^none should take them out again");
+    }
+
+    #[test]
+    fn a_project_shows_the_time_logged_on_its_tasks() {
+        let mut store = with_project("project-time");
+        let at = |hour: u32| day(TODAY).and_hms_opt(hour, 0, 0).unwrap();
+        store.journal.record(at(9), item("tap"), at(9));
+        store.journal.record(at(11), Target::Stop, at(11));
+        let found = typed(&store, &spot("^shed", "", "", ""), day(TODAY)).unwrap();
+        assert!(row(&found, "shed")["d_meta"].as_str().unwrap().ends_with("2:00 on its tasks"), "a project's details should total the time of its tasks");
     }
 
     #[test]

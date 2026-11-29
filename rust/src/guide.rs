@@ -13,10 +13,11 @@ pub const VIEWS: [View; 5] = [
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
 ];
 
-pub const LINES: [(&str, &str); 15] = [
+pub const LINES: [(&str, &str); 16] = [
     ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
     ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
     ("!idea  !project  !task", "only that kind"),
+    ("^project", "on a new item or in Edit…: puts the task in that project, by any part of its name: ^shed · in the search: that project and its tasks"),
     ("+today  +all  +sug  +done", "today's list with finished ones · every open item · suggestions only · finished, newest first"),
     ("A line of plain words", "its last row captures it as a new item: text #area !idea due:+3 due:2026-12-24 !today"),
     ("↩ on an item", "a menu of what can be done with it: today, done, drop, copy, edit"),

@@ -13,6 +13,7 @@ mod item;
 mod journal;
 mod panel;
 mod pdf;
+mod project;
 mod recent;
 mod render;
 mod search;
@@ -81,7 +82,7 @@ fn arg(args: &[String], index: usize) -> &str {
 }
 
 fn overview<'a>(store: &'a Store, typed: &str, today: NaiveDate) -> Overview<'a> {
-    let search = search::parse(typed);
+    let search = search::parse(typed, &store.items);
     let found = search::found(&store.items, &search, today);
     let title = format!("{} · {}", search::describe(&search), item::format_day(today));
     render::overview(&found, &search.query, title)

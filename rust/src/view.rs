@@ -1,4 +1,4 @@
-use crate::capture::{area_name, kind_name};
+use crate::capture::{area_name, kind_name, project_name};
 use crate::item::{format_day, Item, Kind};
 use chrono::NaiveDate;
 use std::collections::BTreeSet;
@@ -17,6 +17,8 @@ pub struct Query {
     pub areas: BTreeSet<String>,
     pub kinds: Vec<Kind>,
     pub words: Vec<String>,
+    pub projects: Vec<String>,
+    pub project_ids: BTreeSet<String>,
 }
 
 impl Query {
@@ -27,6 +29,8 @@ impl Query {
                 query.areas.insert(area);
             } else if let Some(kind) = kind_name(word) {
                 query.kinds.push(kind);
+            } else if let Some(project) = project_name(word) {
+                query.projects.push(project);
             } else {
                 query.words.push(word.to_lowercase());
             }
@@ -35,11 +39,21 @@ impl Query {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.areas.is_empty() && self.kinds.is_empty() && self.words.is_empty()
+        self.areas.is_empty() && self.kinds.is_empty() && self.words.is_empty() && self.projects.is_empty()
     }
 
     pub fn matches(&self, item: &Item) -> bool {
-        self.matches_area(item) && self.matches_kind(item) && self.matches_words(item)
+        self.matches_area(item) && self.matches_kind(item) && self.matches_words(item) && self.matches_project(item)
+    }
+
+    pub fn within(mut self, items: &[Item]) -> Query {
+        self.project_ids = crate::project::matching(items, &self.projects);
+        self
+    }
+
+    fn matches_project(&self, item: &Item) -> bool {
+        let linked = item.project.as_ref().is_some_and(|id| self.project_ids.contains(id));
+        self.projects.is_empty() || linked || self.project_ids.contains(&item.id)
     }
 
     pub fn wants_area(&self, area: &str) -> bool {
@@ -201,6 +215,7 @@ mod tests {
             areas: ["home", "work"].map(String::from).into(),
             kinds: vec![Kind::Idea],
             words: vec!["fix".into(), "tap".into()],
+            ..Query::default()
         };
         assert_eq!(query, expected, "Query::parse should split markers from lowercase words");
     }

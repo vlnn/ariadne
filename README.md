@@ -20,6 +20,7 @@ Everything lives in one file, `items.edn`, in the folder set in the workflow con
 | `:areas` | set of keywords; untagged items go to `:inbox` |
 | `:created`, `:due`, `:done` | `"YYYY-MM-DD"` |
 | `:today` | the day the item was picked for; it is on today's list while that day is today |
+| `:project` | on a task or idea: the id of the project item it belongs to |
 
 Time lives in a second file, `journal.edn`; see "The clock" below.
 
@@ -33,6 +34,7 @@ Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Ed
 - `!idea`, `!project` set the kind (default is a task)
 - `due:YYYY-MM-DD`, `due:today`, `due:tomorrow`, `due:+3`
 - `!today` puts it straight on today's list
+- `^project` puts it in a project, named by any part of the project's text: `^shed`
 
 The same `#area` and `!kind` markers filter the panel, where `#` matches from the start of an area's name: `#w` shows `#work`, `#week` and every other area beginning with w, and `#home #w` shows any of those. Plain words must all appear in the text. In a captured line the area is taken as typed.
 
@@ -45,6 +47,7 @@ The same `#area` and `!kind` markers filter the panel, where `#` matches from th
 | Type | Lists |
 |---|---|
 | words, `#area`, `!idea`, `!project` | open items that match; `#w` matches every area starting with w, and several `#` mean any of them |
+| `^project` | that project and its tasks; any part of the project's name will do |
 | `+today` | everything picked for today, finished ones included |
 | `+all` | every open item |
 | `+sug` | suggestions only |
@@ -61,6 +64,17 @@ When the line is plain text, the last row is **Capture: …** with a preview of 
 | ⎋ | closes the panel from anywhere; Alfred keeps this key to itself |
 
 In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line. The line's placeholder always says what typing does where you are.
+
+### Areas and projects
+
+An **area** is a tag that never finishes (`#home`, `#work`); everything is grouped by areas. A **project** is an item of its own (`Rebuild shed !project #home`) that can be finished, and tasks and ideas can belong to it.
+
+- **Add a task to a project:** put `^` and any part of the project's name on the line when you capture it: `Buy timber ^shed`. With no `#area` of its own the task takes the project's areas. The capture row names the project before you press ↩; a marker that matches no project is refused, so make the project first.
+- **Move an existing task:** ↩, Edit…, and add, change or delete the `^marker` in the line. For several at once: ⇧↩, Edit all…, `^shed`, or `^none` to take them out.
+- **See a project:** `^shed` in the search lists the project and its open tasks; `^shed +done` the finished ones; `^shed +all`, stats, board, timeline and time all take it as a filter. A project's own menu has "Its tasks…", which does that search for you.
+- **Find projects:** `!project` lists the projects themselves, each with "3 of 7 done"; a project's details add the time logged on its tasks.
+
+The link is by id, so renaming a project keeps its tasks.
 
 ### The clock
 
@@ -149,4 +163,4 @@ cd rust && cargo test
 
 runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, and `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`). The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back) and `gaps.rs` (unclaimed time and splits).
+The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back) and `gaps.rs` (unclaimed time and splits).

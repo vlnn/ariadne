@@ -10,6 +10,7 @@ pub struct Draft {
     pub areas: BTreeSet<String>,
     pub due: Option<NaiveDate>,
     pub today: bool,
+    pub project: Option<String>,
 }
 
 enum Token {
@@ -17,12 +18,18 @@ enum Token {
     Kind(Kind),
     Due(NaiveDate),
     Today,
+    Project(String),
     Word(String),
 }
 
 pub fn area_name(word: &str) -> Option<String> {
     let name = word.strip_prefix('#')?.to_lowercase();
     (!name.is_empty()).then_some(name)
+}
+
+pub fn project_name(word: &str) -> Option<String> {
+    let name = word.strip_prefix('^')?;
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 pub fn kind_name(word: &str) -> Option<Kind> {
@@ -50,11 +57,12 @@ fn classify(word: &str, today: NaiveDate) -> Token {
         .map(Token::Area)
         .or_else(|| kind_name(word).map(Token::Kind))
         .or_else(|| due_day(word, today).map(Token::Due))
+        .or_else(|| project_name(word).map(Token::Project))
         .unwrap_or_else(|| Token::Word(word.to_string()))
 }
 
 pub fn parse(line: &str, today: NaiveDate) -> Draft {
-    let mut draft = Draft { text: String::new(), kind: Kind::Task, areas: BTreeSet::new(), due: None, today: false };
+    let mut draft = Draft { text: String::new(), kind: Kind::Task, areas: BTreeSet::new(), due: None, today: false, project: None };
     let mut words = Vec::new();
     for word in line.split_whitespace() {
         match classify(word, today) {
@@ -62,6 +70,7 @@ pub fn parse(line: &str, today: NaiveDate) -> Draft {
             Token::Kind(kind) => draft.kind = kind,
             Token::Due(day) => draft.due = Some(day),
             Token::Today => draft.today = true,
+            Token::Project(name) => draft.project = Some(name),
             Token::Word(word) => words.push(word),
         }
     }
@@ -70,17 +79,23 @@ pub fn parse(line: &str, today: NaiveDate) -> Draft {
 }
 
 impl Draft {
+    #[cfg(test)]
     pub fn into_item(self, id: String, today: NaiveDate) -> Item {
+        self.into_item_of(id, today, None)
+    }
+
+    pub fn into_item_of(self, id: String, today: NaiveDate, project: Option<&Item>) -> Item {
         Item {
             id,
             kind: self.kind,
             text: self.text,
-            areas: or_inbox(self.areas),
+            areas: if self.areas.is_empty() { project.map_or_else(|| or_inbox(BTreeSet::new()), |project| project.areas.clone()) } else { self.areas },
             status: Status::Open,
             created: today,
             due: self.due,
             today: self.today.then_some(today),
             done: None,
+            project: project.map(|project| project.id.clone()),
             extra: Vec::new(),
         }
     }
@@ -91,7 +106,8 @@ pub fn record(store: &mut Store, line: &str, today: NaiveDate) -> Result<String,
     if draft.text.is_empty() {
         return Err("Type some text to capture".into());
     }
-    let item = store.add(draft, today);
+    let project = crate::project::resolve(&store.items, draft.project.as_deref())?;
+    let item = store.add(draft, today, project.as_deref());
     let areas = item.areas.iter().map(|area| format!("#{area}")).collect::<Vec<_>>().join(" ");
     let message = format!("Captured {} “{}” in {areas}", item.kind.name(), item.text);
     store.save().map(|_| message)
@@ -123,6 +139,7 @@ mod tests {
             areas: areas(&["admin", "home"]),
             due: Some(day("2026-12-15")),
             today: true,
+            project: None,
         };
         assert_eq!(draft, expected, "parse should pull areas, kind, due and today markers out of the text");
     }
@@ -141,6 +158,17 @@ mod tests {
             let draft = parse(line, day("2026-11-29"));
             assert_eq!(draft.text, line, "parse should keep {line:?} as plain text");
         }
+    }
+
+    #[test]
+    fn reads_a_project_marker_and_inherits_the_projects_areas() {
+        let draft = parse("Buy timber ^shed", day("2026-11-29"));
+        assert_eq!((draft.text.as_str(), draft.project.as_deref()), ("Buy timber", Some("shed")), "parse should lift ^project out of the text");
+        let mut shed = crate::item::fixtures::task("p1", &["home", "garden"], "2026-11-01");
+        shed.kind = Kind::Project;
+        let item = draft.into_item_of("t1".into(), day("2026-11-29"), Some(&shed));
+        assert_eq!((item.project.as_deref(), item.areas.clone()), (Some("p1"), shed.areas.clone()), "a task without areas should take its project's");
+        assert_eq!(parse("2^10 is 1024", day("2026-11-29")).project, None, "a ^ inside a word should stay text");
     }
 
     #[test]

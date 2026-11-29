@@ -1,10 +1,11 @@
-use crate::capture::{self, area_name, due_day, kind_name};
+use crate::capture::{self, area_name, due_day, kind_name, project_name};
+use crate::project;
 use crate::item::{format_day, Item, Kind, INBOX};
 use chrono::NaiveDate;
 use std::collections::BTreeSet;
 
-pub fn line_of(item: &Item, today: NaiveDate) -> String {
-    let areas = item.areas.iter().map(|area| format!("#{area}"));
+pub fn line_of(item: &Item, items: &[Item], today: NaiveDate) -> String {
+    let areas = item.areas.iter().map(|area| format!("#{area}")).chain(project::of(items, item).map(project::marker));
     let kind = (item.kind != Kind::Task).then(|| format!("!{}", item.kind.name()));
     let due = item.due.map(|due| format!("due:{}", format_day(due)));
     let picked = item.is_picked_for(today).then(|| "!today".to_string());
@@ -28,7 +29,7 @@ fn or_inbox(areas: BTreeSet<String>) -> BTreeSet<String> {
     }
 }
 
-pub fn rewrite(item: &mut Item, line: &str, today: NaiveDate) -> Result<(), String> {
+pub fn rewrite(item: &mut Item, line: &str, link: Option<String>, today: NaiveDate) -> Result<(), String> {
     let draft = capture::parse(line, today);
     if draft.text.is_empty() {
         return Err("The text is empty: nothing saved".into());
@@ -38,6 +39,7 @@ pub fn rewrite(item: &mut Item, line: &str, today: NaiveDate) -> Result<(), Stri
     item.kind = draft.kind;
     item.areas = or_inbox(draft.areas);
     item.due = draft.due;
+    item.project = link.filter(|id| item.kind != Kind::Project && *id != item.id);
     Ok(())
 }
 
@@ -48,6 +50,7 @@ pub struct Patch {
     pub kind: Option<Kind>,
     pub due: Option<Option<NaiveDate>>,
     pub today: bool,
+    pub project: Option<Option<String>>,
     pub ignored: Vec<String>,
 }
 
@@ -70,6 +73,8 @@ pub fn parse_patch(line: &str, today: NaiveDate) -> Patch {
             patch.due = Some(Some(day));
         } else if word == "!today" {
             patch.today = true;
+        } else if let Some(name) = project_name(word) {
+            patch.project = Some(Some(name).filter(|name| name != project::NONE));
         } else {
             patch.ignored.push(word.to_string());
         }
@@ -84,25 +89,36 @@ fn tagged(sign: &str, areas: &BTreeSet<String>) -> Option<String> {
 
 impl Patch {
     pub fn is_empty(&self) -> bool {
-        self.add.is_empty() && self.remove.is_empty() && self.kind.is_none() && self.due.is_none() && !self.today
+        self.add.is_empty() && self.remove.is_empty() && self.kind.is_none() && self.due.is_none() && !self.today && self.project.is_none()
     }
 
     pub fn describe(&self) -> String {
         let kind = self.kind.map(|kind| format!("make {}", kind.name()));
         let due = self.due.map(|due| due.map_or("clear the due date".to_string(), |day| format!("due {}", format_day(day))));
         let today = self.today.then(|| "put on today's list".to_string());
+        let project = self.project.as_ref().map(|project| project.as_ref().map_or("take out of its project".to_string(), |name| format!("into project ^{name}")));
         let ignored = (!self.ignored.is_empty()).then(|| format!("ignored: {}", self.ignored.join(" ")));
-        let parts = [tagged("add", &self.add), tagged("remove", &self.remove), kind, due, today, ignored];
+        let parts = [tagged("add", &self.add), tagged("remove", &self.remove), kind, due, today, project, ignored];
         parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ")
     }
 
-    pub fn apply(&self, item: &mut Item, today: NaiveDate) {
+    pub fn link(&self, items: &[Item]) -> Result<Option<Option<String>>, String> {
+        match &self.project {
+            None => Ok(None),
+            Some(name) => project::resolve(items, name.as_deref()).map(Some),
+        }
+    }
+
+    pub fn apply(&self, item: &mut Item, link: &Option<Option<String>>, today: NaiveDate) {
         let kept = item.areas.union(&self.add).filter(|area| !self.remove.contains(*area)).cloned().collect();
         item.areas = or_inbox(kept);
         item.kind = self.kind.unwrap_or(item.kind);
         item.due = self.due.unwrap_or(item.due);
         if self.today {
             item.today = Some(today);
+        }
+        if let Some(link) = link {
+            item.project = link.clone().filter(|id| item.kind != Kind::Project && *id != item.id);
         }
     }
 }
@@ -125,22 +141,22 @@ mod tests {
 
     #[test]
     fn writes_an_item_as_a_capture_line() {
-        assert_eq!(line_of(&full(), day(TODAY)), "Pay bill #admin #home !project due:2026-12-01 !today", "line_of should spell every editable field");
-        assert_eq!(line_of(&task("b", &["work"], TODAY), day(TODAY)), "task b #work", "line_of should leave defaults out");
+        assert_eq!(line_of(&full(), &[], day(TODAY)), "Pay bill #admin #home !project due:2026-12-01 !today", "line_of should spell every editable field");
+        assert_eq!(line_of(&task("b", &["work"], TODAY), &[], day(TODAY)), "task b #work", "line_of should leave defaults out");
     }
 
     #[test]
     fn rewriting_with_its_own_line_changes_nothing() {
         let mut item = full();
-        let line = line_of(&item, day(TODAY));
-        rewrite(&mut item, &line, day(TODAY)).unwrap();
+        let line = line_of(&item, &[], day(TODAY));
+        rewrite(&mut item, &line, None, day(TODAY)).unwrap();
         assert_eq!(item, full(), "rewrite should round-trip line_of");
     }
 
     #[test]
     fn rewrite_replaces_text_areas_kind_due_and_today() {
         let mut item = full();
-        rewrite(&mut item, "Pay the bill !idea #money", day(TODAY)).unwrap();
+        rewrite(&mut item, "Pay the bill !idea #money", None, day(TODAY)).unwrap();
         let areas: Vec<&str> = item.areas.iter().map(String::as_str).collect();
         assert_eq!((item.text.as_str(), areas, item.kind, item.due, item.today), ("Pay the bill", vec!["money"], Kind::Idea, None, None), "rewrite should take every field from the line");
         assert_eq!((item.id.as_str(), item.created), ("a", day("2026-11-01")), "rewrite should keep id and creation day");
@@ -150,9 +166,9 @@ mod tests {
     fn rewrite_keeps_an_earlier_pick_and_refuses_empty_text() {
         let mut item = full();
         item.today = Some(day("2026-11-27"));
-        rewrite(&mut item, "Pay bill #home", day(TODAY)).unwrap();
+        rewrite(&mut item, "Pay bill #home", None, day(TODAY)).unwrap();
         assert_eq!(item.today, Some(day("2026-11-27")), "rewrite should not forget an item carried over from an earlier day");
-        assert!(rewrite(&mut item, "#home !idea", day(TODAY)).is_err(), "rewrite should refuse a line without text");
+        assert!(rewrite(&mut item, "#home !idea", None, day(TODAY)).is_err(), "rewrite should refuse a line without text");
         assert_eq!(item.text, "Pay bill", "a refused rewrite should leave the item alone");
     }
 
@@ -165,6 +181,7 @@ mod tests {
             kind: Some(Kind::Idea),
             due: Some(Some(day("2026-12-01"))),
             today: true,
+            project: None,
             ignored: vec!["stray".to_string()],
         };
         assert_eq!(patch, expected, "parse_patch should read adds, removes, kind, due, today and note the rest");
@@ -182,10 +199,48 @@ mod tests {
     #[test]
     fn applies_a_patch_and_leaves_the_rest() {
         let mut item = full();
-        parse_patch("#deep -#home -#admin due:none", day(TODAY)).apply(&mut item, day(TODAY));
+        parse_patch("#deep -#home -#admin due:none", day(TODAY)).apply(&mut item, &None, day(TODAY));
         let areas: Vec<&str> = item.areas.iter().map(String::as_str).collect();
         assert_eq!((areas, item.due, item.kind, item.text.as_str()), (vec!["deep"], None, Kind::Project, "Pay bill"), "apply should change only what the patch names");
-        parse_patch("-#deep", day(TODAY)).apply(&mut item, day(TODAY));
+        parse_patch("-#deep", day(TODAY)).apply(&mut item, &None, day(TODAY));
         assert_eq!(item.areas, BTreeSet::from([INBOX.to_string()]), "an item left without areas should go to the inbox");
+    }
+
+    fn shed() -> Item {
+        let mut shed = task("shed", &["home"], "2026-11-01");
+        shed.text = "Rebuild shed".into();
+        shed.kind = Kind::Project;
+        shed
+    }
+
+    #[test]
+    fn a_task_in_a_project_round_trips_through_its_line() {
+        let items = vec![shed()];
+        let mut timber = task("timber", &["home"], "2026-11-02");
+        timber.project = Some("shed".into());
+        let line = line_of(&timber, &items, day(TODAY));
+        assert_eq!(line, "task timber #home ^rebuild-shed", "line_of should spell the project as a marker");
+        let link = project::resolve(&items, capture::parse(&line, day(TODAY)).project.as_deref()).unwrap();
+        rewrite(&mut timber, &line, link, day(TODAY)).unwrap();
+        assert_eq!(timber.project.as_deref(), Some("shed"), "saving the unchanged line should keep the project");
+        rewrite(&mut timber, "task timber #home", None, day(TODAY)).unwrap();
+        assert_eq!(timber.project, None, "deleting the marker should take the task out of the project");
+    }
+
+    #[test]
+    fn a_patch_moves_items_into_or_out_of_a_project() {
+        let items = vec![shed()];
+        let into = parse_patch("^shed", day(TODAY));
+        assert_eq!((into.describe(), into.link(&items)), ("into project ^shed".to_string(), Ok(Some(Some("shed".to_string())))), "a ^marker in a patch should resolve to the project");
+        let mut timber = task("timber", &["home"], "2026-11-02");
+        into.apply(&mut timber, &into.link(&items).unwrap(), day(TODAY));
+        assert_eq!(timber.project.as_deref(), Some("shed"), "applying it should link the task");
+        let mut project_itself = shed();
+        into.apply(&mut project_itself, &into.link(&items).unwrap(), day(TODAY));
+        assert_eq!(project_itself.project, None, "a project should never be put inside a project");
+        let out = parse_patch("^none", day(TODAY));
+        out.apply(&mut timber, &out.link(&items).unwrap(), day(TODAY));
+        assert_eq!((out.describe(), timber.project), ("take out of its project".to_string(), None), "^none should unlink");
+        assert!(parse_patch("^yacht", day(TODAY)).link(&items).is_err(), "an unknown project should be refused");
     }
 }
