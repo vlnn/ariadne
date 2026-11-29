@@ -20,6 +20,8 @@ use crate::view::Row;
 use chrono::{Days, Duration, NaiveDate};
 use serde_json::{json, Map, Value};
 
+mod reminders;
+
 pub const CAPTURE: &str = "capture";
 const SEARCH_VIEW: &str = "";
 const ALL_VIEW: &str = "all";
@@ -396,9 +398,10 @@ fn empty_note(search: &Search) -> &'static str {
 fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let clocked = timed(store, typed);
     let search = search::parse(&clocked.line, &store.items);
-    if let Some(rows) = special_rows(store, typed) {
+    let reminding = reminders::rows(store, typed);
+    if let Some((rows, told)) = reminding.or_else(|| special_rows(store, typed).map(|rows| (rows, String::new()))) {
         let mut ids = list_ids(rows, "");
-        ids.insert("status".into(), status("", QUIET));
+        ids.insert("status".into(), status(&told, QUIET));
         return ids;
     }
     let found = search::found(&store.items, &search, today);
@@ -411,6 +414,7 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     if at_home {
         rows.extend(gap_row(store));
         rows.extend(running_row(store));
+        rows.extend(reminders::soon_rows(store));
         rows.extend(previous_rows(store, today));
     }
     let shown: Vec<&str> = rows.iter().filter_map(|row| row["uid"].as_str()).collect();
@@ -419,6 +423,7 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     rows.extend(fresh);
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
+    rows.extend(reminders::put_rows(typed));
     let free_text = search::draft(&search::parse(typed, &store.items), today).filter(|_| guide::exact(typed).is_none());
     rows.extend(free_text.iter().map(|draft| capture_row(store, draft)));
     if free_text.is_some() && !known_line(store, &clocked.line) {
@@ -593,6 +598,9 @@ fn item_of<'a>(store: &'a Store, id: &str) -> Result<&'a Item, String> {
 }
 
 fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<(Vec<Entry>, String), String> {
+    if reminders::is_menu(view) {
+        return reminders::entries_of(store, view, back);
+    }
     if let Some(id) = view.strip_prefix(ONE_VIEW) {
         let item = item_of(store, id)?;
         return Ok((item_entries(store, item, back, today), format!("Actions for: {}", item.text)));
@@ -995,7 +1003,7 @@ fn edit_all_view(store: &Store, back: &str, today: NaiveDate) -> Value {
 }
 
 fn is_menu(view: &str) -> bool {
-    view == ALL_VIEW || view.starts_with(ONE_VIEW)
+    view == ALL_VIEW || view.starts_with(ONE_VIEW) || reminders::is_menu(view)
 }
 
 fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<Ids, String> {
@@ -1004,6 +1012,7 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
         EDIT_ALL_VIEW => Ok(edit_all_ids(store, spot.back, text, today)),
         view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(store, text, today)),
         view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
+        view if view.starts_with(reminders::EDIT_VIEW) => Ok(reminders::edit_ids(store, text)),
         view if is_menu(view) => {
             let (entries, heading) = entries_of(store, view, spot.back, today)?;
             Ok(menu_ids(entries, text, &heading))
@@ -1042,6 +1051,10 @@ fn search_of(store: &Store, view: &str, typed: &str) -> String {
 }
 
 pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let typed = spot.typed.replace('\n', "");
+    if spot.view == SEARCH_VIEW && reminders::listing(&typed).is_some() {
+        return menu_view(store, reminders::ALL_VIEW, &typed, today);
+    }
     let back = if takes_everything(spot.view) { search_of(store, spot.view, spot.typed) } else { spot.back.to_string() };
     menu_view(store, ALL_VIEW, &back, today)
 }
@@ -1277,6 +1290,8 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         CAPTURE => return captured(store, typed, today),
         put if put.starts_with(PUT) => return Ok(search_view(store, &completed(typed, &put[PUT.len()..]), today, None)),
         CLOCK => stop_clock(store)?,
+        reminders::SET => reminders::set(store, typed)?,
+        reminder if reminder.starts_with(reminders::ONE) => return menu_view(store, reminder, typed, today),
         UNDO => undo::undo(&mut store.journal)?,
         NUDGES_ON => crate::nudge::turn_on(&crate::nudge::from_env())?,
         NUDGES_OFF => crate::nudge::turn_off()?,
@@ -1304,6 +1319,9 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
         ALL_VIEW => pick_for_found(store, spot, today),
+        reminders::ALL_VIEW => reminders::pick_all(store, spot, today),
+        view if view.starts_with(reminders::ONE) && !spot.selected.is_empty() => reminders::pick(store, &view[reminders::ONE.len()..], spot, today),
+        view if view.starts_with(reminders::EDIT_VIEW) && spot.selected == SAVE => reminders::replaced(store, &view[reminders::EDIT_VIEW.len()..], spot, today),
         EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
         view if view.starts_with(EDIT_VIEW) && spot.selected == SAVE => saved(store, &view[EDIT_VIEW.len()..], spot, today),
         view if view.starts_with(ONE_VIEW) && !spot.selected.is_empty() => pick_for_one(store, &view[ONE_VIEW.len()..], spot, today),
@@ -1336,7 +1354,8 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default() }
+        let reminders = crate::remind::Reminders::empty(&dir);
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -1743,7 +1762,7 @@ mod tests {
     fn a_time_that_has_not_happened_cannot_start_the_clock() {
         let mut store = store("future");
         let menu = enter(&mut store, &spot("tap 18:00", "tap", "", ""), day(TODAY)).unwrap();
-        assert_eq!((uids(&menu)[0].as_str(), row(&menu, NOTHING)["meta.text"].as_str().unwrap()), (NOTHING, "18:00 has not happened yet"), "a future time should disable the start entry and say why");
+        assert_eq!((uids(&menu)[0].as_str(), row(&menu, NOTHING)["meta.text"].as_str().unwrap()), (NOTHING, "18:00 has not happened yet · a time first makes a reminder"), "a future time should disable the start entry and point at reminders");
         let free = typed(&store, &spot("coffee 18:00", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(row(&free, NOTHING)["title.text"], "The clock cannot start", "a free line with a future time should not be startable");
     }

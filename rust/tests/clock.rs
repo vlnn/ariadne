@@ -36,7 +36,7 @@ fn refuses_what_cannot_be_clocked() {
     let dir = scratch("refuse");
     for (args, expected) in [
         (vec!["clock", "stop"], "Nothing is running"),
-        (vec!["clock", "start", "mail", "18:00"], "18:00 has not happened yet"),
+        (vec!["clock", "start", "mail", "18:00"], "18:00 has not happened yet · a time first makes a reminder"),
         (vec!["clock", "start", "14:30"], "Type what you were doing before the time"),
         (vec!["clock", "start"], "Type what you were doing before the time"),
     ] {

@@ -103,6 +103,21 @@ C22. With SwiftBar running, type `bar`, ↩: "Menu bar plugin installed · …/a
 C23. Leave nothing running inside the nudge hours: after 15 minutes the bar reads "15m unclaimed" in grey, at 30 yellow with a Tink, at 45 orange with a notification, at 60 red. "Claim …" in the menu opens Ariadne.
 C10. Terminal: `ariadne import-tally "<path to tally.db>"` reports how many transitions it read and linked; run again, the journal size does not change. `ariadne clock` prints what is running.
 
+## Reminders
+
+R1. Type `+2 tea`: one row, "Remind HH:MM: tea", saying "in 2 min · in big letters then". ↩: "Reminder set for HH:MM: tea". macOS may ask whether osascript may control Alfred. Two minutes later, on the minute, `tea` fills the screen in Large Type and a notification stays behind. `~/ariadne/reminders.edn` held one line until then and is empty after.
+R2. Type `+30s blink`, ↩: it shows half a minute later, to the second.
+R3. Type `21:00 stand up` (any time still ahead today), ↩. With nothing typed, the list shows "⏰ stand up" under the running task, with the time and how long until then. A time already past (`9:00 standup` in the afternoon) says "tomorrow 09:00".
+R4. Type `21:00` alone: the row asks for the text and ↩ does nothing. `daily standup` (no time) is still offered as a new item, and `mail 23:59` says the time has not happened and that a time first makes a reminder.
+R5. Type `daily 9:00 standup`, ↩, then `every 45m drink water until 18:00`, ↩. Type `reminders`: all waiting, next first; repeats carry a repeat symbol and say "next …". `rem water` narrows to one. `remi` offers a row that completes the word.
+R6. ↩ on the standup row: Edit…, Skip the next one, Stop it, Show it now. "Show it now" puts `standup` in Large Type at once and nothing else changes. "Skip the next one": the row now says "that one is skipped". ⌃[ goes back to the `reminders` list.
+R7. ↩ on a reminder, Edit…: the line holds what you typed. Change the time; the row says "Replace with …"; ↩ replaces it, and `ls ~/Library/LaunchAgents | grep ariadne.remind` shows one agent per reminder waiting, with a new id for the replaced one.
+R8. On a one-shot: Cancel it. On `rem water` press ⇧↩: "Stop this reminder"; ↩ stops it, and its agent is gone from LaunchAgents.
+R9. Set two reminders with the same text (`+50 tea`, `+55 tea`): the menu of either offers "Stop all 2 with this text".
+R10. With the SwiftBar plugin installed (run `bar` again after this update): the menu has "Reminders · N" with a submenu; choosing an entry opens Ariadne on `reminders <its text>`, and so does clicking a fired reminder's notification.
+R11. Alfred: `cap +1 quick check` answers "Reminder set for …" without opening the panel. Terminal: `ariadne remind` lists what waits.
+R12. `? rem` shows the help line on reminders above the list.
+
 ## Overview pane
 
 33. Counts match the file: on today's list / done today, overdue / due within 3 days, open / projects / ideas, done in the last 7 days.

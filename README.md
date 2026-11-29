@@ -22,7 +22,7 @@ Everything lives in one file, `items.edn`, in the folder set in the workflow con
 | `:today` | the day the item was picked for; it is on today's list while that day is today |
 | `:project` | on a task or idea: the id of the project item it belongs to |
 
-Time lives in a second file, `journal.edn`; see "The clock" below.
+Time lives in a second file, `journal.edn`; see "The clock" below. Reminders waiting live in a third, `reminders.edn`; see "Reminders".
 
 Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Edit the file by hand whenever you like.
 
@@ -133,7 +133,48 @@ Ignoring a nudge is the confirmation. One is skipped when you switched less than
 
 Each step rings once per gap, and not while you are away from the keyboard. The plugin carries the settings, so run `bar` again after changing them. It refreshes every 30 seconds.
 
-Still to come from tally: reminders (a time first makes a reminder, with repeats, shown in Large Type).
+### Reminders
+
+A time as the **first** word makes a reminder instead of an item or a clock start:
+
+```
++15m stop the work        Remind 15:15: stop the work        in 15 min · in big letters then
+21:00 stand up            Remind 21:00: stand up             in 6:00
+9PM go out                Remind 21:00: go out
+9:00 standup              Remind tomorrow 09:00: standup     (9:00 has passed today)
+```
+
+`+15`, `+15m`, `+15 min`, `+2h`, `+1h30m`, `+1 hour 30 min` count from now, a bare number being minutes; `+30s` and `+1m30s` count to the second. `21:00`, `9pm`, `9:30PM` are today's, or tomorrow's when already past. When it is due Alfred shows the text in Large Type across the screen, and a notification stays behind (a clickable one through SwiftBar when the menu bar plugin is installed). A reminder on the minute survives sleep and shows on wake; one with seconds is a countdown that launchd can miss if the Mac sleeps through it.
+
+A repeat word with a time after it repeats; without the time it is still an ordinary line (`daily standup` is an item):
+
+```
+daily 9:00 standup                   Remind daily 09:00: standup
+weekdays 18:30 stop the work         Remind weekdays 18:30: stop the work
+weekends 10:00 call mum
+mon,thu 19:00 gym                    also mon+thu, mon thu, monday, wed
+every 45m drink water                every 2h, every 90 min, every 90, every 30s
+every 45m drink water until 18:00    until a time, a day (fri) or a date (2026-12-24)
+```
+
+`until` means the nearest coming one: `until 18:00` is today's if still ahead, else tomorrow's; `until fri` is the end of the coming Friday. Without it a repeat runs until stopped. Daily and weekday repeats fire on the clock and catch up on wake; `every` counts from when it was set, round the clock, and skips what falls in sleep.
+
+`reminders` (or `rem`) in the line lists every reminder waiting, next first, and words after it narrow the list. With nothing typed, the list also shows one-shot reminders and repeats due within the hour, under the running task. ↩ on a ⏰ row opens its menu:
+
+| Entry | Does |
+|---|---|
+| Edit… | what you typed comes back into the line; ↩ on "Replace with …" swaps it in, ⌃[ cancels |
+| Cancel it | a one-shot is gone |
+| Skip the next one | a repeat stays quiet once, then carries on |
+| Stop it | a repeat is gone |
+| Stop all N with this text | when several reminders say the same |
+| Show it now | a test in Large Type; the schedule is untouched |
+
+⇧↩ on the `reminders` list offers to stop everything listed, so `rem water` ⇧↩ ↩ stops every water reminder. The SwiftBar menu has a Reminders submenu whose entries open that list. `cap +15m tea` sets a reminder without opening the panel, and so does `ariadne remind +15m tea` in a terminal; `ariadne remind` alone prints what is waiting.
+
+A time **last** is still a backfill (`standup 9:30` starts the clock back then), so a time in the future there says to put it first. `rem` and `reminders` as the first word are taken by the list, and a line that starts with a time cannot be captured as an item.
+
+Underneath, reminders waiting are lines in `reminders.edn` beside the other files, and each has a launchd agent (`~/Library/LaunchAgents/me.vlnn.ariadne.remind.<id>.plist`) that asks Alfred to run the workflow's `remind` trigger: once, on its calendar, or every so long. The agent is removed when a one-shot fires, when a repeat ends, and when either is cancelled. Deleting a line from `reminders.edn` by hand is safe: its agent removes itself the next time it fires.
 
 ### Editing
 
@@ -181,6 +222,8 @@ ariadne clock start mail "#work" 14:30
 ariadne clock
 ariadne clock stop
 ariadne undo
+ariadne remind +15m tea
+ariadne remind
 ```
 
 It reads `ariadne_dir`, `day_starts`, `pdf_font`, `pdf_page` and `pdf_command` from the environment.
@@ -191,6 +234,6 @@ It reads `ariadne_dir`, `day_starts`, `pdf_font`, `pdf_page` and `pdf_command` f
 cd rust && cargo test
 ```
 
-runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, and `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`). The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
+runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`), and `tests/remind.rs`, which sets and fires reminders against a scratch home folder. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back), `gaps.rs` (unclaimed time and splits), `ribbon.rs` (the drawn day), `aliases.rs`, `nudge.rs` (when to nudge, what to say, the launchd agent) and `bar.rs` (the SwiftBar menu, the ladder and its alerts).
+The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back), `gaps.rs` (unclaimed time and splits), `ribbon.rs` (the drawn day), `aliases.rs`, `nudge.rs` (when to nudge, what to say, the launchd agent) and `bar.rs` (the SwiftBar menu, the ladder and its alerts). Reminders are `repeats.rs` (the rule a reminder repeats by and what launchd is told), `remind.rs` (reading a line as a reminder, `reminders.edn`, firing, the agents) and `panel/reminders.rs` (their rows, menu and edit in the panel).

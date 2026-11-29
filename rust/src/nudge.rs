@@ -91,11 +91,11 @@ fn agent_path() -> PathBuf {
     crate::store::expand_home("~/Library/LaunchAgents").join(format!("{LABEL}.plist"))
 }
 
-fn launchctl(args: &[&str]) {
+pub fn launchctl(args: &[&str]) {
     Command::new("launchctl").args(args).output().ok();
 }
 
-fn domain() -> String {
+pub fn domain() -> String {
     let uid = Command::new("id").arg("-u").output().map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string()).unwrap_or_default();
     format!("gui/{uid}")
 }

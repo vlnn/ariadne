@@ -87,6 +87,15 @@ fn recent(store: &Store) -> Vec<String> {
     seen.into_iter().take(RECENT).map(|target| name(target, &store.items)).collect()
 }
 
+fn reminder_lines(store: &Store, plugin: &str) -> Vec<String> {
+    let waiting = &store.reminders.pending;
+    if waiting.is_empty() {
+        return Vec::new();
+    }
+    let entry = |reminder: &crate::remind::Reminder| format!("--{}", action(&format!("⏰ {}", crate::remind::said(reminder, store.now)), plugin, &["open", &format!("reminders {}", reminder.text)]));
+    ["---".to_string(), format!("Reminders · {}", waiting.len())].into_iter().chain(waiting.iter().map(entry)).collect()
+}
+
 pub fn menu(store: &Store, plugin: &str, gap: Option<Gap>, steps: &[i64]) -> String {
     let mut lines = vec![status(store, gap, steps), "---".to_string()];
     if let Some(gap) = gap.filter(|_| unclaimed(gap, steps).is_some() && store.journal.running(store.now).is_none()) {
@@ -97,6 +106,7 @@ pub fn menu(store: &Store, plugin: &str, gap: Option<Gap>, steps: &[i64]) -> Str
         lines.extend([action(&title, plugin, &["stop"]), "---".to_string()]);
     }
     lines.extend(recent(store).iter().map(|task| action(&format!("Resume {task}"), plugin, &["start", task])));
+    lines.extend(reminder_lines(store, plugin));
     let today = hm(logged(&store.journal, store.today_window(), store.now));
     lines.extend(["---".to_string(), action(&format!("Today · {today} logged"), plugin, &["open", "time"]), action("Open Ariadne", plugin, &["open", ""])]);
     lines.join("\n")
@@ -159,6 +169,24 @@ pub fn alert(gap: Option<Gap>, steps: &[i64], sounds: bool, hours: &Settings) {
     }
 }
 
+fn installed() -> bool {
+    swiftbar_folder().is_some_and(|folder| folder.join(PLUGIN).exists())
+}
+
+fn plain_notification(body: &str) {
+    let script = ["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"Ariadne\"", "-e", "end run"];
+    Command::new("osascript").args(script).arg(body).output().ok();
+}
+
+pub fn notify(body: &str, typed: &str) {
+    if installed() {
+        let href = format!("alfred://runtrigger/{}/open/?argument={}", nudge::BUNDLE_ID, encoded(typed));
+        Command::new("open").args(["-g", &notification(body, &href)]).output().ok();
+    } else {
+        plain_notification(body);
+    }
+}
+
 fn swiftbar_folder() -> Option<PathBuf> {
     let chosen = std::env::var("swiftbar_plugins").unwrap_or_default();
     if !chosen.trim().is_empty() {
@@ -203,7 +231,7 @@ mod tests {
     fn store(entries: &[(&str, Target)], now: &str) -> Store {
         let mut tap = task("tap", &["home"], "2026-11-05");
         tap.text = "Fix the leaking kitchen tap".into();
-        Store { dir: PathBuf::from("/data"), items: vec![tap], journal: journal(entries), now: at(now), starts: Duration::zero(), aliases: Default::default() }
+        Store { dir: PathBuf::from("/data"), items: vec![tap], journal: journal(entries), now: at(now), starts: Duration::zero(), aliases: Default::default(), reminders: Default::default() }
     }
 
     #[test]

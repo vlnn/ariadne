@@ -10,10 +10,17 @@ pub struct Typed {
     pub problem: String,
 }
 
-fn unit_minutes(unit: &str) -> Option<i64> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stretch {
+    pub length: Duration,
+    pub to_the_second: bool,
+}
+
+fn unit_seconds(unit: &str) -> Option<i64> {
     match unit {
-        "h" | "hr" | "hrs" | "hour" | "hours" => Some(60),
-        "m" | "min" | "mins" | "minute" | "minutes" => Some(1),
+        "h" | "hr" | "hrs" | "hour" | "hours" => Some(3600),
+        "m" | "min" | "mins" | "minute" | "minutes" => Some(60),
+        "s" | "sec" | "secs" | "second" | "seconds" => Some(1),
         _ => None,
     }
 }
@@ -29,13 +36,13 @@ fn split_unit(text: &str) -> (&str, &str) {
     text.split_at(letters)
 }
 
-fn minutes_of(mut text: &str, bare: bool) -> Option<i64> {
+fn seconds_of(mut text: &str, bare: bool) -> Option<Stretch> {
     let mut total = 0;
     let mut smallest = i64::MAX;
     while !text.is_empty() {
         let (number, after) = split_number(text)?;
         let (unit, rest) = split_unit(after);
-        let size = if unit.is_empty() && rest.is_empty() && bare { Some(1) } else { unit_minutes(&unit.to_lowercase()) }?;
+        let size = if unit.is_empty() && rest.is_empty() && bare { Some(60) } else { unit_seconds(&unit.to_lowercase()) }?;
         if size >= smallest {
             return None;
         }
@@ -43,17 +50,25 @@ fn minutes_of(mut text: &str, bare: bool) -> Option<i64> {
         total += number * size;
         text = rest;
     }
-    (total > 0).then_some(total)
+    (total > 0).then_some(Stretch { length: Duration::seconds(total), to_the_second: smallest == 1 })
+}
+
+pub fn stretch(phrase: &str, sign: char, bare: bool) -> Option<Stretch> {
+    let packed: String = phrase.strip_prefix(sign)?.split_whitespace().collect();
+    seconds_of(&packed, bare)
 }
 
 pub fn span(phrase: &str, sign: char, bare: bool) -> Option<Duration> {
-    let packed: String = phrase.strip_prefix(sign)?.split_whitespace().collect();
-    minutes_of(&packed, bare).map(Duration::minutes)
+    stretch(phrase, sign, bare).filter(|found| !found.to_the_second).map(|found| found.length)
+}
+
+pub fn ahead(words: &[&str], sign: char) -> Option<(Stretch, usize)> {
+    let most = MOST_WORDS.min(words.len());
+    (1..=most).rev().find_map(|taken| stretch(&words[..taken].join(" "), sign, true).map(|found| (found, taken)))
 }
 
 fn leading(words: &[&str], sign: char) -> Option<(Duration, usize)> {
-    let most = MOST_WORDS.min(words.len());
-    (1..=most).rev().find_map(|taken| span(&words[..taken].join(" "), sign, true).map(|length| (length, taken)))
+    ahead(words, sign).filter(|(found, _)| !found.to_the_second).map(|(found, taken)| (found.length, taken))
 }
 
 fn trailing(words: &[&str], sign: char) -> Option<(Duration, usize)> {
@@ -97,7 +112,7 @@ pub fn parse(text: &str, now: NaiveDateTime) -> Typed {
         return Typed { line, at: Some(at), problem: NEEDS_TEXT.into() };
     }
     if at > now {
-        let problem = format!("{} has not happened yet", at.format("%H:%M"));
+        let problem = format!("{} has not happened yet · a time first makes a reminder", at.format("%H:%M"));
         return Typed { line, at: Some(at), problem };
     }
     Typed { line, at: Some(to_the_minute(at)), problem: String::new() }
@@ -135,6 +150,24 @@ mod tests {
     }
 
     #[test]
+    fn reads_stretches_to_the_second_for_reminders() {
+        for (phrase, seconds, exact) in [("+30s", Some(30), true), ("+1m30s", Some(90), true), ("+30 sec", Some(30), true), ("+15", Some(900), false), ("+2 hours", Some(7200), false), ("+1h30m", Some(5400), false), ("+s", None, false), ("+30s1m", None, false)] {
+            let expected = seconds.map(|seconds| Stretch { length: Duration::seconds(seconds), to_the_second: exact });
+            assert_eq!(stretch(phrase, '+', true), expected, "stretch({phrase:?}) should be {seconds:?} seconds, to the second {exact}");
+        }
+        assert_eq!(span("-30s", '-', false), None, "a backfill span should stay in whole minutes");
+    }
+
+    #[test]
+    fn finds_the_longest_stretch_at_the_start() {
+        for (words, seconds, taken) in [(vec!["+15", "tea"], 900, 1), (vec!["+1", "hour", "30", "min", "call"], 5400, 4), (vec!["+15", "min", "stop"], 900, 2)] {
+            let found = ahead(&words, '+').map(|(found, taken)| (found.length.num_seconds(), taken));
+            assert_eq!(found, Some((seconds, taken)), "ahead({words:?}) should take {taken} words for {seconds} seconds");
+        }
+        assert_eq!(ahead(&["tea", "+15"], '+'), None, "a stretch that is not first should not count");
+    }
+
+    #[test]
     fn takes_a_time_from_either_end_of_the_line() {
         for (text, line, start) in [
             ("mail 14:30", "mail", Some("2026-11-29T14:30")),
@@ -157,6 +190,6 @@ mod tests {
         assert_eq!(parse("14:30", at(NOW)).problem, NEEDS_TEXT, "a time alone should ask for the text");
         assert_eq!(parse("-20m", at(NOW)).problem, NEEDS_TEXT, "a span alone should ask for the text");
         let future = parse("mail 18:00", at(NOW));
-        assert_eq!((future.line.as_str(), future.problem.as_str()), ("mail", "18:00 has not happened yet"), "a start in the future should be refused");
+        assert_eq!((future.line.as_str(), future.problem.as_str()), ("mail", "18:00 has not happened yet · a time first makes a reminder"), "a start in the future should be refused");
     }
 }

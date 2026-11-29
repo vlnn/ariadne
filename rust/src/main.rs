@@ -18,7 +18,9 @@ mod panel;
 mod pdf;
 mod project;
 mod recent;
+mod remind;
 mod render;
+mod repeats;
 mod ribbon;
 mod search;
 mod store;
@@ -41,6 +43,9 @@ const USAGE: &str = "usage:
   ariadne clock                      what is running and how much is logged today
   ariadne clock start <line [14:30|-20m]>
   ariadne clock stop
+  ariadne remind                     the reminders waiting, next first
+  ariadne remind <+15m|21:00|daily 9:00|every 45m> <text> [until 18:00|fri|YYYY-MM-DD]
+  ariadne remind fire <id>           what a reminder's agent runs: the text to show; a repeat moves on
   ariadne undo                     take back the last edit of a block or the last claim
   ariadne import-tally <path/to/tally.db>
   ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
@@ -99,6 +104,42 @@ fn nudge_command(store: &Store, word: &str) -> Result<String, String> {
     }
 }
 
+fn waiting(store: &Store) -> String {
+    let told = |reminder: &remind::Reminder| format!("{}  ·  {}", remind::said(reminder, store.now), remind::until(reminder.at, store.now));
+    store.reminders.pending.iter().map(told).collect::<Vec<_>>().join("\n")
+}
+
+fn fired(store: &mut Store, word: &str) -> Result<String, String> {
+    if let Some(id) = word.strip_prefix(remind::SHOW) {
+        return Ok(store.reminders.find(id).map(|reminder| reminder.text.clone()).unwrap_or_default());
+    }
+    let shown = remind::fire(&mut store.reminders, word, store.now)?;
+    if !shown.is_empty() {
+        bar::notify(&shown, &format!("reminders {shown}"));
+    }
+    Ok(shown)
+}
+
+fn reminded(store: &mut Store, line: &str) -> Result<String, String> {
+    let chosen = remind::wanted(line, store.now).ok_or("A reminder starts with a time or a repeat: +15m tea · 21:00 stand up · daily 9:00 standup · every 45m water")?;
+    remind::set(&mut store.reminders, &chosen, line, store.now)
+}
+
+fn remind_command(store: &mut Store, args: &[String]) -> Result<String, String> {
+    match arg(args, 0) {
+        "" => Ok(waiting(store)),
+        "fire" => fired(store, arg(args, 1)),
+        _ => reminded(store, &args.join(" ")),
+    }
+}
+
+fn added(store: &mut Store, line: &str, today: NaiveDate) -> Result<String, String> {
+    if remind::wanted(line, store.now).is_some() {
+        return reminded(store, line);
+    }
+    capture::record(store, line, today)
+}
+
 fn bar_command(store: &Store, word: &str) -> Result<String, String> {
     if word == "install" {
         return bar::install();
@@ -149,7 +190,8 @@ fn cli(args: &[String]) -> Result<String, String> {
     let today = store.today();
     let rest = |from: usize| args.get(from..).unwrap_or_default().join(" ");
     match arg(args, 0) {
-        "add" => capture::record(&mut store, &rest(1), today),
+        "add" => added(&mut store, &rest(1), today),
+        "remind" => remind_command(&mut store, &args[1..]),
         "clock" => clock_command(&mut store, &args[1..]),
         "undo" => undo::undo(&mut store.journal),
         "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items, &store.aliases),

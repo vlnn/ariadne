@@ -20,6 +20,7 @@ pub struct Store {
     pub now: NaiveDateTime,
     pub starts: Duration,
     pub aliases: crate::aliases::Aliases,
+    pub reminders: crate::remind::Reminders,
 }
 
 pub fn data_dir() -> PathBuf {
@@ -55,7 +56,7 @@ pub fn write_items(items: &[Item]) -> String {
     edn::write_lines(&forms)
 }
 
-fn to_base36(mut number: u128) -> String {
+pub fn to_base36(mut number: u128) -> String {
     let digits = b"0123456789abcdefghijklmnopqrstuvwxyz";
     let mut text = Vec::new();
     while number > 0 {
@@ -66,7 +67,7 @@ fn to_base36(mut number: u128) -> String {
     String::from_utf8(text).unwrap_or_default()
 }
 
-fn millis_now() -> u128 {
+pub fn millis_now() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_millis())
 }
 
@@ -79,7 +80,8 @@ impl Store {
             Err(error) => return Err(format!("{}: {error}", path.display())),
         };
         let journal = Journal::open(&dir)?;
-        Ok(Store { dir, items, journal, now, starts, aliases: Default::default() })
+        let reminders = crate::remind::Reminders::open(&dir)?;
+        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders })
     }
 
     pub fn today(&self) -> NaiveDate {
