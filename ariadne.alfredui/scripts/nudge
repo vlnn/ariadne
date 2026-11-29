@@ -1,0 +1,4 @@
+#!/bin/sh
+message=$("${0%/*}/ariadne" nudge 2>/dev/null)
+[ -n "$message" ] || exit 0
+osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Ariadne"' -e 'end run' "$message"

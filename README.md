@@ -106,7 +106,30 @@ inbox zero #work  Rename mail to inbox zero #work          free lines only; an i
 
 An edit that cannot be done (a start before the block in front, an end past the one after, a time that has not happened) is one row saying why. Type `undo` in the list and ↩ takes back the last edit or claim, then the one before; `undo.edn` keeps the last 30.
 
-Still to come from tally: reminders, nudges, the menu bar with its unclaimed counter, and tag aliases.
+**Tag aliases.** `w=work, l=lexer` in the configuration spells short tags out as they are written: `mail #w` is logged as `mail #work`, and an item captured with `#w` lands in `#work`. The tally import applies them too.
+
+**Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing.
+
+```
+Still on parser · 0:42? Ignore to keep it.
+Nothing running since 13:40. Ignore if you're away.
+Nothing logged today. Open Ariadne to start.
+```
+
+Ignoring a nudge is the confirmation. One is skipped when you switched less than an interval ago, when there has been no key press or mouse move for an interval, and outside the hours. **Nudge every**, **Nudge between** and **Nudge on weekends** in the configuration change that; turn nudges off and on again after changing the interval. Underneath, a launchd agent (`~/Library/LaunchAgents/me.vlnn.ariadne.nudge.plist`) asks Alfred to run the workflow's `nudge` trigger; the first time, macOS asks whether `osascript` may control Alfred.
+
+**The menu bar.** With [SwiftBar](https://swiftbar.app) installed, type `bar` in the list and ↩ writes `ariadne.30s.sh` into its plugin folder. The menu bar then shows the running task and its time; its menu stops it, resumes the last few tasks, and opens Ariadne. With nothing running inside **Nudge between**, it counts unclaimed time up the **Unclaimed ladder** (`15,30,45,60` minutes):
+
+| From | Menu bar | And |
+|---|---|---|
+| 15 min | `15m unclaimed`, grey | |
+| 30 min | yellow | a Tink (**Unclaimed sounds** `no` turns it off) |
+| 45 min | orange | a notification: `45 min unclaimed since 10:30` |
+| 60 min | red, until claimed | the notification once more |
+
+Each step rings once per gap, and not while you are away from the keyboard. The plugin carries the settings, so run `bar` again after changing them. It refreshes every 30 seconds.
+
+Still to come from tally: reminders (a time first makes a reminder, with repeats, shown in Large Type).
 
 ### Editing
 
@@ -124,9 +147,10 @@ Type the name of a view and it is a row: first when typed whole, after the match
 | `stats` | the list stays, and the right pane becomes bars for what is listed: open by area, by kind and by due date, done per week over six weeks, and the five oldest open items |
 | `board` | areas side by side as columns, each with its open items; today's picks and overdue items are marked |
 | `timeline` | weeks across (two back, this one, three ahead, plus Earlier and Later), areas down: what was done when and what is due when; undated items are counted beside the area |
+| `ribbon` | the day drawn as a strip of quarter hours from 06 to 22 (wider when you worked earlier or later), coloured by area, with the present marked and untracked time hatched; a legend with totals and every block under it. With `week` or `month` in the line: a strip per day with its total. Same window words and filter as `time` |
 | `time` | the clock's blocks, newest first, with time by area and by task in the right pane; the first word of the line picks the window (`today`, `yesterday`, `week`, `lastweek`, `month`, `lastmonth` or a date, a range adding a line per day), the rest filters; ↩ on a block edits it |
 
-The ⇧↩ menu has them as "Board of these", "Timeline of these", "Stats of these" and "Time of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
+The ⇧↩ menu has them as "… of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
 
 `cap <line>` captures without opening the panel. The keyword `ari` and this one are both set in the configuration.
 
@@ -163,4 +187,4 @@ cd rust && cargo test
 
 runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, and `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`). The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back) and `gaps.rs` (unclaimed time and splits).
+The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back), `gaps.rs` (unclaimed time and splits), `ribbon.rs` (the drawn day), `aliases.rs`, `nudge.rs` (when to nudge, what to say, the launchd agent) and `bar.rs` (the SwiftBar menu, the ladder and its alerts).

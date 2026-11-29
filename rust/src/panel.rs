@@ -29,9 +29,13 @@ const EDIT_ALL_VIEW: &str = "editall";
 const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
 const TIME_VIEW: &str = "time";
+const RIBBON_VIEW: &str = "ribbon";
 const BLOCK_VIEW: &str = "block:";
 const UNDO: &str = "undo";
 const SPLIT: &str = "split";
+const NUDGES_ON: &str = "nudges-on";
+const NUDGES_OFF: &str = "nudges-off";
+const BAR_INSTALL: &str = "bar-install";
 const CLAIM_LINE: &str = "claim-line";
 const BLOCK_HINT: &str = "start 11:30 · end 13:30 · delete · or new text for a free line · ⌃[ back";
 const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · then words, #area · ↩ edits a block · ⌃[ back";
@@ -263,9 +267,25 @@ fn undo_row(store: &Store) -> Value {
     }
 }
 
+fn nudges_row(installed: bool, chosen: &crate::nudge::Settings) -> Value {
+    let rhythm = crate::nudge::describe(chosen);
+    if installed {
+        acting_row(NUDGES_OFF, "bell.slash", "Turn nudges off", &format!("they are on: {rhythm}"))
+    } else {
+        acting_row(NUDGES_ON, "bell", "Turn nudges on", &format!("{rhythm}: a notification saying what the clock thinks you are doing"))
+    }
+}
+
+fn bar_row() -> Value {
+    acting_row(BAR_INSTALL, "menubar.rectangle", "Install the menu bar plugin", "needs SwiftBar: the running task and its time, or the unclaimed counter, in the menu bar")
+}
+
 fn special_rows(store: &Store, typed: &str) -> Option<Vec<Value>> {
-    if typed.trim() == UNDO {
-        return Some(vec![undo_row(store)]);
+    match typed.trim() {
+        UNDO => return Some(vec![undo_row(store)]),
+        "nudges" | "nudge" => return Some(vec![nudges_row(crate::nudge::installed(), &crate::nudge::from_env())]),
+        "bar" => return Some(vec![bar_row()]),
+        _ => {}
     }
     gaps::split(typed).map(|parts| vec![split_row(store, &parts)])
 }
@@ -671,6 +691,16 @@ fn time_ids(store: &Store, filter: &str) -> Ids {
     ids
 }
 
+fn ribbon_ids(store: &Store, filter: &str) -> Ids {
+    let (window, label, rest) = windowed(store, filter);
+    let search = search::parse(&rest, &store.items);
+    let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
+    let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
+    let mut ids = canvas_ids(crate::ribbon::drawn(window, &label, &blocks, store.now, &store.items));
+    ids.insert("status".into(), status(&format!("Ribbon  ·  {label}  ·  {}", clock::hm(journal::spent(&blocks, store.now))), QUIET));
+    ids
+}
+
 fn block_at(view: &str) -> Result<chrono::NaiveDateTime, String> {
     journal::parse_moment(&view[BLOCK_VIEW.len()..]).ok_or_else(|| "That block is not in the journal any more".to_string())
 }
@@ -749,6 +779,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
         HELP_VIEW => Ok(help_ids(filter)),
         STATS_VIEW => Ok(stats_ids(store, filter, today)),
         TIME_VIEW => Ok(time_ids(store, filter)),
+        RIBBON_VIEW => Ok(ribbon_ids(store, filter)),
         "board" => Ok(board_ids(store, filter, today)),
         "timeline" => Ok(timeline_ids(store, filter, today)),
         other => Err(format!("unknown view {other:?}")),
@@ -759,7 +790,7 @@ fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Resul
     let mut ids = view_ids(store, name, filter, today)?;
     let hint = match name {
         HELP_VIEW => HELP_HINT,
-        TIME_VIEW => TIME_HINT,
+        TIME_VIEW | RIBBON_VIEW => TIME_HINT,
         _ => VIEW_HINT,
     };
     ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
@@ -869,7 +900,7 @@ pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, Stri
 }
 
 fn search_of(store: &Store, view: &str, typed: &str) -> String {
-    if view == TIME_VIEW {
+    if view == TIME_VIEW || view == RIBBON_VIEW {
         windowed(store, typed).2
     } else {
         typed.replace('\n', "")
@@ -912,7 +943,7 @@ fn start_item(store: &mut Store, id: &str, at: Option<chrono::NaiveDateTime>, to
 }
 
 fn start_line(store: &mut Store, line: &str, at: Option<chrono::NaiveDateTime>) -> Result<String, String> {
-    let target = clock::linked(line, &store.items);
+    let target = store.target(line);
     clock::start(&mut store.journal, target, at, store.now, &store.items)
 }
 
@@ -920,7 +951,7 @@ fn claim_split(store: &mut Store, typed: &str) -> Result<String, String> {
     let parts = gaps::split(typed).ok_or("That is not a split")?;
     let starts = split_starts(store, &parts)?;
     let said = format!("Claim since {}: {}", clock::clock_time(starts[0].0), gaps::described(&starts));
-    let claimed = starts.iter().map(|(at, line)| Transition { at: *at, target: clock::linked(line, &store.items), logged: journal::to_the_minute(store.now) });
+    let claimed = starts.iter().map(|(at, line)| Transition { at: *at, target: store.target(line), logged: journal::to_the_minute(store.now) });
     let all = store.journal.transitions.iter().cloned().chain(claimed).collect();
     undo::apply(&mut store.journal, &said, journal::tidied(all)).map(|_| said)
 }
@@ -1081,8 +1112,10 @@ fn captured(store: &mut Store, line: &str, today: NaiveDate) -> Result<Value, St
 fn saved(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let line = spot.typed.replace('\n', "");
     let link = project::resolve(&store.items, capture::parse(&line, today).project.as_deref())?;
+    let aliases = store.aliases.clone();
     let item = store.find_mut(id)?;
     edit::rewrite(item, &line, link, today)?;
+    item.areas = crate::aliases::areas(std::mem::take(&mut item.areas), &aliases);
     let message = format!("Saved: {}", item.text);
     store.save()?;
     Ok(search_view(store, spot.back, today, Some(&message)))
@@ -1110,6 +1143,9 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         CAPTURE => return captured(store, typed, today),
         CLOCK => stop_clock(store)?,
         UNDO => undo::undo(&mut store.journal)?,
+        NUDGES_ON => crate::nudge::turn_on(&crate::nudge::from_env())?,
+        NUDGES_OFF => crate::nudge::turn_off()?,
+        BAR_INSTALL => crate::bar::install()?,
         SPLIT => claim_split(store, typed)?,
         CLAIM_LINE => {
             let since = gap(store);
@@ -1165,7 +1201,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero() }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default() }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -1270,7 +1306,7 @@ mod tests {
     fn shift_enter_opens_the_menu_for_everything_listed() {
         let store = store("shift");
         for action in [typed(&store, &spot("task\n", "tap", "", ""), day(TODAY)).unwrap(), all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
-            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:time"];
+            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:ribbon", "view:time"];
             assert_eq!(uids(&action), expected, "⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
             assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⇧↩ should remember the search without the line break");
             assert_eq!(text_of(&action, "query"), "", "⇧↩ should clear the field, line break included");
@@ -1351,8 +1387,8 @@ mod tests {
         let mut store = store("help");
         let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
         let listed = uids(&action);
-        assert_eq!(listed.len(), guide::LINES.len() + 4, "help should list every guide line and the four views");
-        assert_eq!(&listed[listed.len() - 4..], ["view:stats", "view:board", "view:timeline", "view:time"], "help should end with the views");
+        assert_eq!(listed.len(), guide::LINES.len() + 5, "help should list every guide line and the five views");
+        assert_eq!(&listed[listed.len() - 5..], ["view:stats", "view:board", "view:timeline", "view:ribbon", "view:time"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
         let narrowed = typed(&store, &spot("edit", "", "help", ""), day(TODAY)).unwrap();
         let edit_line = guide::LINES.iter().position(|(title, _)| *title == "Edit…").unwrap();
@@ -1626,6 +1662,18 @@ mod tests {
     }
 
     #[test]
+    fn the_ribbon_draws_the_window_on_the_canvas() {
+        let store = day_of_work("ribbon");
+        let drawn = open_view(&store, RIBBON_VIEW, "", day(TODAY)).unwrap();
+        let page = drawn["update"]["ids"]["canvas"]["text"].as_str().unwrap();
+        assert!(page.contains("today · Sun 29 Nov · 3:00 logged") && page.contains("<span>#work</span><span>2:00</span>"), "the ribbon should draw today with its legend");
+        assert_eq!(text_of(&drawn, "status"), "Ribbon  ·  today  ·  3:00", "the status should total the window");
+        let week = typed(&store, &spot("week #home", "", RIBBON_VIEW, ""), day(TODAY)).unwrap();
+        let page = week["update"]["ids"]["canvas"]["text"].as_str().unwrap();
+        assert!(page.contains("this week · 23 Nov – 29 Nov · 1:00 logged") && !page.contains("#work"), "a window word and a filter should narrow the ribbon");
+    }
+
+    #[test]
     fn the_time_view_takes_a_window_word_and_a_filter() {
         let store = day_of_work("window");
         let week = typed(&store, &spot("week #work", "", TIME_VIEW, ""), day(TODAY)).unwrap();
@@ -1698,6 +1746,18 @@ mod tests {
         assert_eq!(store.journal.running(store.now), None, "undo should take the whole claim back");
         let over = typed(&store, &spot("a 3h, b", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(row(&over, NOTHING)["meta.text"], "3:00 of parts is more than the 2:00 gap", "parts longer than the gap should be refused");
+    }
+
+    #[test]
+    fn nudges_and_the_menu_bar_are_rows_of_their_own() {
+        let chosen = crate::nudge::settings("", "", "");
+        let off = nudges_row(false, &chosen);
+        assert_eq!((off["uid"].as_str().unwrap(), off["title.text"].as_str().unwrap()), (NUDGES_ON, "Turn nudges on"), "with no agent installed the row should offer to turn nudges on");
+        assert!(off["meta.text"].as_str().unwrap().starts_with("every 15 min, 09:00–19:00 weekdays"), "the row should say the rhythm from the settings");
+        assert_eq!(nudges_row(true, &chosen)["uid"], NUDGES_OFF, "with the agent installed the row should offer to turn them off");
+        let store = store("bar-row");
+        let bar = typed(&store, &spot("bar", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&bar), [BAR_INSTALL], "typing bar should offer the menu bar plugin and nothing else");
     }
 
     #[test]

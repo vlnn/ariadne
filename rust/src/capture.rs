@@ -106,6 +106,8 @@ pub fn record(store: &mut Store, line: &str, today: NaiveDate) -> Result<String,
     if draft.text.is_empty() {
         return Err("Type some text to capture".into());
     }
+    let mut draft = draft;
+    draft.areas = crate::aliases::areas(draft.areas, &store.aliases);
     let project = crate::project::resolve(&store.items, draft.project.as_deref())?;
     let item = store.add(draft, today, project.as_deref());
     let areas = item.areas.iter().map(|area| format!("#{area}")).collect::<Vec<_>>().join(" ");

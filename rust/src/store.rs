@@ -19,6 +19,7 @@ pub struct Store {
     pub journal: Journal,
     pub now: NaiveDateTime,
     pub starts: Duration,
+    pub aliases: crate::aliases::Aliases,
 }
 
 pub fn data_dir() -> PathBuf {
@@ -78,7 +79,7 @@ impl Store {
             Err(error) => return Err(format!("{}: {error}", path.display())),
         };
         let journal = Journal::open(&dir)?;
-        Ok(Store { dir, items, journal, now, starts })
+        Ok(Store { dir, items, journal, now, starts, aliases: Default::default() })
     }
 
     pub fn today(&self) -> NaiveDate {
@@ -91,6 +92,10 @@ impl Store {
 
     pub fn week_window(&self) -> Window {
         days::week(self.now, self.starts)
+    }
+
+    pub fn target(&self, line: &str) -> crate::journal::Target {
+        crate::clock::linked(&crate::aliases::line(line, &self.aliases), &self.items)
     }
 
     pub fn path(&self) -> PathBuf {

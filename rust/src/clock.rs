@@ -139,8 +139,13 @@ fn dump_tally(database: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-pub fn import_tally(journal: &mut Journal, database: &Path, items: &[Item]) -> Result<String, String> {
-    let incoming = read_tally(&dump_tally(database)?, items)?;
+pub fn import_tally(journal: &mut Journal, database: &Path, items: &[Item], aliases: &crate::aliases::Aliases) -> Result<String, String> {
+    let mut incoming = read_tally(&dump_tally(database)?, items)?;
+    for change in &mut incoming {
+        if let Target::Line(line) = &change.target {
+            change.target = Target::Line(crate::aliases::line(line, aliases));
+        }
+    }
     let linked = incoming.iter().filter(|change| matches!(change.target, Target::Item(_))).count();
     let before = journal.transitions.len();
     let mut merged = std::mem::take(&mut journal.transitions);

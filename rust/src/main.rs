@@ -1,4 +1,6 @@
+mod aliases;
 mod amend;
+mod bar;
 mod capture;
 mod charts;
 mod clock;
@@ -11,11 +13,13 @@ mod guide;
 mod html;
 mod item;
 mod journal;
+mod nudge;
 mod panel;
 mod pdf;
 mod project;
 mod recent;
 mod render;
+mod ribbon;
 mod search;
 mod store;
 mod timewords;
@@ -39,6 +43,8 @@ const USAGE: &str = "usage:
   ariadne clock stop
   ariadne undo                     take back the last edit of a block or the last claim
   ariadne import-tally <path/to/tally.db>
+  ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
+  ariadne bar <plugin>|install     the SwiftBar menu; or write the plugin into SwiftBar's folder
 search: words, #area, !idea, !project, +today, +all, +sug, +done; empty lists today and suggestions";
 
 fn pinned_now() -> Option<NaiveDateTime> {
@@ -55,10 +61,12 @@ fn now() -> NaiveDateTime {
 fn opened() -> Result<Store, String> {
     let starts = days::offset(&env::var("day_starts").unwrap_or_default());
     let dir = store::data_dir();
-    match store::stranded(&dir) {
-        Some(message) => Err(message),
-        None => Store::open(dir, now(), starts),
+    if let Some(message) = store::stranded(&dir) {
+        return Err(message);
     }
+    let mut store = Store::open(dir, now(), starts)?;
+    store.aliases = aliases::parse(&env::var("tag_aliases").unwrap_or_default());
+    Ok(store)
 }
 
 fn clock_command(store: &mut Store, args: &[String]) -> Result<String, String> {
@@ -71,7 +79,8 @@ fn clock_command(store: &mut Store, args: &[String]) -> Result<String, String> {
             if !typed.problem.is_empty() || typed.line.is_empty() {
                 return Err(if typed.problem.is_empty() { timewords::NEEDS_TEXT.to_string() } else { typed.problem });
             }
-            clock::start(&mut store.journal, clock::linked(&typed.line, &store.items), typed.at, store.now, &store.items)
+            let target = store.target(&typed.line);
+            clock::start(&mut store.journal, target, typed.at, store.now, &store.items)
         }
         other => Err(format!("unknown clock command {other:?}")),
     }
@@ -79,6 +88,27 @@ fn clock_command(store: &mut Store, args: &[String]) -> Result<String, String> {
 
 fn arg(args: &[String], index: usize) -> &str {
     args.get(index).map_or("", String::as_str)
+}
+
+fn nudge_command(store: &Store, word: &str) -> Result<String, String> {
+    let chosen = nudge::from_env();
+    match word {
+        "on" => nudge::turn_on(&chosen),
+        "off" => nudge::turn_off(),
+        _ => Ok(nudge::message(&store.journal, &store.items, store.now, &chosen, nudge::idle()).unwrap_or_default()),
+    }
+}
+
+fn bar_command(store: &Store, word: &str) -> Result<String, String> {
+    if word == "install" {
+        return bar::install();
+    }
+    let hours = nudge::from_env();
+    let steps = bar::ladder(&env::var("unclaimed_ladder").unwrap_or_default());
+    let gap = bar::gap(&store.journal, store.now, &hours);
+    let sounds = !matches!(env::var("unclaimed_sounds").unwrap_or_default().trim().to_lowercase().as_str(), "0" | "no" | "off" | "false");
+    bar::alert(gap, &steps, sounds, &hours);
+    Ok(bar::menu(store, word, gap, &steps))
 }
 
 fn overview<'a>(store: &'a Store, typed: &str, today: NaiveDate) -> Overview<'a> {
@@ -122,7 +152,9 @@ fn cli(args: &[String]) -> Result<String, String> {
         "add" => capture::record(&mut store, &rest(1), today),
         "clock" => clock_command(&mut store, &args[1..]),
         "undo" => undo::undo(&mut store.journal),
-        "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items),
+        "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items, &store.aliases),
+        "nudge" => nudge_command(&store, arg(args, 1)),
+        "bar" => bar_command(&store, arg(args, 1)),
         "list" => Ok(render::markdown(&overview(&store, &rest(1), today)).trim_end().to_string()),
         "export" => export::write(&store.dir, &overview(&store, &rest(2), today), arg(args, 1)).map(|path| path.display().to_string()),
         _ => Err(USAGE.into()),

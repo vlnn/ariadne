@@ -32,6 +32,38 @@
       "src": "variable",
       "scriptenv": true
     },
+    "tag_aliases": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "nudge_every": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "nudge_hours": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "nudge_weekends": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "unclaimed_ladder": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "unclaimed_sounds": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "swiftbar_plugins": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "keyword": {
+      "src": "variable",
+      "scriptenv": true
+    },
     "pdf_font": {
       "src": "variable",
       "scriptenv": true
