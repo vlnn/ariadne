@@ -25,7 +25,13 @@ impl Query {
     pub fn parse(text: &str) -> Query {
         let mut query = Query::default();
         for word in text.split_whitespace() {
-            if let Some(area) = area_name(word) {
+            if word == "#" {
+                query.areas.insert(String::new());
+            } else if word == "^" {
+                query.projects.push(String::new());
+            } else if word == "!" || word == "+" {
+                continue;
+            } else if let Some(area) = area_name(word) {
                 query.areas.insert(area);
             } else if let Some(kind) = kind_name(word) {
                 query.kinds.push(kind);
@@ -218,6 +224,22 @@ mod tests {
             ..Query::default()
         };
         assert_eq!(query, expected, "Query::parse should split markers from lowercase words");
+    }
+
+    #[test]
+    fn a_bare_symbol_asks_for_everything_of_its_kind() {
+        let tagged = task("x", &["home"], TODAY);
+        assert!(Query::parse("#").matches(&tagged), "a bare # should match every tagged item");
+        assert!(!Query::parse("#").is_empty(), "a bare # is a filter, not an empty search");
+        assert!(Query::parse("! +").is_empty(), "a bare ! or + should filter nothing by itself");
+        let mut shed = task("shed", &["home"], TODAY);
+        shed.kind = Kind::Project;
+        let mut inside = task("in", &["home"], TODAY);
+        inside.project = Some("shed".into());
+        let items = vec![shed, inside, tagged];
+        let query = Query::parse("^").within(&items);
+        let matched: Vec<&str> = items.iter().filter(|item| query.matches(item)).map(|item| item.id.as_str()).collect();
+        assert_eq!(matched, ["shed", "in"], "a bare ^ should match every project and everything in one");
     }
 
     #[test]

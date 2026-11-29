@@ -36,6 +36,11 @@ const SPLIT: &str = "split";
 const NUDGES_ON: &str = "nudges-on";
 const NUDGES_OFF: &str = "nudges-off";
 const BAR_INSTALL: &str = "bar-install";
+const PUT: &str = "put:";
+const PUT_KEYS: &str = "↩ put it in the line\n⎋ close";
+const KINDS: [(&str, Kind); 3] = [("!task", Kind::Task), ("!idea", Kind::Idea), ("!project", Kind::Project)];
+const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finished ones included"), ("+all", "every open item"), ("+sug", "suggestions only"), ("+done", "finished items, newest first")];
+const DAYS_SHOWN: i64 = 7;
 const CLAIM_LINE: &str = "claim-line";
 const BLOCK_HINT: &str = "start 11:30 · end 13:30 · delete · or new text for a free line · ⌃[ back";
 const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · then words, #area · ↩ edits a block · ⌃[ back";
@@ -400,13 +405,17 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let at_home = search.flag.is_none() && search.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
     rows.extend(help_rows(typed));
+    let puts = completions(store, typed, today);
+    let lists_projects = puts.iter().any(|row| row["uid"].as_str().is_some_and(|uid| uid.starts_with("put:^")));
+    rows.extend(puts);
     if at_home {
         rows.extend(gap_row(store));
         rows.extend(running_row(store));
         rows.extend(previous_rows(store, today));
     }
     let shown: Vec<&str> = rows.iter().filter_map(|row| row["uid"].as_str()).collect();
-    let fresh: Vec<Value> = found.iter().filter(|row| !shown.contains(&row.item.id.as_str())).map(|row| item_row(store, row, today)).collect();
+    let listed_once = |row: &&Row| !shown.contains(&row.item.id.as_str()) && !(lists_projects && row.item.kind == Kind::Project);
+    let fresh: Vec<Value> = found.iter().filter(listed_once).map(|row| item_row(store, row, today)).collect();
     rows.extend(fresh);
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
@@ -594,9 +603,35 @@ fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result
     Ok((found_entries(&found, &search::describe(&search), today), heading))
 }
 
+fn spans_of(store: &Store, targets: &[Target]) -> Vec<(String, Duration)> {
+    let on = |window: Option<Window>| targets.iter().fold(Duration::zero(), |total, target| total + clock::spent_on(&store.journal, target, window, store.now));
+    vec![("today".to_string(), on(Some(store.today_window()))), ("this week".to_string(), on(Some(store.week_window()))), ("in all".to_string(), on(None))]
+}
+
+fn days_of(store: &Store, targets: &[Target]) -> Vec<(String, Duration)> {
+    let day = |back: i64| days::today(store.now - Duration::days(back), store.starts);
+    let on = |window: Window| targets.iter().fold(Duration::zero(), |total, target| total + clock::spent_on(&store.journal, target, Some(window), store.now));
+    (0..DAYS_SHOWN).rev().map(|back| (day(back).day.format("%a %-d").to_string(), on(day(back)))).collect()
+}
+
+fn item_sections(store: &Store, item: &Item) -> Vec<Value> {
+    let tasks = project::tasks(&store.items, item);
+    let targets: Vec<Target> = std::iter::once(item).chain(tasks.iter().copied()).map(target_of).collect();
+    let spans = spans_of(store, &targets);
+    if spans.iter().all(|(_, span)| span.is_zero()) {
+        return charts::span_rows("its", "NO TIME LOGGED ON IT YET", &[("in all".to_string(), Duration::zero())]);
+    }
+    let per_task: Vec<(String, Duration)> = tasks.iter().map(|task| (task.text.clone(), clock::spent_on(&store.journal, &target_of(task), None, store.now))).collect();
+    let its_tasks = if tasks.is_empty() { Vec::new() } else { charts::span_rows("tasks", "TIME ON ITS TASKS", &per_task) };
+    [charts::span_rows("its", "TIME ON IT", &spans), charts::span_rows("days", "LAST 7 DAYS", &days_of(store, &targets)), its_tasks].concat()
+}
+
 fn menu_view(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
     let (entries, heading) = entries_of(store, view, back, today)?;
     let mut ids = menu_ids(entries, "", &heading);
+    if let Some(item) = view.strip_prefix(ONE_VIEW).and_then(|id| item_of(store, id).ok()) {
+        ids.insert("areastats".into(), json!({ "data": { "src": item_sections(store, item) } }));
+    }
     ids.insert("query".into(), json!({ "text": "", "placeholder": MENU_HINT }));
     ids.insert("notice".into(), status("", "labelColor"));
     Ok(action(view, back, ids))
@@ -764,6 +799,81 @@ fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     let mut ids = canvas_ids(html::timeline(&concerned(store, &search), &search.query, &title, today));
     ids.insert("status".into(), status(&title, QUIET));
     ids
+}
+
+fn last_token(typed: &str) -> &str {
+    if typed.ends_with(char::is_whitespace) {
+        return "";
+    }
+    typed.split_whitespace().last().unwrap_or_default()
+}
+
+fn put_row(token: &str, glyph: &'static str, note: &str) -> Value {
+    let mut row = entry_row(&entry(&format!("{PUT}{token}"), glyph, token, note));
+    row["d_keys"] = json!(PUT_KEYS);
+    row
+}
+
+fn only_itself(tokens: &[String], typed: &str) -> bool {
+    tokens.len() == 1 && tokens[0] == typed.to_lowercase()
+}
+
+fn offered(tokens: Vec<(String, String)>, typed: &str, glyph: &'static str) -> Vec<Value> {
+    let names: Vec<String> = tokens.iter().map(|(token, _)| token.clone()).collect();
+    if only_itself(&names, typed) {
+        return Vec::new();
+    }
+    tokens.iter().map(|(token, note)| put_row(token, glyph, note)).collect()
+}
+
+fn area_puts(store: &Store, token: &str, today: NaiveDate) -> Vec<Value> {
+    let prefix = token[1..].to_lowercase();
+    let mut counts: std::collections::BTreeMap<&str, (usize, usize)> = std::collections::BTreeMap::new();
+    for item in store.items.iter().filter(|item| item.is_open()) {
+        for area in item.areas.iter().filter(|area| area.starts_with(&prefix)) {
+            let entry = counts.entry(area).or_default();
+            *entry = (entry.0 + 1, entry.1 + usize::from(item.is_picked_for(today)));
+        }
+    }
+    let note = |open: usize, picked: usize| if picked > 0 { format!("{open} open  ·  {picked} today") } else { format!("{open} open") };
+    offered(counts.iter().map(|(area, (open, picked))| (format!("#{area}"), note(*open, *picked))).collect(), token, "number")
+}
+
+fn project_puts(store: &Store, token: &str) -> Vec<Value> {
+    let ids = project::matching(&store.items, &[token[1..].to_string()]);
+    let projects = store.items.iter().filter(|item| ids.contains(&item.id) && item.is_open());
+    let named: Vec<(String, String)> = projects.map(|item| (project::marker(item), joined([Some(item.text.clone()), project::progress(&store.items, item)]))).collect();
+    if named.len() < 2 {
+        return Vec::new();
+    }
+    offered(named, token, "folder")
+}
+
+fn kind_puts(store: &Store, token: &str) -> Vec<Value> {
+    let fitting = KINDS.iter().filter(|(name, _)| name.starts_with(&token.to_lowercase()));
+    let counted = |kind: Kind| store.items.iter().filter(|item| item.is_open() && item.kind == kind).count();
+    offered(fitting.map(|(name, kind)| (name.to_string(), format!("{} open", counted(*kind)))).collect(), token, "square.stack.3d.up")
+}
+
+fn flag_puts(token: &str) -> Vec<Value> {
+    let fitting = FLAGS.iter().filter(|(name, _)| name.starts_with(&token.to_lowercase()));
+    offered(fitting.map(|(name, note)| (name.to_string(), note.to_string())).collect(), token, "line.3.horizontal.decrease")
+}
+
+fn completions(store: &Store, typed: &str, today: NaiveDate) -> Vec<Value> {
+    let token = last_token(typed);
+    match token.chars().next() {
+        Some('#') => area_puts(store, token, today),
+        Some('^') => project_puts(store, token),
+        Some('!') => kind_puts(store, token),
+        Some('+') if !token[1..].starts_with(|c: char| c.is_ascii_digit()) => flag_puts(token),
+        _ => Vec::new(),
+    }
+}
+
+fn completed(typed: &str, token: &str) -> String {
+    let kept = &typed[..typed.len() - last_token(typed).len()];
+    format!("{kept}{token} ")
 }
 
 fn help_entries() -> Vec<Entry> {
@@ -1165,6 +1275,7 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
     let acted = match spot.selected {
         "" => return Err(NOTHING_SELECTED.into()),
         CAPTURE => return captured(store, typed, today),
+        put if put.starts_with(PUT) => return Ok(search_view(store, &completed(typed, &put[PUT.len()..]), today, None)),
         CLOCK => stop_clock(store)?,
         UNDO => undo::undo(&mut store.journal)?,
         NUDGES_ON => crate::nudge::turn_on(&crate::nudge::from_env())?,
@@ -1285,7 +1396,7 @@ mod tests {
         let mut store = store("prefix");
         store.items.push(task("weekly", &["week"], "2026-11-06"));
         let action = typed(&store, &spot("#w", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&action), ["picked", "weekly"], "#w should list items of #work and #week, and offer no capture");
+        assert_eq!(uids(&action), ["put:#week", "put:#work", "picked", "weekly"], "#w should list the areas it starts, then items of #work and #week, and offer no capture");
     }
 
     #[test]
@@ -1850,6 +1961,61 @@ mod tests {
         assert_eq!((added.project.as_deref(), areas), (Some("shed"), vec!["garden", "home"]), "the new task should be linked and inherit the project's areas");
         let unknown = typed(&store, &spot("Buy sail ^yacht", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(row(&unknown, NOTHING)["meta.text"], "No project matches ^yacht: make one first with !project", "an unknown project should be refused before capture");
+    }
+
+    #[test]
+    fn a_bare_hash_lists_every_area_then_every_tagged_item() {
+        let mut store = store("hash");
+        let all = typed(&store, &spot("#", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&all), ["put:#admin", "put:#home", "put:#work", "overdue", "picked", "tap", "idea"], "# should list the areas, then every open item");
+        assert_eq!(row(&all, "put:#work")["meta.text"], "1 open  ·  1 today", "an area row should count its open items and today's picks");
+        let some = typed(&store, &spot("task #h", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&some)[..3], ["put:#home", "tap", "idea"], "#h should list the areas starting with h, then their items");
+        let exact = typed(&store, &spot("#home", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&exact), ["tap", "idea"], "an area typed whole should not be offered again");
+        let put = enter(&mut store, &spot("task #h", "put:#home", "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&put, "query"), "task #home ", "↩ on an area row should complete it in the line and keep the rest");
+    }
+
+    #[test]
+    fn a_bare_caret_lists_every_project_then_what_is_in_them() {
+        let mut store = with_project("caret");
+        let only = typed(&store, &spot("^", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&only), ["shed", "tap"], "with a single project, ^ should list it as an item with what is in it");
+        let mut rack = task("rack", &["home"], "2026-11-07");
+        rack.text = "Bike rack".into();
+        rack.kind = Kind::Project;
+        store.items.push(rack);
+        let all = typed(&store, &spot("^", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&all), ["put:^rebuild-shed", "put:^bike-rack", "tap"], "^ should list the projects, then the open items inside projects");
+        assert_eq!(row(&all, "put:^rebuild-shed")["meta.text"], "Rebuild shed  ·  1 of 2 done", "a project row should name it and show its progress");
+        let put = enter(&mut store, &spot("^", "put:^rebuild-shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!((text_of(&put, "query"), uids(&put)[..2].to_vec()), ("^rebuild-shed ", vec!["shed".to_string(), "tap".to_string()]), "↩ on it should narrow to that project, which is then listed as an item");
+    }
+
+    #[test]
+    fn bare_kind_and_flag_symbols_list_their_choices() {
+        let store = store("symbols");
+        let kinds = typed(&store, &spot("!", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&kinds)[..3], ["put:!task", "put:!idea", "put:!project"], "! should list the kinds first");
+        assert_eq!(row(&kinds, "put:!idea")["meta.text"], "1 open", "a kind row should count its open items");
+        let flags = typed(&store, &spot("+", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&flags)[..4], ["put:+today", "put:+all", "put:+sug", "put:+done"], "+ should list the lists first");
+        let partial = typed(&store, &spot("+d", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&partial)[0], "put:+done", "a partial flag should offer what it could become");
+        let whole = typed(&store, &spot("+done", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&whole), ["finished"], "a flag typed whole should just apply");
+    }
+
+    #[test]
+    fn opening_an_items_menu_shows_its_own_time_in_the_side_pane() {
+        let mut store = clocked("item-pane", &[("09:00", item("tap")), ("10:30", line("mail")), ("11:00", Target::Stop)]);
+        let menu = enter(&mut store, &spot("", "tap", "stats", ""), day(TODAY)).unwrap();
+        let shown = side(&menu);
+        assert_eq!(&shown[..4], [pair("TIME ON IT", ""), pair("today", "1:30"), pair("this week", "1:30"), pair("in all", "1:30")], "the side pane should show the item's own time");
+        assert_eq!((shown[4].clone(), shown.last().cloned()), (pair("LAST 7 DAYS", ""), Some(pair("Sun 29", "1:30"))), "and its last seven days, today last");
+        let untimed = enter(&mut store, &spot("", "idea", "", ""), day(TODAY)).unwrap();
+        assert_eq!(side(&untimed)[0], pair("NO TIME LOGGED ON IT YET", ""), "an item without time should say so");
     }
 
     #[test]

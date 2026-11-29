@@ -14,8 +14,9 @@ pub const VIEWS: [View; 6] = [
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
 ];
 
-pub const LINES: [(&str, &str); 18] = [
+pub const LINES: [(&str, &str); 19] = [
     ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
+    ("#  ^  !  +", "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line"),
     ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
     ("!idea  !project  !task", "only that kind"),
     ("^project", "on a new item or in Edit…: puts the task in that project, by any part of its name: ^shed · in the search: that project and its tasks"),

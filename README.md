@@ -53,6 +53,8 @@ The same `#area` and `!kind` markers filter the panel, where `#` matches from th
 | `+sug` | suggestions only |
 | `+done` | finished items, newest first |
 
+A bare symbol lists what it can become: `#` every area with its open count, then every open item; `^` every project with its progress, then what is inside projects (with a single project, that project itself and its tasks); `!` the kinds; `+` the lists. A partly typed one (`#w`, `^sh`, `+d`) lists what fits. ↩ on such a row puts it in the line, keeping whatever else was typed.
+
 When the line is plain text, the last row is **Capture: …** with a preview of how it parses; ↩ on it adds the item.
 
 | Key | |
@@ -62,6 +64,8 @@ When the line is plain text, the last row is **Capture: …** with a preview of 
 | ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, then Edit all…, Copy their text, PDF / Markdown / Org exports, and the board, timeline and stats of exactly these items |
 | ⌃[ (or ⌘.) | from a menu, an edit, the help or a view one step back to the list |
 | ⎋ | closes the panel from anywhere; Alfred keeps this key to itself |
+
+While an item's menu is open, the right pane shows that item's own numbers: its time today, this week and in all, its last seven days, and for a project the time on each of its tasks.
 
 In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line. The line's placeholder always says what typing does where you are.
 

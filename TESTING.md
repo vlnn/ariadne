@@ -5,7 +5,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 ## Setup
 
 0. **Rename:** this build is a new workflow called Ariadne. Delete the old Areas workflow in Alfred, and either move `~/areas` to `~/ariadne` or set **Data folder** to where your files are. With neither done, the panel says where the data still is.
-1. **Import** `Ariadne-0.8.1.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Ariadne-0.8.2.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `ari` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -20,6 +20,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
    - `!idea` and `!project` show only that kind.
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".
+5a. **Bare symbols:** `#` lists every area ("N open · N today") and then every open item; `#w` only the areas starting with w and their items; ↩ on an area row completes it in the line. `^` lists every project with its progress, then the items inside projects. `!` lists the three kinds, `+` the four lists.
 6. **Selection:** ↑ ↓ move through the list while the cursor stays in the search line. The top of the right pane follows: text, areas, due date, status, and the keys for that row.
 7. **Launch with a filter:** close, then `ari #home` ↩. The line is pre-filled and the list filtered.
 
@@ -31,6 +32,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 ## Item menu (↩)
 
+10a. ↩ on an item that has time logged, from the list or from `stats`: the right pane switches to TIME ON IT (today, this week, in all) and LAST 7 DAYS; for a project it adds TIME ON ITS TASKS. ⌃[ brings the overview back.
 11. `ari`, type `try`, ↩ on the item. The list becomes its actions: Start the clock, Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
 12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⎋ closes the panel from anywhere, here too.
 13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
