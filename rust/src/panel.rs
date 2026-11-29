@@ -1,10 +1,14 @@
 use crate::capture::{self, Draft};
+use crate::charts;
+use crate::edit::{self, Patch};
 use crate::export::{self, Delivery};
+use crate::guide::{self, View};
+use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
 use crate::render;
 use crate::search::{self, Search};
 use crate::store::Store;
-use crate::view::{area_counts, Row};
+use crate::view::Row;
 use chrono::{Days, NaiveDate};
 use serde_json::{json, Map, Value};
 
@@ -12,11 +16,27 @@ pub const CAPTURE: &str = "capture";
 const SEARCH_VIEW: &str = "";
 const ALL_VIEW: &str = "all";
 const ONE_VIEW: &str = "one:";
+const EDIT_VIEW: &str = "edit:";
+const EDIT_ALL_VIEW: &str = "editall";
+const HELP_VIEW: &str = "help";
+const STATS_VIEW: &str = "stats";
+const OPEN_VIEW: &str = "view:";
+const SAVE: &str = "save";
+const NOTHING: &str = "none";
+const SEARCH_HINT: &str = "Search · #area !idea +today +all +done · ? for help · or type a new item";
+const MENU_HINT: &str = "Pick what to do · type to narrow · ⎋ back to the search";
+const EDIT_HINT: &str = "Change the line · ↩ saves · ⎋ cancels";
+const EDIT_ALL_HINT: &str = "#area adds · -#area removes · !idea !project !task · due:+3 · due:none · !today";
+const HELP_HINT: &str = "Type to narrow the help · ⎋ back to the search";
+const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for these · ⎋ back to the list";
+const SAVE_KEYS: &str = "↩ save\n⎋ cancel";
+const GONE: &str = "That item is not in the file any more";
 const QUIET: &str = "secondaryLabelColor";
 const SEARCH_KEYS: &str = "↩ actions for this item\n⇧↩ actions for everything listed\n⎋ close";
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⎋ back to the search";
 const NOTHING_SELECTED: &str = "Nothing is selected";
 
+#[derive(Clone, Copy)]
 pub struct Spot<'a> {
     pub typed: &'a str,
     pub selected: &'a str,
@@ -25,10 +45,14 @@ pub struct Spot<'a> {
 }
 
 struct Entry {
-    key: &'static str,
+    key: String,
     glyph: &'static str,
     title: String,
     note: String,
+}
+
+fn entry(key: &str, glyph: &'static str, title: &str, note: &str) -> Entry {
+    Entry { key: key.to_string(), glyph, title: title.to_string(), note: note.to_string() }
 }
 
 type Ids = Map<String, Value>;
@@ -121,8 +145,20 @@ fn list_ids(rows: Vec<Value>, placeholder: &str) -> Ids {
     let mut ids = Ids::new();
     ids.extend(detail_of(rows.first()).map(|(id, value)| (id.to_string(), value)));
     let select = rows.first().and_then(|row| row.get("uid")).cloned().unwrap_or(json!(""));
-    ids.insert("items".into(), json!({ "data": { "src": rows }, "select": select, "placeholder": placeholder }));
+    ids.insert("items".into(), json!({ "data": { "src": rows }, "select": select, "placeholder": placeholder, "hidden": false }));
+    ids.insert("canvas".into(), json!({ "opacity": 0.0 }));
     ids
+}
+
+fn canvas_ids(page: String) -> Ids {
+    let mut ids = list_ids(Vec::new(), "");
+    ids.insert("items".into(), json!({ "data": { "src": [] }, "select": "", "hidden": true }));
+    ids.insert("canvas".into(), json!({ "text": page, "opacity": 1.0 }));
+    ids
+}
+
+fn view_row(view: &View) -> Value {
+    entry_row(&entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note))
 }
 
 fn status(text: &str, colour: &str) -> Value {
@@ -140,8 +176,10 @@ fn empty_note(search: &Search) -> &'static str {
 fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let search = search::parse(typed);
     let found = search::found(&store.items, &search, today);
-    let mut rows: Vec<Value> = found.iter().map(|row| item_row(row, today)).collect();
-    rows.extend(search::draft(&search, today).map(|draft| capture_row(&draft)));
+    let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
+    rows.extend(found.iter().map(|row| item_row(row, today)));
+    rows.extend(guide::rough(typed).into_iter().map(view_row));
+    rows.extend(search::draft(&search, today).filter(|_| guide::exact(typed).is_none()).map(|draft| capture_row(&draft)));
     let mut ids = list_ids(rows, empty_note(&search));
     ids.insert("status".into(), status(&format!("{} found  ·  {}", found.len(), search::describe(&search)), QUIET));
     ids
@@ -178,24 +216,6 @@ fn stats(items: &[Item], today: NaiveDate) -> Stats {
     }
 }
 
-fn area_row(area: &str, open: usize, most: usize, picked: usize) -> Value {
-    let today = if picked > 0 { format!("{picked} today") } else { String::new() };
-    json!({
-        "uid": area,
-        "aname.text": format!("#{area}"),
-        "abar.progress": open as f64 / most.max(1) as f64,
-        "acount.text": open.to_string(),
-        "atoday.text": today,
-    })
-}
-
-fn area_rows(items: &[Item], today: NaiveDate) -> Vec<Value> {
-    let counts = area_counts(items);
-    let most = counts.values().copied().max().unwrap_or(0);
-    let picked = |area: &str| count(items, |item| item.is_open() && item.is_picked_for(today) && item.areas.contains(area));
-    counts.iter().map(|(area, open)| area_row(area, *open, most, picked(area))).collect()
-}
-
 fn overview_ids(items: &[Item], today: NaiveDate) -> Ids {
     let stats = stats(items, today);
     let line = |text: String| json!({ "text": text });
@@ -204,7 +224,8 @@ fn overview_ids(items: &[Item], today: NaiveDate) -> Ids {
     ids.insert("o_due".into(), line(format!("{} overdue  ·  {} due within 3 days", stats.overdue, stats.due_soon)));
     ids.insert("o_open".into(), line(format!("{} open  ·  {} projects  ·  {} ideas", stats.open, stats.projects, stats.ideas)));
     ids.insert("o_week".into(), line(format!("{} done in the last 7 days", stats.done_week)));
-    ids.insert("areastats".into(), json!({ "data": { "src": area_rows(items, today) } }));
+    let everything: Vec<&Item> = items.iter().collect();
+    ids.insert("areastats".into(), json!({ "data": { "src": charts::area_rows(&everything, today) } }));
     ids
 }
 
@@ -214,25 +235,26 @@ fn action(view: &str, back: &str, ids: Ids) -> Value {
 
 fn search_view(store: &Store, typed: &str, today: NaiveDate, message: Option<&str>) -> Value {
     let mut ids = search_ids(store, typed, today);
-    ids.insert("query".into(), json!({ "text": typed }));
+    ids.insert("query".into(), json!({ "text": typed, "placeholder": SEARCH_HINT }));
     ids.extend(overview_ids(&store.items, today));
     ids.insert("notice".into(), status(message.unwrap_or_default(), "labelColor"));
     action(SEARCH_VIEW, "", ids)
 }
 
 fn item_entries(item: &Item, today: NaiveDate) -> Vec<Entry> {
-    let entry = |key, glyph, title: &str| Entry { key, glyph, title: title.to_string(), note: item.text.clone() };
+    let own = |key, glyph, title| entry(key, glyph, title, &item.text);
     let picked = item.is_picked_for(today);
     let mut entries = Vec::new();
     if item.is_open() {
-        entries.push(entry("today", "sun.max", if picked { "Take off today's list" } else { "Put on today's list" }));
+        entries.push(own("today", "sun.max", if picked { "Take off today's list" } else { "Put on today's list" }));
     }
     if item.status != Status::Dropped {
-        entries.push(entry("done", "checkmark.circle", if item.is_open() { "Mark done" } else { "Reopen" }));
-        entries.push(entry("drop", "xmark.circle", "Drop"));
+        entries.push(own("done", "checkmark.circle", if item.is_open() { "Mark done" } else { "Reopen" }));
+        entries.push(own("drop", "xmark.circle", "Drop"));
     }
-    entries.push(entry("copy", "doc.on.doc", "Copy its text"));
-    entries.push(Entry { key: "every", glyph: "square.stack", title: "Everything listed…".into(), note: "the same for all items of the search  ·  ⇧↩".into() });
+    entries.push(own("edit", "pencil", "Edit…"));
+    entries.push(own("copy", "doc.on.doc", "Copy its text"));
+    entries.push(entry("every", "square.stack", "Everything listed…", "the same for all items of the search  ·  ⇧↩"));
     entries
 }
 
@@ -244,19 +266,40 @@ fn counted(number: usize) -> String {
     }
 }
 
-fn found_entries(found: &[Row], described: &str, today: NaiveDate) -> Vec<Entry> {
+fn batch_entries(found: &[Row], described: &str, today: NaiveDate) -> Vec<Entry> {
     let tally = |test: fn(&Item, NaiveDate) -> bool| found.iter().filter(|row| test(row.item, today)).count();
-    let batch: [(&'static str, &'static str, &str, usize); 5] = [
+    let batch = [
         ("all-today", "sun.max", "Put on today's list", tally(|item, today| item.is_open() && !item.is_picked_for(today))),
         ("all-untoday", "sun.min", "Take off today's list", tally(|item, today| item.is_open() && item.is_picked_for(today))),
         ("all-done", "checkmark.circle", "Mark done", tally(|item, _| item.is_open())),
         ("all-reopen", "arrow.uturn.backward.circle", "Reopen", tally(|item, _| item.status == Status::Done)),
         ("all-drop", "xmark.circle", "Drop", tally(|item, _| item.is_open())),
     ];
-    let note = |number: usize| format!("{} of the {} found  ·  {described}", number, found.len());
-    let mut entries: Vec<Entry> = batch.into_iter().filter(|(.., number)| *number > 0).map(|(key, glyph, title, number)| Entry { key, glyph, title: format!("{title}: {}", counted(number)), note: note(number) }).collect();
-    let exports = [("pdf", "doc.richtext", "PDF overview for the tablet"), ("md", "doc.plaintext", "Markdown export"), ("org", "doc.text", "Org export")];
-    entries.extend(exports.into_iter().filter(|_| !found.is_empty()).map(|(key, glyph, title)| Entry { key, glyph, title: title.to_string(), note: format!("{}, grouped by area  ·  {described}", counted(found.len())) }));
+    let note = |number: usize| format!("{number} of the {} found  ·  {described}", found.len());
+    let fitting = batch.into_iter().filter(|(.., number)| *number > 0);
+    fitting.map(|(key, glyph, title, number)| entry(key, glyph, &format!("{title}: {}", counted(number)), &note(number))).collect()
+}
+
+fn whole_list_entries(found: &[Row], described: &str) -> Vec<Entry> {
+    let note = format!("{}  ·  {described}", counted(found.len()));
+    let grouped = format!("{}, grouped by area  ·  {described}", counted(found.len()));
+    let mut entries = vec![
+        entry("edit-all", "pencil", "Edit all…", &format!("add or remove areas, set kind or due date  ·  {note}")),
+        entry("copy-all", "doc.on.doc", "Copy their text", &format!("one line each  ·  {note}")),
+        entry("pdf", "doc.richtext", "PDF overview for the tablet", &grouped),
+        entry("md", "doc.plaintext", "Markdown export", &grouped),
+        entry("org", "doc.text", "Org export", &grouped),
+    ];
+    let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW);
+    entries.extend(views.map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, &format!("{} of these", view.title), &note)));
+    entries
+}
+
+fn found_entries(found: &[Row], described: &str, today: NaiveDate) -> Vec<Entry> {
+    let mut entries = batch_entries(found, described, today);
+    if !found.is_empty() {
+        entries.extend(whole_list_entries(found, described));
+    }
     entries
 }
 
@@ -272,9 +315,13 @@ fn menu_ids(entries: Vec<Entry>, typed: &str, heading: &str) -> Ids {
     ids
 }
 
+fn item_of<'a>(store: &'a Store, id: &str) -> Result<&'a Item, String> {
+    store.items.iter().find(|item| item.id == id).ok_or_else(|| GONE.to_string())
+}
+
 fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<(Vec<Entry>, String), String> {
     if let Some(id) = view.strip_prefix(ONE_VIEW) {
-        let item = store.items.iter().find(|item| item.id == id).ok_or("That item is not in the file any more")?;
+        let item = item_of(store, id)?;
         return Ok((item_entries(item, today), format!("Actions for: {}", item.text)));
     }
     let search = search::parse(back);
@@ -286,14 +333,142 @@ fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result
 fn menu_view(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
     let (entries, heading) = entries_of(store, view, back, today)?;
     let mut ids = menu_ids(entries, "", &heading);
-    ids.insert("query".into(), json!({ "text": "" }));
+    ids.insert("query".into(), json!({ "text": "", "placeholder": MENU_HINT }));
     ids.insert("notice".into(), status("", "labelColor"));
     Ok(action(view, back, ids))
 }
 
-fn narrowing(store: &Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
-    let (entries, heading) = entries_of(store, spot.view, spot.back, today)?;
-    Ok(json!({ "update": { "ids": menu_ids(entries, typed, &heading) } }))
+fn listed(store: &Store, filter: &str, today: NaiveDate) -> (Search, Vec<Value>) {
+    let search = search::widened(search::parse(filter));
+    let rows = search::found(&store.items, &search, today).iter().map(|row| item_row(row, today)).collect();
+    (search, rows)
+}
+
+fn concerned<'a>(store: &'a Store, search: &Search) -> Vec<&'a Item> {
+    store.items.iter().filter(|item| item.status != Status::Dropped && search.query.matches(item)).collect()
+}
+
+fn stats_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
+    let (search, rows) = listed(store, filter, today);
+    let summary = format!("{} listed  ·  Stats · {}", rows.len(), search::describe(&search));
+    let mut ids = list_ids(rows, "Nothing matches");
+    ids.insert("areastats".into(), json!({ "data": { "src": charts::stats_rows(&concerned(store, &search), today) } }));
+    ids.insert("status".into(), status(&summary, QUIET));
+    ids
+}
+
+fn board_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
+    let search = search::widened(search::parse(filter));
+    let found = search::found(&store.items, &search, today);
+    let title = format!("Board · {}", search::describe(&search));
+    let mut ids = canvas_ids(html::board(&render::overview(&found, &search.query, title.clone()), today));
+    ids.insert("status".into(), status(&format!("{} items  ·  {title}", found.len()), QUIET));
+    ids
+}
+
+fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
+    let search = search::parse(filter);
+    let title = if search.words.is_empty() { "Timeline".to_string() } else { format!("Timeline · {}", search.words) };
+    let mut ids = canvas_ids(html::timeline(&concerned(store, &search), &search.query, &title, today));
+    ids.insert("status".into(), status(&title, QUIET));
+    ids
+}
+
+fn help_ids(typed: &str) -> Ids {
+    let lines = guide::LINES.iter().enumerate().map(|(number, (title, note))| entry(&format!("{NOTHING}:{number}"), "info.circle", title, note));
+    let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW).map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note));
+    let rows = narrowed(lines.chain(views).collect(), typed).iter().map(entry_row).collect();
+    let mut ids = list_ids(rows, "No help on that. ⎋ goes back to the search");
+    ids.insert("status".into(), status("Help", QUIET));
+    ids
+}
+
+fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result<Ids, String> {
+    match name {
+        HELP_VIEW => Ok(help_ids(filter)),
+        STATS_VIEW => Ok(stats_ids(store, filter, today)),
+        "board" => Ok(board_ids(store, filter, today)),
+        "timeline" => Ok(timeline_ids(store, filter, today)),
+        other => Err(format!("unknown view {other:?}")),
+    }
+}
+
+fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result<Value, String> {
+    let mut ids = view_ids(store, name, filter, today)?;
+    let hint = if name == HELP_VIEW { HELP_HINT } else { VIEW_HINT };
+    ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
+    ids.insert("notice".into(), status("", "labelColor"));
+    Ok(action(name, "", ids))
+}
+
+fn save_row(title: &str, note: &str) -> Value {
+    let mut row = entry_row(&entry(SAVE, "checkmark.circle", title, note));
+    row["d_keys"] = json!(SAVE_KEYS);
+    row
+}
+
+fn unsaveable(title: &str, note: &str) -> Value {
+    entry_row(&entry(NOTHING, "pencil", title, note))
+}
+
+fn edit_ids(line: &str, today: NaiveDate) -> Ids {
+    let draft = capture::parse(line, today);
+    let row = if draft.text.is_empty() { unsaveable("Nothing to save yet", "the line needs some text") } else { save_row(&format!("Save: {}", draft.text), &draft_note(&draft).replacen("new ", "", 1)) };
+    let mut ids = list_ids(vec![row], "");
+    ids.insert("status".into(), status("Editing one item", QUIET));
+    ids
+}
+
+fn edit_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
+    let line = edit::line_of(item_of(store, id)?, today);
+    let mut ids = edit_ids(&line, today);
+    ids.insert("query".into(), json!({ "text": line, "placeholder": EDIT_HINT }));
+    ids.insert("notice".into(), status("", "labelColor"));
+    Ok(action(&format!("{EDIT_VIEW}{id}"), back, ids))
+}
+
+fn patch_row(patch: &Patch, number: usize) -> Value {
+    if patch.is_empty() {
+        unsaveable(&format!("Type what to change on {}", counted(number)), EDIT_ALL_HINT)
+    } else {
+        save_row(&format!("Change {}", counted(number)), &patch.describe())
+    }
+}
+
+fn edit_all_ids(store: &Store, back: &str, line: &str, today: NaiveDate) -> Ids {
+    let search = search::parse(back);
+    let number = search::found(&store.items, &search, today).len();
+    let mut ids = list_ids(vec![patch_row(&edit::parse_patch(line, today), number)], "");
+    ids.insert("status".into(), status(&format!("Editing all {number} listed  ·  {}", search::describe(&search)), QUIET));
+    ids
+}
+
+fn edit_all_view(store: &Store, back: &str, today: NaiveDate) -> Value {
+    let mut ids = edit_all_ids(store, back, "", today);
+    ids.insert("query".into(), json!({ "text": "", "placeholder": EDIT_ALL_HINT }));
+    ids.insert("notice".into(), status("", "labelColor"));
+    action(EDIT_ALL_VIEW, back, ids)
+}
+
+fn is_menu(view: &str) -> bool {
+    view == ALL_VIEW || view.starts_with(ONE_VIEW)
+}
+
+fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<Ids, String> {
+    match spot.view {
+        SEARCH_VIEW => Ok(search_ids(store, text, today)),
+        EDIT_ALL_VIEW => Ok(edit_all_ids(store, spot.back, text, today)),
+        view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(text, today)),
+        view if is_menu(view) => {
+            let (entries, heading) = entries_of(store, view, spot.back, today)?;
+            Ok(menu_ids(entries, text, &heading))
+        }
+        view => view_ids(store, view, text, today),
+    }
+}
+
+fn takes_everything(view: &str) -> bool {
+    view == SEARCH_VIEW || guide::view_named(view).is_some_and(|view| view.name != HELP_VIEW)
 }
 
 pub fn start(store: &Store, typed: &str, today: NaiveDate) -> Value {
@@ -301,26 +476,28 @@ pub fn start(store: &Store, typed: &str, today: NaiveDate) -> Value {
 }
 
 pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
-    let shifted = spot.typed.contains('\n');
     let text = spot.typed.replace('\n', "");
-    match (spot.view, shifted) {
-        (SEARCH_VIEW, true) => menu_view(store, ALL_VIEW, &text, today),
-        (SEARCH_VIEW, false) => Ok(json!({ "update": { "ids": search_ids(store, &text, today) } })),
-        (_, true) => menu_view(store, spot.view, spot.back, today),
-        (_, false) => narrowing(store, spot, &text, today),
+    let mut ids = retyped(store, spot, &text, today)?;
+    match (spot.typed.contains('\n'), takes_everything(spot.view) || is_menu(spot.view)) {
+        (false, _) => Ok(json!({ "update": { "ids": ids } })),
+        (true, true) => all(store, &Spot { typed: &text, ..*spot }, today),
+        (true, false) => {
+            ids.insert("query".into(), json!({ "text": text }));
+            Ok(json!({ "update": { "ids": ids } }))
+        }
     }
 }
 
 pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
-    let back = if spot.view == SEARCH_VIEW { spot.typed } else { spot.back };
+    let back = if takes_everything(spot.view) { spot.typed } else { spot.back };
     menu_view(store, ALL_VIEW, back, today)
 }
 
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
-    if spot.view == SEARCH_VIEW {
-        json!({ "finish": {} })
-    } else {
-        search_view(store, spot.back, today, None)
+    match spot.view {
+        SEARCH_VIEW => json!({ "finish": {} }),
+        view if takes_everything(view) => search_view(store, &spot.typed.replace('\n', ""), today, None),
+        _ => search_view(store, spot.back, today, None),
     }
 }
 
@@ -400,16 +577,25 @@ fn after_export(store: &Store, back: &str, delivery: Delivery, today: NaiveDate)
 }
 
 fn copied(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
-    let text = store.items.iter().find(|item| item.id == id).map(|item| item.text.clone()).ok_or("That item is not in the file any more")?;
+    let text = item_of(store, id)?.text.clone();
     let mut action = search_view(store, back, today, Some("Copied"));
     action["copy"] = json!({ "type": "text", "src": text });
     Ok(action)
+}
+
+fn copied_found(store: &Store, back: &str, today: NaiveDate) -> Value {
+    let found = search::found(&store.items, &search::parse(back), today);
+    let text = found.iter().map(|row| row.item.text.as_str()).collect::<Vec<_>>().join("\n");
+    let mut action = search_view(store, back, today, Some(&format!("Copied {}", counted(found.len()))));
+    action["copy"] = json!({ "type": "text", "src": text });
+    action
 }
 
 fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     match spot.selected {
         "every" => menu_view(store, ALL_VIEW, spot.back, today),
         "copy" => copied(store, id, spot.back, today),
+        "edit" => edit_view(store, id, spot.back, today),
         key => {
             let message = change_one(store, id, key, today)?;
             Ok(search_view(store, spot.back, today, Some(&message)))
@@ -422,10 +608,19 @@ fn pick_for_found(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Va
         let delivery = export_found(store, spot.back, format, today)?;
         return Ok(after_export(store, spot.back, delivery, today));
     }
-    let keys = ["all-today", "all-untoday", "all-done", "all-reopen", "all-drop"];
-    let key = keys.into_iter().find(|key| *key == spot.selected).ok_or_else(|| format!("unknown action {:?}", spot.selected))?;
-    let message = change_found(store, spot.back, key, today)?;
-    Ok(search_view(store, spot.back, today, Some(&message)))
+    if let Some(name) = spot.selected.strip_prefix(OPEN_VIEW) {
+        return open_view(store, name, spot.back, today);
+    }
+    match spot.selected {
+        "edit-all" => Ok(edit_all_view(store, spot.back, today)),
+        "copy-all" => Ok(copied_found(store, spot.back, today)),
+        selected => {
+            let keys = ["all-today", "all-untoday", "all-done", "all-reopen", "all-drop"];
+            let key = keys.into_iter().find(|key| *key == selected).ok_or_else(|| format!("unknown action {selected:?}"))?;
+            let message = change_found(store, spot.back, key, today)?;
+            Ok(search_view(store, spot.back, today, Some(&message)))
+        }
+    }
 }
 
 fn captured(store: &mut Store, line: &str, today: NaiveDate) -> Result<Value, String> {
@@ -433,14 +628,49 @@ fn captured(store: &mut Store, line: &str, today: NaiveDate) -> Result<Value, St
     Ok(search_view(store, "", today, Some(&message)))
 }
 
+fn saved(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let item = store.find_mut(id)?;
+    edit::rewrite(item, &spot.typed.replace('\n', ""), today)?;
+    let message = format!("Saved: {}", item.text);
+    store.save()?;
+    Ok(search_view(store, spot.back, today, Some(&message)))
+}
+
+fn saved_all(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let patch = edit::parse_patch(&spot.typed.replace('\n', ""), today);
+    let ids: Vec<String> = search::found(&store.items, &search::parse(spot.back), today).iter().map(|row| row.item.id.clone()).collect();
+    for id in &ids {
+        patch.apply(store.find_mut(id)?, today);
+    }
+    store.save()?;
+    Ok(search_view(store, spot.back, today, Some(&format!("Changed {}: {}", counted(ids.len()), patch.describe()))))
+}
+
+fn nothing_to_do() -> Value {
+    json!({})
+}
+
+fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
+    match spot.selected {
+        "" => Err(NOTHING_SELECTED.into()),
+        CAPTURE => captured(store, typed, today),
+        id => menu_view(store, &format!("{ONE_VIEW}{id}"), typed, today),
+    }
+}
+
 pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let typed = spot.typed.replace('\n', "");
-    match (spot.view, spot.selected) {
-        (_, "") => Err(NOTHING_SELECTED.into()),
-        (SEARCH_VIEW, CAPTURE) => captured(store, &typed, today),
-        (SEARCH_VIEW, id) => menu_view(store, &format!("{ONE_VIEW}{id}"), &typed, today),
-        (ALL_VIEW, _) => pick_for_found(store, spot, today),
-        (view, _) => pick_for_one(store, view.strip_prefix(ONE_VIEW).unwrap_or_default(), spot, today),
+    if spot.selected.split(':').next() == Some(NOTHING) {
+        return Ok(nothing_to_do());
+    }
+    match spot.view {
+        view if view != ALL_VIEW && spot.selected.starts_with(OPEN_VIEW) => open_view(store, &spot.selected[OPEN_VIEW.len()..], "", today),
+        SEARCH_VIEW | STATS_VIEW => enter_in_list(store, spot, &typed, today),
+        ALL_VIEW => pick_for_found(store, spot, today),
+        EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
+        view if view.starts_with(EDIT_VIEW) && spot.selected == SAVE => saved(store, &view[EDIT_VIEW.len()..], spot, today),
+        view if view.starts_with(ONE_VIEW) && !spot.selected.is_empty() => pick_for_one(store, &view[ONE_VIEW.len()..], spot, today),
+        _ => Ok(nothing_to_do()),
     }
 }
 
@@ -496,15 +726,20 @@ mod tests {
     }
 
     #[test]
-    fn overview_lists_areas_with_bars_scaled_to_the_busiest() {
+    fn overview_shows_only_the_area_section() {
         let store = store("areas");
         let action = start(&store, "", day(TODAY));
-        let expected = json!([
-            { "uid": "admin", "aname.text": "#admin", "abar.progress": 0.5, "acount.text": "1", "atoday.text": "" },
-            { "uid": "home", "aname.text": "#home", "abar.progress": 1.0, "acount.text": "2", "atoday.text": "" },
-            { "uid": "work", "aname.text": "#work", "abar.progress": 0.5, "acount.text": "1", "atoday.text": "1 today" },
-        ]);
-        assert_eq!(action["update"]["ids"]["areastats"]["data"]["src"], expected, "the overview should list each area's open and today counts");
+        let rows = action["update"]["ids"]["areastats"]["data"]["src"].as_array().unwrap();
+        let shown: Vec<(&str, &str)> = rows.iter().map(|row| (row["aname.text"].as_str().unwrap(), row["acount.text"].as_str().unwrap())).collect();
+        assert_eq!(shown, [("OPEN BY AREA", ""), ("#admin", "1"), ("#home", "2"), ("#work", "1 · 1☀︎")], "the overview should list each area's open count and today's picks");
+    }
+
+    #[test]
+    fn lists_show_the_list_and_hide_the_canvas() {
+        let store = store("layers");
+        let action = start(&store, "", day(TODAY));
+        let ids = &action["update"]["ids"];
+        assert_eq!((ids["items"]["hidden"].clone(), ids["canvas"]["opacity"].clone()), (json!(false), json!(0.0)), "a list should be shown in front of a transparent canvas");
     }
 
     #[test]
@@ -529,7 +764,7 @@ mod tests {
     fn enter_on_an_item_opens_its_menu_and_remembers_the_search() {
         let mut store = store("menu");
         let action = enter(&mut store, &spot("task", "tap", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&action), ["today", "done", "drop", "copy", "every"], "↩ should list the item's actions");
+        assert_eq!(uids(&action), ["today", "done", "drop", "edit", "copy", "every"], "↩ should list the item's actions");
         assert_eq!(action["variables"], json!({ "view": "one:tap", "back": "task" }), "↩ should remember the item and the search");
         assert_eq!(text_of(&action, "query"), "", "↩ should clear the field for narrowing");
         assert_eq!(text_of(&action, "status"), "Actions for: task tap", "↩ should say whose actions these are");
@@ -539,7 +774,7 @@ mod tests {
     fn menus_only_offer_what_fits() {
         let mut store = store("fits");
         let finished = enter(&mut store, &spot("+done", "finished", "", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&finished), ["done", "drop", "copy", "every"], "a finished item should not offer today");
+        assert_eq!(uids(&finished), ["done", "drop", "edit", "copy", "every"], "a finished item should not offer today");
         let titles: Vec<&str> = finished["update"]["ids"]["items"]["data"]["src"].as_array().unwrap().iter().map(|row| row["title.text"].as_str().unwrap()).collect();
         assert_eq!(titles[0], "Reopen", "a finished item should offer Reopen");
     }
@@ -567,7 +802,8 @@ mod tests {
     fn shift_enter_opens_the_menu_for_everything_listed() {
         let store = store("shift");
         for action in [typed(&store, &spot("task\n", "tap", "", ""), day(TODAY)).unwrap(), all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
-            assert_eq!(uids(&action), ["all-today", "all-untoday", "all-done", "all-drop", "pdf", "md", "org"], "⇧↩ should list the batch actions that fit");
+            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline"];
+            assert_eq!(uids(&action), expected, "⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
             assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⇧↩ should remember the search without the line break");
             assert_eq!(text_of(&action, "query"), "", "⇧↩ should clear the field, line break included");
         }
@@ -627,6 +863,139 @@ mod tests {
         let back = leave(&store, &spot("dr", "drop", "one:tap", "task"), day(TODAY));
         assert_eq!((back["variables"].clone(), text_of(&back, "query")), (json!({ "view": "", "back": "" }), "task"), "⎋ in a menu should restore the search");
         assert_eq!(leave(&store, &spot("task", "tap", "", ""), day(TODAY)), json!({ "finish": {} }), "⎋ in the search should close the panel");
+    }
+
+    #[test]
+    fn a_view_name_typed_whole_is_the_first_row_and_roughly_typed_follows_the_items() {
+        let mut store = store("offers");
+        store.items.push(task("stamps", &["home"], "2026-11-06"));
+        store.items[5].text = "stats for the club".into();
+        let whole = typed(&store, &spot("stats", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&whole), ["view:stats", "stamps"], "a whole view name should lead the list and suppress capture");
+        let rough = typed(&store, &spot("sta", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&rough), ["stamps", "view:stats", CAPTURE], "a roughly typed view name should follow the items");
+        let help = typed(&store, &spot("?", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&help), ["view:help"], "? should offer the help");
+    }
+
+    #[test]
+    fn help_lists_the_guide_and_the_views_and_narrows() {
+        let mut store = store("help");
+        let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
+        let listed = uids(&action);
+        assert_eq!(listed.len(), guide::LINES.len() + 3, "help should list every guide line and the three views");
+        assert_eq!(&listed[listed.len() - 3..], ["view:stats", "view:board", "view:timeline"], "help should end with the views");
+        assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
+        let narrowed = typed(&store, &spot("edit", "", "help", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&narrowed), ["none:7"], "typing in help should narrow its rows");
+        let inert = enter(&mut store, &spot("", "none:7", "help", ""), day(TODAY)).unwrap();
+        assert_eq!(inert, json!({}), "↩ on a guide line should do nothing");
+        let opened = enter(&mut store, &spot("", "view:board", "help", ""), day(TODAY)).unwrap();
+        assert_eq!(opened["variables"], json!({ "view": "board", "back": "" }), "↩ on a view row in help should open it");
+    }
+
+    #[test]
+    fn board_and_timeline_draw_on_the_canvas_and_follow_the_line() {
+        let mut store = store("canvas");
+        for name in ["board", "timeline"] {
+            let opened = enter(&mut store, &spot(name, &format!("view:{name}"), "", ""), day(TODAY)).unwrap();
+            let ids = &opened["update"]["ids"];
+            assert_eq!((ids["items"]["hidden"].clone(), ids["canvas"]["opacity"].clone()), (json!(true), json!(1.0)), "{name} should hide the list and show the canvas");
+            assert!(ids["canvas"]["text"].as_str().unwrap().contains("#home"), "{name} should draw the areas");
+            let filtered = typed(&store, &spot("#w", "", name, ""), day(TODAY)).unwrap();
+            let page = filtered["update"]["ids"]["canvas"]["text"].as_str().unwrap();
+            assert!(page.contains("#work") && !page.contains("#home"), "typing in {name} should filter it");
+            let left = leave(&store, &spot("#w", "", name, ""), day(TODAY));
+            assert_eq!((left["variables"].clone(), text_of(&left, "query")), (json!({ "view": "", "back": "" }), "#w"), "⎋ in {name} should return to the list with the same filter");
+        }
+    }
+
+    #[test]
+    fn stats_keep_the_list_and_fill_the_side_pane_for_the_filter() {
+        let mut store = store("stats");
+        let opened = enter(&mut store, &spot("stats", "view:stats", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&opened), ["overdue", "picked", "tap", "idea"], "stats should list every open item");
+        let filtered = typed(&store, &spot("#home", "", "stats", ""), day(TODAY)).unwrap();
+        let rows = filtered["update"]["ids"]["areastats"]["data"]["src"].as_array().unwrap();
+        let headings: Vec<&str> = rows.iter().filter(|row| row.get("abar.progress").is_none()).map(|row| row["aname.text"].as_str().unwrap()).collect();
+        assert_eq!(headings, ["OPEN BY AREA", "OPEN BY KIND", "OPEN BY DUE DATE", "DONE PER WEEK", "OLDEST OPEN"], "stats should fill every section");
+        assert_eq!(rows[1]["acount.text"], "2", "stats should count only what the filter lists");
+        let menu = enter(&mut store, &spot("#home", "tap", "stats", ""), day(TODAY)).unwrap();
+        assert_eq!(menu["variables"], json!({ "view": "one:tap", "back": "#home" }), "↩ on an item in stats should open its menu");
+    }
+
+    #[test]
+    fn views_open_from_the_batch_menu_with_its_search() {
+        let mut store = store("these");
+        let action = enter(&mut store, &spot("", "view:board", "all", "#home"), day(TODAY)).unwrap();
+        assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "board", "back": "" }), "#home"), "Board of these should open the board with the search as its filter");
+        let batch = all(&store, &spot("#home", "", "board", ""), day(TODAY)).unwrap();
+        assert_eq!(batch["variables"], json!({ "view": "all", "back": "#home" }), "⇧↩ in a view should open the batch menu for its filter");
+    }
+
+    #[test]
+    fn edit_brings_the_item_into_the_line_and_saves_it() {
+        let mut store = store("edit");
+        let opened = enter(&mut store, &spot("", "edit", "one:tap", "task"), day(TODAY)).unwrap();
+        assert_eq!((opened["variables"].clone(), text_of(&opened, "query")), (json!({ "view": "edit:tap", "back": "task" }), "task tap #home"), "Edit… should put the item in the line");
+        assert_eq!(uids(&opened), [SAVE], "the edit view should offer to save");
+        let preview = typed(&store, &spot("Fix the tap #home #plumbing !project", "save", "edit:tap", "task"), day(TODAY)).unwrap();
+        let row = &preview["update"]["ids"]["items"]["data"]["src"][0];
+        assert_eq!((row["title.text"].as_str().unwrap(), row["meta.text"].as_str().unwrap()), ("Save: Fix the tap", "project in #home #plumbing"), "typing should preview what will be saved");
+        let saved = enter(&mut store, &spot("Fix the tap #home #plumbing !project", "save", "edit:tap", "task"), day(TODAY)).unwrap();
+        let item = &store.items[4];
+        assert_eq!((item.text.as_str(), item.kind, item.areas.len()), ("Fix the tap", Kind::Project, 2), "saving should rewrite the item");
+        assert_eq!((text_of(&saved, "notice"), text_of(&saved, "query")), ("Saved: Fix the tap", "task"), "saving should report and return to the search");
+        assert_eq!(Store::open(store.dir.clone()).unwrap().items, store.items, "saving should write the file");
+    }
+
+    #[test]
+    fn an_edit_without_text_cannot_be_saved() {
+        let mut store = store("blank");
+        let preview = typed(&store, &spot("#home", "save", "edit:tap", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&preview), [NOTHING], "a line without text should offer nothing to save");
+        let pressed = enter(&mut store, &spot("#home", NOTHING, "edit:tap", ""), day(TODAY)).unwrap();
+        assert_eq!((pressed, store.items[4].text.as_str()), (json!({}), "task tap"), "↩ on it should change nothing");
+    }
+
+    #[test]
+    fn edit_all_applies_one_patch_to_everything_listed() {
+        let mut store = store("editall");
+        let opened = enter(&mut store, &spot("", "edit-all", "all", "#home"), day(TODAY)).unwrap();
+        assert_eq!((opened["variables"].clone(), uids(&opened)), (json!({ "view": "editall", "back": "#home" }), vec![NOTHING.to_string()]), "Edit all… should wait for a change to be typed");
+        let preview = typed(&store, &spot("#deep -#home due:+2", NOTHING, "editall", "#home"), day(TODAY)).unwrap();
+        let row = &preview["update"]["ids"]["items"]["data"]["src"][0];
+        assert_eq!((row["title.text"].as_str().unwrap(), row["meta.text"].as_str().unwrap()), ("Change 2 items", "add #deep  ·  remove #home  ·  due 2026-12-01"), "typing should preview the patch");
+        let saved = enter(&mut store, &spot("#deep -#home due:+2", SAVE, "editall", "#home"), day(TODAY)).unwrap();
+        let areas: Vec<Vec<&str>> = [2, 4].map(|index| store.items[index].areas.iter().map(String::as_str).collect()).into();
+        assert_eq!(areas, [vec!["deep"], vec!["deep"]], "the patch should retag every listed item");
+        assert_eq!(store.items[1].areas.iter().next().map(String::as_str), Some("admin"), "the patch should leave other items alone");
+        assert_eq!(text_of(&saved, "notice"), "Changed 2 items: add #deep  ·  remove #home  ·  due 2026-12-01", "saving should report the patch");
+    }
+
+    #[test]
+    fn copy_their_text_copies_one_line_per_item() {
+        let mut store = store("copyall");
+        let action = enter(&mut store, &spot("", "copy-all", "all", "#home"), day(TODAY)).unwrap();
+        assert_eq!(action["copy"], json!({ "type": "text", "src": "task tap\ntask idea" }), "Copy their text should join the listed items");
+    }
+
+    #[test]
+    fn shift_enter_while_editing_only_loses_its_line_break() {
+        let store = store("shiftedit");
+        let action = typed(&store, &spot("task tap\n #home", "save", "edit:tap", "task"), day(TODAY)).unwrap();
+        assert_eq!(text_of(&action, "query"), "task tap #home", "a line break typed while editing should be taken out");
+        assert!(action.get("variables").is_none(), "a line break typed while editing should not leave the edit");
+    }
+
+    #[test]
+    fn views_set_the_line_placeholder() {
+        let mut store = store("hints");
+        let placeholder = |action: &Value| action["update"]["ids"]["query"]["placeholder"].as_str().unwrap().to_string();
+        let menu = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
+        let edit = enter(&mut store, &spot("", "edit", "one:tap", ""), day(TODAY)).unwrap();
+        let back = leave(&store, &spot("", "", "one:tap", ""), day(TODAY));
+        assert_eq!([placeholder(&menu), placeholder(&edit), placeholder(&back)], [MENU_HINT, EDIT_HINT, SEARCH_HINT], "each view should say what the line is for");
     }
 
     #[test]

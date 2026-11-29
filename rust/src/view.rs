@@ -1,7 +1,7 @@
 use crate::capture::{area_name, kind_name};
 use crate::item::{format_day, Item, Kind};
 use chrono::NaiveDate;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 const DUE_SOON_DAYS: i64 = 3;
 
@@ -153,14 +153,6 @@ pub fn suggestions(items: &[Item], today: NaiveDate) -> Vec<Row<'_>> {
     rows
 }
 
-pub fn area_counts(items: &[Item]) -> BTreeMap<String, usize> {
-    let mut counts = BTreeMap::new();
-    for area in items.iter().filter(|item| item.is_open()).flat_map(|item| &item.areas) {
-        *counts.entry(area.clone()).or_insert(0) += 1;
-    }
-    counts
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -257,15 +249,5 @@ mod tests {
         assert_eq!(ids(&admin), ["overdue", "soon", "far"], "an area should list its open items by due date");
         let filtered = rows(&items, &Scope::All, &Query::parse("#study old"), day(TODAY));
         assert_eq!(ids(&filtered), ["study-old"], "the query should narrow the scope");
-    }
-
-    #[test]
-    fn counts_open_items_per_area() {
-        let mut items = sample();
-        items[0].drop_it();
-        let counts = area_counts(&items);
-        let expected = [("admin", 3), ("garden", 1), ("study", 2), ("work", 2)];
-        let expected: BTreeMap<String, usize> = expected.into_iter().map(|(area, count)| (area.to_string(), count)).collect();
-        assert_eq!(counts, expected, "area_counts should count open items only");
     }
 }

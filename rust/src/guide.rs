@@ -1,0 +1,72 @@
+pub struct View {
+    pub name: &'static str,
+    pub glyph: &'static str,
+    pub title: &'static str,
+    pub note: &'static str,
+}
+
+pub const VIEWS: [View; 4] = [
+    View { name: "help", glyph: "questionmark.circle", title: "Help", note: "the keys, the filters and the views, as rows" },
+    View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
+    View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items" },
+    View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
+];
+
+pub const LINES: [(&str, &str); 10] = [
+    ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
+    ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
+    ("!idea  !project  !task", "only that kind"),
+    ("+today  +all  +sug  +done", "today's list with finished ones · every open item · suggestions only · finished, newest first"),
+    ("A line of plain words", "its last row captures it as a new item: text #area !idea due:+3 due:2026-12-24 !today"),
+    ("↩ on an item", "a menu of what can be done with it: today, done, drop, copy, edit"),
+    ("⇧↩ or ⌘⇧↩", "the same menu for everything listed, plus exports and the board, timeline and stats of just those"),
+    ("Edit…", "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none"),
+    ("⎋", "back to the search from a list such as this one · in the search, closes"),
+    ("stats, board, timeline, help or ?", "type one and it is a row; ↩ opens it"),
+];
+
+pub fn view_named(name: &str) -> Option<&'static View> {
+    VIEWS.iter().find(|view| view.name == name)
+}
+
+fn asked(typed: &str) -> String {
+    let word = typed.trim().to_lowercase();
+    if word == "?" {
+        "help".to_string()
+    } else {
+        word
+    }
+}
+
+pub fn exact(typed: &str) -> Option<&'static View> {
+    view_named(&asked(typed))
+}
+
+pub fn rough(typed: &str) -> Vec<&'static View> {
+    let word = asked(typed);
+    let begins = |view: &&View| word.chars().count() >= 2 && view.name.starts_with(&word) && view.name != word;
+    VIEWS.iter().filter(begins).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(views: Vec<&View>) -> Vec<&str> {
+        views.into_iter().map(|view| view.name).collect()
+    }
+
+    #[test]
+    fn finds_a_view_by_its_whole_name() {
+        for (typed, expected) in [("stats", Some("stats")), (" Board ", Some("board")), ("?", Some("help")), ("help", Some("help")), ("sta", None), ("stats now", None)] {
+            assert_eq!(exact(typed).map(|view| view.name), expected, "exact({typed:?}) should be {expected:?}");
+        }
+    }
+
+    #[test]
+    fn offers_views_from_two_letters_on() {
+        for (typed, expected) in [("st", vec!["stats"]), ("ti", vec!["timeline"]), ("s", vec![]), ("stats", vec![]), ("he", vec!["help"]), ("xyz", vec![])] {
+            assert_eq!(names(rough(typed)), expected, "rough({typed:?}) should offer {expected:?}");
+        }
+    }
+}

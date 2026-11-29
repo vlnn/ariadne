@@ -39,7 +39,7 @@
       "type": "textfield",
       "text": "{var:typed}",
       "focus": true,
-      "placeholder": "Search · #area !idea !project +today +all +done · or type a new item",
+      "placeholder": "Search · #area !idea +today +all +done · ? for help · or type a new item",
       "bordered": false,
       "focusring": false,
       "background": null,

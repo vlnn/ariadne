@@ -65,6 +65,10 @@ pub fn found<'a>(items: &'a [Item], search: &Search, today: NaiveDate) -> Vec<Ro
     }
 }
 
+pub fn widened(search: Search) -> Search {
+    Search { flag: search.flag.or(Some(Flag::All)), ..search }
+}
+
 pub fn draft(search: &Search, today: NaiveDate) -> Option<Draft> {
     let draft = capture::parse(&search.words, today);
     (search.flag.is_none() && draft.text.chars().any(char::is_alphanumeric)).then_some(draft)
@@ -138,6 +142,14 @@ mod tests {
         ] {
             assert_eq!(ids(text), expected, "found should list {expected:?} for {text:?}");
         }
+    }
+
+    #[test]
+    fn a_widened_search_lists_every_open_item_instead_of_the_home_list() {
+        let items = sample();
+        let ids = |text: &str| found(&items, &widened(parse(text)), day(TODAY)).iter().map(|row| row.item.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(""), ["overdue", "picked", "tap", "idea"], "a widened empty search should list every open item");
+        assert_eq!(ids("+done"), ["finished", "earlier"], "a widened search should keep an explicit flag");
     }
 
     #[test]

@@ -29,7 +29,7 @@ pub fn kind_name(word: &str) -> Option<Kind> {
     word.strip_prefix('!').and_then(Kind::from_name)
 }
 
-fn due_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
+pub fn due_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
     match word.strip_prefix("due:")? {
         "today" => Some(today),
         "tomorrow" => today.checked_add_days(Days::new(1)),

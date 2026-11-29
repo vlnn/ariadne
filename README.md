@@ -34,7 +34,7 @@ The same `#area` and `!kind` markers filter the panel, where `#` matches from th
 
 ## Alfred
 
-`areas` ↩ opens a panel inside Alfred: a search line, the list under it, and on the right the selected item above an overview of the whole collection (today, due, open, done this week, open items per area).
+`areas` ↩ opens a panel inside Alfred: a search line, the list under it, and on the right the selected item above an overview of the whole collection (today, due, open, done this week, open items per area). Type `?` there for the built-in help.
 
 **The line only searches.** With nothing typed the list is today's open picks, then suggestions.
 
@@ -51,11 +51,30 @@ When the line is plain text, the last row is **Capture: …** with a preview of 
 | Key | |
 |---|---|
 | ↑ ↓ | move through the list |
-| ↩ | menu for the selected item: put on / take off today's list, done / reopen, drop, copy its text, everything listed… |
-| ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, plus PDF, Markdown and Org exports of exactly these items |
-| ⎋ | from a menu back to the search; from the search, close |
+| ↩ | menu for the selected item: put on / take off today's list, done / reopen, drop, edit, copy its text, everything listed… |
+| ⇧↩ (or ⌘⇧↩) | menu for everything listed: the same in bulk, each entry with its count, then Edit all…, Copy their text, PDF / Markdown / Org exports, and the board, timeline and stats of exactly these items |
+| ⎋ | from a menu or a view back to the search; from the search, close |
 
-In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line.
+In a menu the first entry is the usual one, so ↩ ↩ does it; typing narrows the entries. After an action the panel returns to the search it came from and says what happened in the bottom line. The line's placeholder always says what typing does where you are.
+
+### Editing
+
+**Edit…** in an item's menu brings the item into the line as it would be captured: `Fix tap #home !project due:2026-12-04 !today`. Change anything, ↩ saves, ⎋ cancels. What is not in the line is removed: no `due:` means no due date, no `#area` means the inbox.
+
+**Edit all…** in the ⇧↩ menu takes a change instead of a whole item, applied to everything listed: `#area` adds an area, `-#area` removes one, `!idea` / `!project` / `!task` set the kind, `due:+3` or `due:2026-12-24` set the due date, `due:none` clears it, `!today` puts them on today's list. The row under the line says what will change on how many items before you press ↩. So "list all ideas and move some": `!idea`, ⇧↩, Edit all…, `#someday -#inbox`.
+
+### Views
+
+Type the name of a view and it is a row: first when typed whole, after the matching items when typed roughly. ↩ opens it; inside, the line filters what it shows, and ⎋ returns to the list with that filter.
+
+| View | Shows |
+|---|---|
+| `help` or `?` | the keys, the filters and the views as rows; typing narrows them |
+| `stats` | the list stays, and the right pane becomes bars for what is listed: open by area, by kind and by due date, done per week over six weeks, and the five oldest open items |
+| `board` | areas side by side as columns, each with its open items; today's picks and overdue items are marked |
+| `timeline` | weeks across (two back, this one, three ahead, plus Earlier and Later), areas down: what was done when and what is due when; undated items are counted beside the area |
+
+The same three are in the ⇧↩ menu as "Board of these", "Timeline of these" and "Stats of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
 
 `cap <line>` captures without opening the panel.
 
@@ -88,4 +107,4 @@ cd rust && cargo test
 
 runs the unit tests of the helper and `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script.
+The UI files under `areas.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `guide.rs` the help.

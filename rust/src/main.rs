@@ -1,6 +1,10 @@
 mod capture;
+mod charts;
+mod edit;
 mod edn;
 mod export;
+mod guide;
+mod html;
 mod item;
 mod panel;
 mod pdf;

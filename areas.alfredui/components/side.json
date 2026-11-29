@@ -2,7 +2,7 @@
   "constraints": {
     "region": "right",
     "size": {
-      "width": 280
+      "width": 300
     }
   },
   "type": "view",
@@ -149,22 +149,6 @@
             "monospaced": "digits"
           },
           "linebreak": "truncatetail"
-        },
-        {
-          "constraints": {
-            "position": "centre",
-            "stretch": "horizontal",
-            "insets": {
-              "top": 8
-            }
-          },
-          "type": "label",
-          "text": "OPEN BY AREA",
-          "colour": "tertiaryLabelColor",
-          "font": {
-            "size": 10,
-            "weight": "semibold"
-          }
         }
       ]
     },
@@ -175,7 +159,7 @@
       "id": "areastats",
       "type": "dataview",
       "padding": 8,
-      "placeholder": "No areas yet",
+      "placeholder": "Nothing to count yet",
       "behaviour": {
         "selection": {
           "allowempty": true
@@ -187,6 +171,11 @@
       },
       "cell": {
         "height": 22,
+        "init": {
+          "aname.colour": "labelColor",
+          "abar.opacity": 1.0,
+          "abar.progress": 0.0
+        },
         "root": {
           "id": "arearow",
           "type": "view",
@@ -199,7 +188,7 @@
                 "region": "left",
                 "position": "left",
                 "size": {
-                  "width": 84
+                  "width": 112
                 }
               },
               "id": "aname",
@@ -207,7 +196,7 @@
               "font": {
                 "size": 11
               },
-              "linebreak": "truncatemiddle"
+              "linebreak": "truncatetail"
             },
             {
               "constraints": {
@@ -222,44 +211,19 @@
             {
               "constraints": {
                 "region": "right",
-                "position": "right"
-              },
-              "type": "view",
-              "layout": "inline",
-              "spacing": 6,
-              "components": [
-                {
-                  "constraints": {
-                    "position": "centre",
-                    "size": {
-                      "width": 22
-                    }
-                  },
-                  "id": "acount",
-                  "type": "label",
-                  "textalign": "right",
-                  "colour": "secondaryLabelColor",
-                  "font": {
-                    "size": 11,
-                    "monospaced": "digits"
-                  }
-                },
-                {
-                  "constraints": {
-                    "position": "centre",
-                    "size": {
-                      "width": 48
-                    }
-                  },
-                  "id": "atoday",
-                  "type": "label",
-                  "colour": "systemOrangeColor",
-                  "font": {
-                    "size": 10,
-                    "monospaced": "digits"
-                  }
+                "position": "right",
+                "size": {
+                  "width": 58
                 }
-              ]
+              },
+              "id": "acount",
+              "type": "label",
+              "textalign": "right",
+              "colour": "secondaryLabelColor",
+              "font": {
+                "size": 11,
+                "monospaced": "digits"
+              }
             }
           ]
         }
