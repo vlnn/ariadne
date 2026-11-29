@@ -8,7 +8,10 @@
     "src": "scripts/ariadne",
     "args": [
       "ui",
-      "tick"
+      "tick",
+      "{var:view}",
+      "{var:drawn}",
+      "{var:line}"
     ],
     "interval": 30,
     "intervalmode": "delay"
@@ -22,6 +25,12 @@
       "default": ""
     },
     "back": {
+      "default": ""
+    },
+    "line": {
+      "default": ""
+    },
+    "drawn": {
       "default": ""
     },
     "ariadne_dir": {
@@ -171,6 +180,70 @@
               "{var:view}",
               "{var:back}",
               "{value:query.text}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "shortcut": "⌥↑",
+          "action": {
+            "type": "script",
+            "src": "scripts/ariadne",
+            "args": [
+              "ui",
+              "earlier",
+              "{value:query.text}",
+              "{value:items.selected.uid}",
+              "{var:view}",
+              "{var:back}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "shortcut": "⌃,",
+          "action": {
+            "type": "script",
+            "src": "scripts/ariadne",
+            "args": [
+              "ui",
+              "earlier",
+              "{value:query.text}",
+              "{value:items.selected.uid}",
+              "{var:view}",
+              "{var:back}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "shortcut": "⌥↓",
+          "action": {
+            "type": "script",
+            "src": "scripts/ariadne",
+            "args": [
+              "ui",
+              "later",
+              "{value:query.text}",
+              "{value:items.selected.uid}",
+              "{var:view}",
+              "{var:back}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "shortcut": "⌃.",
+          "action": {
+            "type": "script",
+            "src": "scripts/ariadne",
+            "args": [
+              "ui",
+              "later",
+              "{value:query.text}",
+              "{value:items.selected.uid}",
+              "{var:view}",
+              "{var:back}"
             ],
             "async": true
           }

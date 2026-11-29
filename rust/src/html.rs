@@ -50,8 +50,7 @@ pub fn escaped(text: &str) -> String {
 }
 
 pub fn page(title: &str, body: &str) -> String {
-    let ribbon = crate::ribbon::STYLE;
-    format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{STYLE}{ribbon}</style></head><body><h1>{}</h1>{body}</body></html>", escaped(title))
+    format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{STYLE}</style></head><body><h1>{}</h1>{body}</body></html>", escaped(title))
 }
 
 fn mark(item: &Item, today: NaiveDate) -> &'static str {

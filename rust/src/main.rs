@@ -9,6 +9,7 @@ mod edit;
 mod edn;
 mod export;
 mod gaps;
+mod glance;
 mod guide;
 mod html;
 mod item;
@@ -21,7 +22,6 @@ mod recent;
 mod remind;
 mod render;
 mod repeats;
-mod ribbon;
 mod search;
 mod store;
 mod timewords;
@@ -180,7 +180,9 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         "enter" => panel::enter(&mut store, &spot, today),
         "all" => panel::all(&store, &spot, today),
         "leave" => Ok(left(&store, args)),
-        "tick" => Ok(panel::tick(&store)),
+        "tick" => Ok(panel::tick(&store, arg(args, 0), arg(args, 1), arg(args, 2))),
+        "earlier" => panel::step(&store, &spot, -1, today),
+        "later" => panel::step(&store, &spot, 1, today),
         other => Err(format!("unknown ui action {other:?}")),
     }
 }

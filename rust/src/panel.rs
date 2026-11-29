@@ -6,6 +6,7 @@ use crate::edit::{self, Patch};
 use crate::days::{self, Window};
 use crate::export::{self, Delivery};
 use crate::gaps;
+use crate::glance;
 use crate::guide::{self, View};
 use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
@@ -31,7 +32,7 @@ const EDIT_ALL_VIEW: &str = "editall";
 const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
 const TIME_VIEW: &str = "time";
-const RIBBON_VIEW: &str = "ribbon";
+const GLANCE_VIEW: &str = "glance";
 const BLOCK_VIEW: &str = "block:";
 const UNDO: &str = "undo";
 const SPLIT: &str = "split";
@@ -45,7 +46,7 @@ const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finis
 const DAYS_SHOWN: i64 = 7;
 const CLAIM_LINE: &str = "claim-line";
 const BLOCK_HINT: &str = "start 11:30 · end 13:30 · delete · or new text for a free line · ⌃[ back";
-const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · then words, #area · ↩ edits a block · ⌃[ back";
+const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · ⌥↑ ⌥↓ earlier, later · then words, #area · ⌃[ back";
 const BLOCK_KEYS: &str = "↩ edit this block\n⌃[ back to the list";
 const TASKS_SHOWN: usize = 8;
 const OPEN_VIEW: &str = "view:";
@@ -735,14 +736,45 @@ fn time_ids(store: &Store, filter: &str) -> Ids {
     ids
 }
 
-fn ribbon_ids(store: &Store, filter: &str) -> Ids {
+fn drawing(store: &Store) -> glance::Drawing<'_> {
+    let theme = glance::theme(&std::env::var("alfred_theme_background").unwrap_or_default());
+    glance::Drawing { items: &store.items, now: store.now, today: store.today(), ranked: glance::ranked(&store.journal, store.now, &store.items), backfilled: glance::backfilled(&store.journal), theme }
+}
+
+fn glance_page(store: &Store, filter: &str) -> (String, String) {
     let (window, label, rest) = windowed(store, filter);
     let search = search::parse(&rest, &store.items);
     let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
     let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
-    let mut ids = canvas_ids(crate::ribbon::drawn(window, &label, &blocks, store.now, &store.items));
-    ids.insert("status".into(), status(&format!("Ribbon  ·  {label}  ·  {}", clock::hm(journal::spent(&blocks, store.now))), QUIET));
+    let told = format!("Glance  ·  {label}  ·  {}  ·  ⌥↑ ⌥↓ earlier, later", clock::hm(journal::spent(&blocks, store.now)));
+    (glance::drawn(window, &label, &blocks, &drawing(store)), told)
+}
+
+fn glance_ids(store: &Store, filter: &str) -> Ids {
+    let (page, told) = glance_page(store, filter);
+    let mut ids = canvas_ids(page);
+    ids.insert("status".into(), status(&told, QUIET));
     ids
+}
+
+fn stepped_line(store: &Store, typed: &str, by: i64) -> String {
+    let first = typed.split_whitespace().next().filter(|word| days::period(word, store.today()).is_some());
+    let rest = first.map_or(typed.trim(), |word| typed.trim_start()[word.len()..].trim());
+    format!("{} {rest}", days::stepped(first.unwrap_or_default(), by, store.now, store.starts)).trim().to_string()
+}
+
+fn takes_a_window(view: &str) -> bool {
+    view == TIME_VIEW || view == GLANCE_VIEW
+}
+
+pub fn step(store: &Store, spot: &Spot, by: i64, today: NaiveDate) -> Result<Value, String> {
+    if !takes_a_window(spot.view) {
+        return Ok(nothing_to_do());
+    }
+    let line = stepped_line(store, &spot.typed.replace('\n', ""), by);
+    let mut ids = view_ids(store, spot.view, &line, today)?;
+    ids.insert("query".into(), json!({ "text": line }));
+    Ok(json!({ "variables": { "line": line }, "update": { "ids": ids } }))
 }
 
 fn block_at(view: &str) -> Result<chrono::NaiveDateTime, String> {
@@ -921,7 +953,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
         HELP_VIEW => Ok(help_ids(filter)),
         STATS_VIEW => Ok(stats_ids(store, filter, today)),
         TIME_VIEW => Ok(time_ids(store, filter)),
-        RIBBON_VIEW => Ok(ribbon_ids(store, filter)),
+        GLANCE_VIEW => Ok(glance_ids(store, filter)),
         "board" => Ok(board_ids(store, filter, today)),
         "timeline" => Ok(timeline_ids(store, filter, today)),
         other => Err(format!("unknown view {other:?}")),
@@ -932,12 +964,16 @@ fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Resul
     let mut ids = view_ids(store, name, filter, today)?;
     let hint = match name {
         HELP_VIEW => HELP_HINT,
-        TIME_VIEW | RIBBON_VIEW => TIME_HINT,
+        TIME_VIEW | GLANCE_VIEW => TIME_HINT,
         _ => VIEW_HINT,
     };
     ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
     ids.insert("notice".into(), status("", "labelColor"));
-    Ok(action(name, "", ids))
+    let mut opened = action(name, "", ids);
+    if name == GLANCE_VIEW {
+        opened["variables"]["line"] = json!(filter);
+    }
+    Ok(opened)
 }
 
 fn save_row(title: &str, note: &str) -> Value {
@@ -1033,6 +1069,7 @@ pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, Stri
     let text = spot.typed.replace('\n', "");
     let mut ids = retyped(store, spot, &text, today)?;
     match (spot.typed.contains('\n'), takes_everything(spot.view) || is_menu(spot.view)) {
+        (false, _) if spot.view == GLANCE_VIEW => Ok(json!({ "variables": { "line": text }, "update": { "ids": ids } })),
         (false, _) => Ok(json!({ "update": { "ids": ids } })),
         (true, true) => all(store, &Spot { typed: &text, ..*spot }, today),
         (true, false) => {
@@ -1043,7 +1080,7 @@ pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, Stri
 }
 
 fn search_of(store: &Store, view: &str, typed: &str) -> String {
-    if view == TIME_VIEW || view == RIBBON_VIEW {
+    if takes_a_window(view) {
         windowed(store, typed).2
     } else {
         typed.replace('\n', "")
@@ -1059,8 +1096,19 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
     menu_view(store, ALL_VIEW, &back, today)
 }
 
-pub fn tick(store: &Store) -> Value {
-    json!({ "update": { "ids": { "o_clock": { "text": clock::status(&store.journal, &store.items, store.today_window(), store.now) } } } })
+fn shows_now(store: &Store, line: &str) -> bool {
+    let window = windowed(store, line).0;
+    window.since <= store.now && store.now < window.until
+}
+
+pub fn tick(store: &Store, view: &str, drawn: &str, line: &str) -> Value {
+    let minute = clock::clock_time(store.now);
+    let mut ids = Ids::new();
+    ids.insert("o_clock".into(), json!({ "text": clock::status(&store.journal, &store.items, store.today_window(), store.now) }));
+    if view == GLANCE_VIEW && drawn != minute && shows_now(store, line) {
+        ids.insert("canvas".into(), json!({ "text": glance_page(store, line).0 }));
+    }
+    json!({ "variables": { "drawn": minute }, "update": { "ids": ids } })
 }
 
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
@@ -1460,7 +1508,7 @@ mod tests {
     fn shift_enter_opens_the_menu_for_everything_listed() {
         let store = store("shift");
         for action in [typed(&store, &spot("task\n", "tap", "", ""), day(TODAY)).unwrap(), all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
-            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:ribbon", "view:time"];
+            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:glance", "view:time"];
             assert_eq!(uids(&action), expected, "⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
             assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⇧↩ should remember the search without the line break");
             assert_eq!(text_of(&action, "query"), "", "⇧↩ should clear the field, line break included");
@@ -1542,7 +1590,7 @@ mod tests {
         let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
         let listed = uids(&action);
         assert_eq!(listed.len(), guide::LINES.len() + 5, "help should list every guide line and the five views");
-        assert_eq!(&listed[listed.len() - 5..], ["view:stats", "view:board", "view:timeline", "view:ribbon", "view:time"], "help should end with the views");
+        assert_eq!(&listed[listed.len() - 5..], ["view:stats", "view:board", "view:timeline", "view:glance", "view:time"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
         let narrowed = typed(&store, &spot("fills unclaimed", "", "help", ""), day(TODAY)).unwrap();
         let split_line = guide::LINES.iter().position(|(title, _)| title.starts_with("lunch 30")).unwrap();
@@ -1563,8 +1611,8 @@ mod tests {
             assert_eq!(listed[0], format!("none:{undo_line}"), "{asked:?} should lead with the help on undo");
             assert_eq!(&listed[listed.len() - 2..], [CAPTURE, START_LINE], "{asked:?} should still end with capture and start rows");
         }
-        let view = typed(&store, &spot("? ribbon", "", "", ""), day(TODAY)).unwrap();
-        assert!(uids(&view).contains(&"view:ribbon".to_string()), "help on a view should offer the view itself");
+        let view = typed(&store, &spot("? glance", "", "", ""), day(TODAY)).unwrap();
+        assert!(uids(&view).contains(&"view:glance".to_string()), "help on a view should offer the view itself");
     }
 
     #[test]
@@ -1842,15 +1890,50 @@ mod tests {
     }
 
     #[test]
-    fn the_ribbon_draws_the_window_on_the_canvas() {
-        let store = day_of_work("ribbon");
-        let drawn = open_view(&store, RIBBON_VIEW, "", day(TODAY)).unwrap();
+    fn the_glance_draws_the_window_on_the_canvas() {
+        let store = day_of_work("glance");
+        let drawn = open_view(&store, GLANCE_VIEW, "", day(TODAY)).unwrap();
         let page = drawn["update"]["ids"]["canvas"]["text"].as_str().unwrap();
-        assert!(page.contains("today · Sun 29 Nov · 3:00 logged") && page.contains("<span>#work</span><span>2:00</span>"), "the ribbon should draw today with its legend");
-        assert_eq!(text_of(&drawn, "status"), "Ribbon  ·  today  ·  3:00", "the status should total the window");
-        let week = typed(&store, &spot("week #home", "", RIBBON_VIEW, ""), day(TODAY)).unwrap();
+        assert!(page.contains("<div class=\"hero\">3:00<small>logged today · Sun 29 Nov</small>") && page.contains("<span>#work</span>"), "the glance should draw today with its total and bars");
+        assert_eq!(text_of(&drawn, "status"), "Glance  ·  today  ·  3:00  ·  ⌥↑ ⌥↓ earlier, later", "the status should total the window and name the stepping keys");
+        let week = typed(&store, &spot("week #home", "", GLANCE_VIEW, ""), day(TODAY)).unwrap();
         let page = week["update"]["ids"]["canvas"]["text"].as_str().unwrap();
-        assert!(page.contains("this week · 23 Nov – 29 Nov · 1:00 logged") && !page.contains("#work"), "a window word and a filter should narrow the ribbon");
+        assert!(page.contains("<div class=\"hero\">1:00<small>logged this week · 23–29 Nov</small>") && !page.contains("#work"), "a window word and a filter should narrow the glance");
+        assert_eq!(week["variables"]["line"], "week #home", "the line should be remembered for the minute redraw");
+        let ribbon = typed(&store, &spot("ribbon", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&ribbon)[0], "view:glance", "the old name should still offer the glance");
+    }
+
+    #[test]
+    fn stepping_moves_the_window_word_and_keeps_the_filter() {
+        let store = day_of_work("step");
+        for (view, line, by, expected) in [
+            (GLANCE_VIEW, "", -1, "yesterday"),
+            (GLANCE_VIEW, "#work", -1, "yesterday #work"),
+            (GLANCE_VIEW, "yesterday #work", -1, "2026-11-27 #work"),
+            (GLANCE_VIEW, "yesterday", 1, "today"),
+            (GLANCE_VIEW, "today", 1, "today"),
+            (TIME_VIEW, "week mail", -1, "lastweek mail"),
+            (GLANCE_VIEW, "month", -1, "lastmonth"),
+        ] {
+            let moved = step(&store, &spot(line, "", view, ""), by, day(TODAY)).unwrap();
+            assert_eq!((moved["update"]["ids"]["query"]["text"].as_str(), moved["variables"]["line"].as_str()), (Some(expected), Some(expected)), "stepping {line:?} by {by} in {view} should show {expected:?}");
+        }
+        let elsewhere = step(&store, &spot("tap", "", "", ""), -1, day(TODAY)).unwrap();
+        assert_eq!(elsewhere, json!({}), "stepping outside glance and time should do nothing");
+        let stepped = step(&store, &spot("", "", GLANCE_VIEW, ""), -1, day(TODAY)).unwrap();
+        assert!(stepped["update"]["ids"]["canvas"]["text"].as_str().unwrap().contains("logged yesterday · Sat 28 Nov"), "the page should be redrawn for the new window");
+    }
+
+    #[test]
+    fn the_tick_redraws_a_glance_of_now_once_a_minute() {
+        let store = day_of_work("tick");
+        let redrawn = tick(&store, GLANCE_VIEW, "14:59", "today");
+        assert!(redrawn["update"]["ids"]["canvas"]["text"].is_string() && redrawn["variables"]["drawn"] == "15:00", "a new minute should redraw the glance and remember the minute");
+        for (view, drawn, line, why) in [(GLANCE_VIEW, "15:00", "today", "the same minute"), (GLANCE_VIEW, "14:59", "yesterday", "a past window"), (TIME_VIEW, "14:59", "today", "another view"), ("", "", "", "the list")] {
+            let quiet = tick(&store, view, drawn, line);
+            assert!(quiet["update"]["ids"]["canvas"].is_null() && quiet["update"]["ids"]["o_clock"]["text"].is_string(), "{why} should only refresh the clock line");
+        }
     }
 
     #[test]
@@ -1943,8 +2026,8 @@ mod tests {
     #[test]
     fn the_tick_refreshes_only_the_clock_line() {
         let store = clocked("tick", &[("14:20", item("tap"))]);
-        let action = tick(&store);
-        assert_eq!(action, json!({ "update": { "ids": { "o_clock": { "text": "▶ task tap · 0:40 since 14:20  ·  0:40 logged today" } } } }), "the tick should touch nothing but the clock line");
+        let action = tick(&store, "", "", "");
+        assert_eq!(action["update"], json!({ "ids": { "o_clock": { "text": "▶ task tap · 0:40 since 14:20  ·  0:40 logged today" } } }), "the tick should touch nothing but the clock line");
     }
 
     #[test]
