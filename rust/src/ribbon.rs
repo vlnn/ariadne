@@ -10,6 +10,7 @@ const FIRST_HOUR: i64 = 6;
 const LAST_HOUR: i64 = 22;
 const PALETTE: [&str; 8] = ["#0a84ff", "#ff9f0a", "#30d158", "#bf5af2", "#ff375f", "#64d2ff", "#ffd60a", "#ac8e68"];
 const SPARE: &str = "#8e8e93";
+const COMPACT_FROM_DAYS: usize = 15;
 pub const STYLE: &str = "
 .ribbon { display: grid; grid-template-columns: 4.5em 1fr 3.2em; gap: 3px 8px; align-items: center; margin-bottom: 12px; }
 .strip { display: flex; height: 18px; border-radius: 4px; overflow: hidden; background: var(--card); }
@@ -18,6 +19,11 @@ pub const STYLE: &str = "
 .strip i.now { background: var(--ink); }
 .scale { display: flex; color: var(--soft); font-size: 10px; }
 .scale span { flex: 1; }
+.ribbon.compact { gap: 2px 8px; font-size: 11px; }
+.ribbon.compact .strip { height: 11px; border-radius: 3px; }
+.legend.inline { display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: none; }
+.legend.inline span { margin-left: -8px; }
+.legend.inline span:last-of-type { margin-right: 0; }
 .total { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
 .legend { display: grid; grid-template-columns: 1em 1fr 3.5em; gap: 3px 8px; max-width: 22em; margin-bottom: 12px; }
 .legend b { width: 1em; height: 1em; border-radius: 3px; }
@@ -114,6 +120,10 @@ fn scale(window: Window, span: (i64, i64)) -> String {
     format!("<div class=\"scale\">{marks}</div>")
 }
 
+fn inline_legend(named: &[Group], gap: Duration) -> String {
+    legend(named, gap).replacen("class=\"legend\"", "class=\"legend inline\"", 1).replace("</span><span>", " ")
+}
+
 fn legend(named: &[Group], gap: Duration) -> String {
     let mut rows: String = named.iter().map(|group| format!("<b style=\"background:{}\"></b><span>{}</span><span>{}</span>", group.colour, escaped(&group.name), hm(group.total))).collect();
     if gap > Duration::zero() {
@@ -159,7 +169,8 @@ fn range_page(window: Window, label: &str, blocks: &[Block], now: NaiveDateTime,
         format!("<span>{}</span>{}<span class=\"total\">{total}</span>", day.day.format("%a %-d"), strip(&cells(*day, span, mine, &named, now, items), &named))
     }).collect();
     let gap = days.iter().fold(Duration::zero(), |total, (_, mine)| total + untracked(mine, now));
-    let body = format!("<div class=\"ribbon\"><span></span>{}<span></span>{lines}</div>{}", scale(window, span), legend(&named, gap));
+    let class = if days.len() >= COMPACT_FROM_DAYS { "ribbon compact" } else { "ribbon" };
+    let body = format!("<div class=\"{class}\"><span></span>{}<span></span>{lines}</div>{}", scale(window, span), inline_legend(&named, gap));
     page(&heading(label, window, blocks, now), &body)
 }
 
@@ -237,6 +248,20 @@ mod tests {
         assert!(page.contains("this week · 23 Nov – 29 Nov · 1:00 logged"), "the heading should give the range and its total");
         assert_eq!(page.matches("class=\"strip\"").count(), 7, "a week ending today should have seven strips");
         assert!(page.contains("<span>Sun 29</span>") && page.contains("<span class=\"total\">1:00</span>"), "each day should carry its name and total");
+    }
+
+    #[test]
+    fn a_month_is_drawn_compactly_with_its_legend_on_one_line() {
+        let journal = journal(&[("09:00", line("mail #work")), ("10:00", Target::Stop)]);
+        let (month, label) = days::asked("month", at("12:00"), Duration::zero()).unwrap();
+        let blocks = journal.blocks_within(month.since, month.until, at("12:00"));
+        let page = drawn(month, &label, &blocks, at("12:00"), &items());
+        assert!(page.contains("class=\"ribbon compact\""), "a range of more than two weeks should use the compact rows");
+        assert_eq!(page.matches("class=\"strip\"").count(), 29, "a month should have a strip for every day up to today");
+        assert!(page.contains("class=\"legend inline\"") && page.contains("<span>#work 1:00</span>"), "a range should put its legend on one line");
+        let week = days::week(at("12:00"), Duration::zero());
+        let short = drawn(week, "this week", &journal.blocks_within(week.since, week.until, at("12:00")), at("12:00"), &items());
+        assert!(!short.contains("ribbon compact"), "a week should keep the full-height rows");
     }
 
     #[test]

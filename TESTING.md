@@ -5,7 +5,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 ## Setup
 
 0. **Rename:** this build is a new workflow called Ariadne. Delete the old Areas workflow in Alfred, and either move `~/areas` to `~/ariadne` or set **Data folder** to where your files are. With neither done, the panel says where the data still is.
-1. **Import** `Ariadne-0.8.0.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Ariadne-0.8.1.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `ari` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -57,6 +57,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 ## Help and views
 
 27. Type `?`: one row, Help. ↩: the guide lines, then Stats, Board, Timeline. Type `edit`: only the Edit… line remains. ⌃[ returns to the list.
+27a. Type `? undo`, then `help undo`: the help on undo is the first row, with the capture and start rows still at the end. Type `help sara with jokes`: no help rows, and the first row offers to capture exactly that.
 28. Type `sta`: Stats is offered after any matching items. Type `stats`: it is the first row. ↩: the list shows every open item and the right pane fills with OPEN BY AREA, OPEN BY KIND, OPEN BY DUE DATE, DONE PER WEEK, OLDEST OPEN. Type `#home`: list and bars narrow together. ↩ on an item still opens its menu.
 29. Type `board`, ↩: the list is replaced by one column per area with its open items; overdue dates are red, today's picks have a sun. Type `#w`: only the areas starting with w remain. ⌃[: back to the list, with `#w` still in the line.
 30. Type `timeline`, ↩: weeks across with this week tinted, areas down, finished items ticked in green, overdue in red, "N undated" beside an area. ⇧↩ there opens the menu for those items.
@@ -92,7 +93,7 @@ C15. Stop the clock and wait 15 minutes (or set the last `:stop` in `journal.edn
 C16. With a gap again, type `lunch 10, chat 5, review`: one row "Claim since HH:MM" laying out the three parts. ↩ logs them, and review keeps running. `undo` takes the whole claim back. With something running, the same line says there is no unclaimed time to split.
 C17. Leave the panel open for a minute with the clock running: the right pane's first line advances.
 C18. ⇧↩ → PDF: the last section is "Time this week" with a line per area.
-C19. `ribbon`, ↩: a strip of the day from 06 to 22, coloured blocks where the clock ran, hatching where it did not between blocks, a dark cell at the present quarter hour; under it a legend with totals and the list of blocks. Type `week`: one strip per day with the day's total; `week #work` keeps only that area. Judge the colours against your Alfred theme.
+C19. `ribbon`, ↩: a strip of the day from 06 to 22, coloured blocks where the clock ran, hatching where it did not between blocks, a dark cell at the present quarter hour; under it a legend with totals and the list of blocks. Type `week`: one strip per day with the day's total; `week #work` keeps only that area. Judge the colours against your Alfred theme. Type `month` (and `lastmonth` for a full one): every day of the month fits without scrolling, in thinner strips.
 C20. Set **Tag aliases** to `w=work`. Start `mail #w`: the running row and `journal.edn` say `mail #work`. Capture `Plan #w`: it lands in `#work`.
 C21. Type `nudges`, ↩: "Nudges on: every 15 min, 09:00–19:00 weekdays"; macOS may ask whether osascript may control Alfred. Within the hours, a quarter of an hour after your last switch, a notification says "Still on … · h:mm?" or "Nothing running since …". `nudges`, ↩ again: "Nudges off", and `~/Library/LaunchAgents/me.vlnn.ariadne.nudge.plist` is gone. Terminal: `ariadne nudge` prints what a nudge would say now, or nothing.
 C22. With SwiftBar running, type `bar`, ↩: "Menu bar plugin installed · …/ariadne.30s.sh". The menu bar shows the running task and its time; its menu has Stop, Resume rows for earlier tasks, Today and Open Ariadne. Stop from the menu: within half a minute the bar shows a stopwatch.

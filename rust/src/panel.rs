@@ -399,6 +399,7 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let found = search::found(&store.items, &search, today);
     let at_home = search.flag.is_none() && search.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
+    rows.extend(help_rows(typed));
     if at_home {
         rows.extend(gap_row(store));
         rows.extend(running_row(store));
@@ -765,10 +766,33 @@ fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     ids
 }
 
-fn help_ids(typed: &str) -> Ids {
+fn help_entries() -> Vec<Entry> {
     let lines = guide::LINES.iter().enumerate().map(|(number, (title, note))| entry(&format!("{NOTHING}:{number}"), "info.circle", title, note));
     let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW).map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note));
-    let rows = narrowed(lines.chain(views).collect(), typed).iter().map(entry_row).collect();
+    lines.chain(views).collect()
+}
+
+fn explains(entry: &Entry, words: &[String]) -> bool {
+    let text = format!("{} {}", entry.title, entry.note).to_lowercase();
+    words.iter().all(|word| text.contains(word.as_str()))
+}
+
+fn help_about(term: &str) -> Vec<Entry> {
+    let words: Vec<String> = term.split_whitespace().map(str::to_lowercase).collect();
+    help_entries().into_iter().filter(|entry| explains(entry, &words)).collect()
+}
+
+fn asked_about(typed: &str) -> Option<&str> {
+    let (first, term) = typed.trim_start().split_once(char::is_whitespace)?;
+    (matches!(first.to_lowercase().as_str(), "?" | "help") && !term.trim().is_empty()).then_some(term.trim())
+}
+
+fn help_rows(typed: &str) -> Vec<Value> {
+    asked_about(typed).map(help_about).unwrap_or_default().iter().map(entry_row).collect()
+}
+
+fn help_ids(typed: &str) -> Ids {
+    let rows = help_about(typed).iter().map(entry_row).collect();
     let mut ids = list_ids(rows, "No help on that. ⌃[ goes back to the list");
     ids.insert("status".into(), status("Help", QUIET));
     ids
@@ -1390,13 +1414,39 @@ mod tests {
         assert_eq!(listed.len(), guide::LINES.len() + 5, "help should list every guide line and the five views");
         assert_eq!(&listed[listed.len() - 5..], ["view:stats", "view:board", "view:timeline", "view:ribbon", "view:time"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
-        let narrowed = typed(&store, &spot("edit", "", "help", ""), day(TODAY)).unwrap();
-        let edit_line = guide::LINES.iter().position(|(title, _)| *title == "Edit…").unwrap();
-        assert_eq!(uids(&narrowed), [format!("none:{edit_line}")], "typing in help should narrow its rows");
+        let narrowed = typed(&store, &spot("fills unclaimed", "", "help", ""), day(TODAY)).unwrap();
+        let split_line = guide::LINES.iter().position(|(title, _)| title.starts_with("lunch 30")).unwrap();
+        assert_eq!(uids(&narrowed), [format!("none:{split_line}")], "typing in help should narrow its rows by what they say, not only by their titles");
         let inert = enter(&mut store, &spot("", "none:3", "help", ""), day(TODAY)).unwrap();
         assert_eq!(inert, json!({}), "↩ on a guide line should do nothing");
         let opened = enter(&mut store, &spot("", "view:board", "help", ""), day(TODAY)).unwrap();
         assert_eq!(opened["variables"], json!({ "view": "board", "back": "" }), "↩ on a view row in help should open it");
+    }
+
+    #[test]
+    fn help_with_a_term_explains_it_above_the_usual_rows() {
+        let store = store("help-term");
+        for asked in ["? undo", "help undo", "HELP  Undo"] {
+            let action = typed(&store, &spot(asked, "", "", ""), day(TODAY)).unwrap();
+            let listed = uids(&action);
+            let undo_line = guide::LINES.iter().position(|(title, _)| *title == "undo").unwrap();
+            assert_eq!(listed[0], format!("none:{undo_line}"), "{asked:?} should lead with the help on undo");
+            assert_eq!(&listed[listed.len() - 2..], [CAPTURE, START_LINE], "{asked:?} should still end with capture and start rows");
+        }
+        let view = typed(&store, &spot("? ribbon", "", "", ""), day(TODAY)).unwrap();
+        assert!(uids(&view).contains(&"view:ribbon".to_string()), "help on a view should offer the view itself");
+    }
+
+    #[test]
+    fn a_task_that_begins_with_help_is_still_a_task() {
+        let mut store = store("help-task");
+        let action = typed(&store, &spot("help sara with jokes", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&action), [CAPTURE, START_LINE], "words that no help line explains should list no help");
+        assert_eq!(row(&action, CAPTURE)["title.text"], "Capture: help sara with jokes", "the whole line should be offered as a new item");
+        enter(&mut store, &spot("help sara with jokes", CAPTURE, "", ""), day(TODAY)).unwrap();
+        assert_eq!(store.items.last().map(|item| item.text.as_str()), Some("help sara with jokes"), "↩ should capture it with help in its text");
+        let found = typed(&store, &spot("help sara", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&found)[0], store.items.last().unwrap().id, "and it should be found again by those words");
     }
 
     #[test]

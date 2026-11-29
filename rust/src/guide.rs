@@ -32,7 +32,7 @@ pub const LINES: [(&str, &str); 18] = [
     ("nudges", "type it: turn on or off a notification every few minutes saying what the clock thinks you are doing"),
     ("bar", "type it: install the SwiftBar plugin that shows the running task, or unclaimed time, in the menu bar"),
     ("⌃[", "one step back to the list from a menu, an edit, the help or a view · ⎋ always closes the panel"),
-    ("stats, board, timeline, help or ?", "type one and it is a row; ↩ opens it"),
+    ("stats, board, timeline, ribbon, time, help or ?", "type one and it is a row; ↩ opens it · ? word or help word explains that word right in the list"),
 ];
 
 pub fn view_named(name: &str) -> Option<&'static View> {

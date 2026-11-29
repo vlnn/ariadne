@@ -462,11 +462,11 @@ Type the name of a view and it is a row: first when typed whole, after the match
 
 | View | Shows |
 |---|---|
-| `help` or `?` | the keys, the filters and the views as rows; typing narrows them |
+| `help` or `?` | the keys, the filters and the views as rows; typing narrows them. `? undo` or `help undo` in the list shows the help on that word above the usual rows, without opening the view; a line no help explains, like `help sara with jokes`, is simply offered as a new item |
 | `stats` | the list stays, and the right pane becomes bars for what is listed: open by area, by kind and by due date, done per week over six weeks, and the five oldest open items |
 | `board` | areas side by side as columns, each with its open items; today's picks and overdue items are marked |
 | `timeline` | weeks across (two back, this one, three ahead, plus Earlier and Later), areas down: what was done when and what is due when; undated items are counted beside the area |
-| `ribbon` | the day drawn as a strip of quarter hours from 06 to 22 (wider when you worked earlier or later), coloured by area, with the present marked and untracked time hatched; a legend with totals and every block under it. With `week` or `month` in the line: a strip per day with its total. Same window words and filter as `time` |
+| `ribbon` | the day drawn as a strip of quarter hours from 06 to 22 (wider when you worked earlier or later), coloured by area, with the present marked and untracked time hatched; a legend with totals and every block under it. With `week` or `month` in the line: a strip per day with its total, drawn compactly from 15 days on so that a 31-day month fits the panel. Same window words and filter as `time` |
 | `time` | the clock's blocks, newest first, with time by area and by task in the right pane; the first word of the line picks the window (`today`, `yesterday`, `week`, `lastweek`, `month`, `lastmonth` or a date, a range adding a line per day), the rest filters; ↩ on a block edits it |
 
 The ⇧↩ menu has them as "… of these", which open them on the current search. Board and timeline are drawn in a web view over the list; they scroll with the trackpad, and narrowing the filter is the keyboard way to see less.
@@ -883,7 +883,7 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.8.0</string>
+	<string>0.8.1</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>
