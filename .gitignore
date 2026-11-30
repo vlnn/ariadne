@@ -2,3 +2,6 @@ rust/target/
 dist/
 .build/
 .DS_Store
+prefs.plist
+__pycache__/
+.pytest_cache/

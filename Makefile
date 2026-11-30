@@ -1,7 +1,7 @@
 VERSION := $(shell sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)
 PACKAGE := dist/Ariadne-$(VERSION).alfredworkflow
 
-.PHONY: test ui plist package
+.PHONY: test ui plist check package
 
 test:
 	cd rust && cargo test
@@ -11,6 +11,9 @@ ui:
 
 plist:
 	python3 tools/sync_plist.py $(VERSION)
+
+check:
+	python3 tools/check_release.py
 
 package: plist
 	mkdir -p dist

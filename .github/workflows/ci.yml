@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run the helper's tests
+        run: cargo test --locked --manifest-path rust/Cargo.toml
+      - name: Build the helper the way the first launch does
+        run: cargo build --release --locked --manifest-path rust/Cargo.toml
+
+  check:
+    name: Check the workflow's files
+    runs-on: ubuntu-latest
+    env:
+      CHECKER_COMMIT: 568838517f2ab5597d047f01408bcd24ff52d734
+    steps:
+      - uses: actions/checkout@v6
+      - name: Test the release tools
+        run: pipx run pytest tools
+      - name: Versions agree, and match the tag on a release
+        env:
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: python3 tools/check_release.py "$TAG"
+      - name: Generated files are up to date
+        run: |
+          make ui plist
+          git diff --exit-code
+      - name: Check the Alfred UI bundle
+        run: |
+          git clone --quiet https://github.com/Hemmingsson/alfred-ui-skill "$RUNNER_TEMP/alfred-ui-skill"
+          git -C "$RUNNER_TEMP/alfred-ui-skill" checkout --quiet "$CHECKER_COMMIT"
+          python3 "$RUNNER_TEMP/alfred-ui-skill/skills/alfred-ui/scripts/check_ui.py" . | tee "$RUNNER_TEMP/ui-check.txt"
+          grep -q "^0 error(s)" "$RUNNER_TEMP/ui-check.txt"
+
+  package:
+    name: Package the workflow
+    needs: [test, check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the .alfredworkflow
+        run: make package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Ariadne
+          path: dist/*.alfredworkflow
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Build the .alfredworkflow
+        run: make package
+      - name: Write the notes from the commits since the last release
+        run: python3 tools/release_notes.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - name: Create the release with the workflow attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.alfredworkflow --title "Ariadne ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
