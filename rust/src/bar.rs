@@ -168,23 +168,6 @@ pub fn alert(gap: Option<Gap>, steps: &[i64], sounds: bool, hours: &Settings) {
     }
 }
 
-fn installed() -> bool {
-    swiftbar_folder().is_some_and(|folder| folder.join(PLUGIN).exists())
-}
-
-fn plain_notification(body: &str) {
-    crate::system::run("osascript", &["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"Ariadne\"", "-e", "end run", body]);
-}
-
-pub fn notify(body: &str, typed: &str) {
-    if installed() {
-        let href = format!("alfred://runtrigger/{}/open/?argument={}", nudge::BUNDLE_ID, encoded(typed));
-        crate::system::run("open", &["-g", &notification(body, &href)]);
-    } else {
-        plain_notification(body);
-    }
-}
-
 fn swiftbar_folder() -> Option<PathBuf> {
     let chosen = std::env::var("swiftbar_plugins").unwrap_or_default();
     if !chosen.trim().is_empty() {

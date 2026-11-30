@@ -1,4 +1,3 @@
 #!/bin/sh
-here=$(cd "$(dirname "$0")" && pwd)
-message=$("$here/ariadne" add "$1" 2>&1)
-osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Ariadne"' -e 'end run' "$message"
+message=$("${0%/*}/ariadne" add "$1" 2>&1)
+printf %s "$message"

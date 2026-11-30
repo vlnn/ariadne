@@ -292,10 +292,10 @@ fn undo_row(store: &Store) -> Value {
     }
 }
 
-fn nudges_row(installed: bool, chosen: &crate::nudge::Settings) -> Value {
+fn nudges_row(installed: bool, chosen: &crate::nudge::Settings, state: &str) -> Value {
     let rhythm = crate::nudge::describe(chosen);
     if installed {
-        acting_row(NUDGES_OFF, "bell.slash", "Turn nudges off", &format!("they are on: {rhythm}"))
+        acting_row(NUDGES_OFF, "bell.slash", "Turn nudges off", &format!("they are on: {rhythm}  ·  {state}"))
     } else {
         acting_row(NUDGES_ON, "bell", "Turn nudges on", &format!("{rhythm}: a notification saying what the clock thinks you are doing"))
     }
@@ -308,7 +308,11 @@ fn bar_row() -> Value {
 fn special_rows(store: &Store, typed: &str) -> Option<Vec<Value>> {
     match typed.trim() {
         UNDO => return Some(vec![undo_row(store)]),
-        "nudges" | "nudge" => return Some(vec![nudges_row(crate::nudge::installed(), &crate::nudge::from_env())]),
+        "nudges" | "nudge" => {
+            let chosen = crate::nudge::from_env();
+            let state = crate::nudge::right_now(&store.journal, &store.items, store.now, &chosen, Duration::zero());
+            return Some(vec![nudges_row(crate::nudge::installed(), &chosen, &state)]);
+        }
         "bar" => return Some(vec![bar_row()]),
         _ => {}
     }
@@ -2131,10 +2135,12 @@ mod tests {
     #[test]
     fn nudges_and_the_menu_bar_are_rows_of_their_own() {
         let chosen = crate::nudge::settings("", "", "");
-        let off = nudges_row(false, &chosen);
+        let off = nudges_row(false, &chosen, "");
         assert_eq!((off["uid"].as_str().unwrap(), off["title.text"].as_str().unwrap()), (NUDGES_ON, "Turn nudges on"), "with no agent installed the row should offer to turn nudges on");
         assert!(off["meta.text"].as_str().unwrap().starts_with("every 15 min, 09:00–19:00 weekdays"), "the row should say the rhythm from the settings");
-        assert_eq!(nudges_row(true, &chosen)["uid"], NUDGES_OFF, "with the agent installed the row should offer to turn them off");
+        let on = nudges_row(true, &chosen, "quiet right now: it is outside 09:00–19:00 weekdays");
+        assert_eq!(on["uid"], NUDGES_OFF, "with the agent installed the row should offer to turn them off");
+        assert_eq!(on["meta.text"], "they are on: every 15 min, 09:00–19:00 weekdays  ·  quiet right now: it is outside 09:00–19:00 weekdays", "the row should say whether a nudge would come right now");
         let store = store("bar-row");
         let bar = typed(&store, &spot("bar", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&bar), [BAR_INSTALL], "typing bar should offer the menu bar plugin and nothing else");

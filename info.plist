@@ -6,11 +6,50 @@
 	<string>me.vlnn.ariadne</string>
 	<key>connections</key>
 	<dict>
+		<key>10585263-78E6-48E4-8CF5-766BAD1189A9</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>376411FD-3F90-43A2-B629-58D6DEBF0A87</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>463465FF-389D-4F0D-ABFE-77B3CCA877F8</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
 				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>485E2241-4D24-42F1-A2D7-DEB6A4747C4C</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -102,6 +141,16 @@
 			<dict>
 				<key>destinationuid</key>
 				<string>B9DB4195-F514-4541-B56C-F14F17687B71</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -482,6 +531,27 @@
 			<key>version</key>
 			<integer>3</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>lastpathcomponent</key>
+				<false/>
+				<key>onlyshowifquerypopulated</key>
+				<true/>
+				<key>removeextension</key>
+				<false/>
+				<key>text</key>
+				<string>{query}</string>
+				<key>title</key>
+				<string>Ariadne</string>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.notification</string>
+			<key>uid</key>
+			<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
 	</array>
 	<key>readme</key>
 	<string># Ariadne
@@ -611,7 +681,9 @@ An edit that cannot be done (a start before the block in front, an end past the 
 
 **Tag aliases.** `w=work, l=lexer` in the configuration spells short tags out as they are written: `mail #w` is logged as `mail #work`, and an item captured with `#w` lands in `#work`. The tally import applies them too.
 
-**Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing.
+**Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing. They are not on until you do this once, and tally's own nudges keep coming until you turn those off in tally.
+
+While they are on, the `nudges` row says whether one would come at this moment and why not: outside the hours, the Mac idle for longer than the interval, or the clock changed less than an interval ago. All of Ariadne's notifications (nudges, `cap`, the stop hotkey, a fired reminder) are posted by Alfred itself, so they need only Alfred's own permission under System Settings › Notifications. If none arrive although the row says one would: check that permission, and that `launchctl print gui/$(id -u)/me.vlnn.ariadne.nudge` knows the agent.
 
 ```
 Still on parser · 0:42? Ignore to keep it.
@@ -661,7 +733,7 @@ A time as the **first** word makes a reminder instead of an item or a clock star
 9:00 standup              Remind tomorrow 09:00: standup     (9:00 has passed today)
 ```
 
-`+15`, `+15m`, `+15 min`, `+2h`, `+1h30m`, `+1 hour 30 min` count from now, a bare number being minutes; `+30s` and `+1m30s` count to the second. `21:00`, `9pm`, `9:30PM` are today's, or tomorrow's when already past. When it is due Alfred shows the text in Large Type across the screen, and a notification stays behind (a clickable one through SwiftBar when the menu bar plugin is installed). A reminder on the minute survives sleep and shows on wake; one with seconds is a countdown that launchd can miss if the Mac sleeps through it.
+`+15`, `+15m`, `+15 min`, `+2h`, `+1h30m`, `+1 hour 30 min` count from now, a bare number being minutes; `+30s` and `+1m30s` count to the second. `21:00`, `9pm`, `9:30PM` are today's, or tomorrow's when already past. When it is due Alfred shows the text in Large Type across the screen, and a notification from Alfred stays behind. A reminder on the minute survives sleep and shows on wake; one with seconds is a countdown that launchd can miss if the Mac sleeps through it.
 
 A repeat word with a time after it repeats; without the time it is still an ordinary line (`daily standup` is an item):
 
@@ -787,6 +859,15 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<integer>320</integer>
 			<key>ypos</key>
 			<integer>380</integer>
+		</dict>
+		<key>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</key>
+		<dict>
+			<key>note</key>
+			<string>Every script hands its message to Alfred to post</string>
+			<key>xpos</key>
+			<integer>800</integer>
+			<key>ypos</key>
+			<integer>500</integer>
 		</dict>
 		<key>376411FD-3F90-43A2-B629-58D6DEBF0A87</key>
 		<dict>
@@ -1214,7 +1295,7 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.11.1</string>
+	<string>0.11.2</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>

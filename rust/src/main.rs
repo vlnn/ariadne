@@ -118,11 +118,7 @@ fn fired(store: &mut Store, word: &str) -> Result<String, String> {
     if let Some(id) = word.strip_prefix(remind::SHOW) {
         return Ok(store.reminders.find(id).map(|reminder| reminder.text.clone()).unwrap_or_default());
     }
-    let shown = remind::fire(&mut store.reminders, word, store.now)?;
-    if !shown.is_empty() {
-        bar::notify(&shown, &format!("reminders {shown}"));
-    }
-    Ok(shown)
+    remind::fire(&mut store.reminders, word, store.now)
 }
 
 fn reminded(store: &mut Store, line: &str) -> Result<String, String> {

@@ -57,10 +57,33 @@ fn wording(journal: &Journal, items: &[Item], now: NaiveDateTime) -> String {
     }
 }
 
+fn just_logged(journal: &Journal, now: NaiveDateTime, chosen: &Settings) -> bool {
+    journal.transitions.iter().rev().find(|change| change.at <= now).is_some_and(|last| now - last.at < chosen.every)
+}
+
+pub fn quiet_reason(journal: &Journal, now: NaiveDateTime, chosen: &Settings, idle: Duration) -> Option<String> {
+    let every = chosen.every.num_minutes();
+    if chosen.every.is_zero() {
+        return Some("\"Nudge every\" is 0 in the configuration".to_string());
+    }
+    if !in_hours(now, chosen) {
+        return Some(format!("it is outside {}", describe(chosen).split_once(", ").map_or("the nudge hours", |(_, hours)| hours)));
+    }
+    if idle >= chosen.every {
+        return Some(format!("the Mac has been idle for {} min", idle.num_minutes()));
+    }
+    just_logged(journal, now, chosen).then(|| format!("the clock changed less than {every} min ago"))
+}
+
 pub fn message(journal: &Journal, items: &[Item], now: NaiveDateTime, chosen: &Settings, idle: Duration) -> Option<String> {
-    let quiet = chosen.every.is_zero() || !in_hours(now, chosen) || idle >= chosen.every;
-    let just_logged = journal.transitions.iter().rev().find(|change| change.at <= now).is_some_and(|last| now - last.at < chosen.every);
-    (!quiet && !just_logged).then(|| wording(journal, items, now))
+    quiet_reason(journal, now, chosen, idle).is_none().then(|| wording(journal, items, now))
+}
+
+pub fn right_now(journal: &Journal, items: &[Item], now: NaiveDateTime, chosen: &Settings, idle: Duration) -> String {
+    match quiet_reason(journal, now, chosen, idle) {
+        Some(reason) => format!("quiet right now: {reason}"),
+        None => format!("right now it would say: {}", wording(journal, items, now)),
+    }
 }
 
 pub fn describe(chosen: &Settings) -> String {
@@ -130,6 +153,24 @@ mod tests {
 
     fn weekday(time: &str) -> NaiveDateTime {
         at(time) + Duration::days(1)
+    }
+
+    #[test]
+    fn says_why_it_is_quiet_or_what_it_would_say() {
+        let running = journal(&[("09:00", line("parser"))]);
+        let fresh = journal(&[("10:35", line("parser"))]);
+        let minutes = Duration::minutes;
+        for (journal, now, idle, expected) in [
+            (&running, weekday("10:40"), 0, "right now it would say: Still on parser · 1:40? Ignore to keep it."),
+            (&running, weekday("20:00"), 0, "quiet right now: it is outside 09:00–19:00 weekdays"),
+            (&running, at("10:40"), 0, "quiet right now: it is outside 09:00–19:00 weekdays"),
+            (&running, weekday("10:40"), 20, "quiet right now: the Mac has been idle for 20 min"),
+            (&fresh, weekday("10:40"), 0, "quiet right now: the clock changed less than 15 min ago"),
+        ] {
+            let moved = |change: &crate::journal::Transition| crate::journal::Transition { at: change.at + (now.date() - change.at.date()), ..change.clone() };
+            let shifted = Journal { dir: PathBuf::new(), transitions: journal.transitions.iter().map(moved).collect() };
+            assert_eq!(right_now(&shifted, &[], now, &defaults(), minutes(idle)), expected, "at {now} idle {idle} min it should read {expected:?}");
+        }
     }
 
     fn defaults() -> Settings {

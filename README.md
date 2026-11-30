@@ -125,7 +125,9 @@ An edit that cannot be done (a start before the block in front, an end past the 
 
 **Tag aliases.** `w=work, l=lexer` in the configuration spells short tags out as they are written: `mail #w` is logged as `mail #work`, and an item captured with `#w` lands in `#work`. The tally import applies them too.
 
-**Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing.
+**Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing. They are not on until you do this once, and tally's own nudges keep coming until you turn those off in tally.
+
+While they are on, the `nudges` row says whether one would come at this moment and why not: outside the hours, the Mac idle for longer than the interval, or the clock changed less than an interval ago. All of Ariadne's notifications (nudges, `cap`, the stop hotkey, a fired reminder) are posted by Alfred itself, so they need only Alfred's own permission under System Settings › Notifications. If none arrive although the row says one would: check that permission, and that `launchctl print gui/$(id -u)/me.vlnn.ariadne.nudge` knows the agent.
 
 ```
 Still on parser · 0:42? Ignore to keep it.
@@ -175,7 +177,7 @@ A time as the **first** word makes a reminder instead of an item or a clock star
 9:00 standup              Remind tomorrow 09:00: standup     (9:00 has passed today)
 ```
 
-`+15`, `+15m`, `+15 min`, `+2h`, `+1h30m`, `+1 hour 30 min` count from now, a bare number being minutes; `+30s` and `+1m30s` count to the second. `21:00`, `9pm`, `9:30PM` are today's, or tomorrow's when already past. When it is due Alfred shows the text in Large Type across the screen, and a notification stays behind (a clickable one through SwiftBar when the menu bar plugin is installed). A reminder on the minute survives sleep and shows on wake; one with seconds is a countdown that launchd can miss if the Mac sleeps through it.
+`+15`, `+15m`, `+15 min`, `+2h`, `+1h30m`, `+1 hour 30 min` count from now, a bare number being minutes; `+30s` and `+1m30s` count to the second. `21:00`, `9pm`, `9:30PM` are today's, or tomorrow's when already past. When it is due Alfred shows the text in Large Type across the screen, and a notification from Alfred stays behind. A reminder on the minute survives sleep and shows on wake; one with seconds is a countdown that launchd can miss if the Mac sleeps through it.
 
 A repeat word with a time after it repeats; without the time it is still an ordinary line (`daily standup` is an item):
 
