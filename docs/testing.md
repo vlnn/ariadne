@@ -42,6 +42,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
 14. ↩, ↓ ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
 15. ↩, Copy its text, then paste somewhere: the item's text.
+15a. **Item keys:** with the item selected in the list, ⌘T: "On today's list: Try the panel", and the line still holds `try`. ⌘T again takes it off. ⌘E: the item is in the line to edit; ⌃[ cancels. ⌘D: "Done: Try the panel"; on `+done`, ⌘D on it says "Reopened: …". ↩ on the item, then ⌘D inside its menu marks it done too; reopen it. Type new words so that Capture is selected and press ⌘D: a red "Select an item first…" and nothing is captured. If any of the three keys does something else in the field (⌘E and ⌘T have meanings in macOS text fields), note which.
 
 ## Menu for everything listed (⇧↩)
 

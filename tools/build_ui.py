@@ -9,6 +9,7 @@ ACROSS = {"position": "centre", "stretch": "horizontal"}
 SELECTED_BACKGROUND, SELECTED_TEXT = "alfredSelectedResultBackgroundColor", "alfredSelectedResultTextColor"
 SETTING = {"src": "variable", "scriptenv": True}
 LINE_KEYS = {"⌘↩": "capture", "⌥↩": "start-line"}
+ITEM_KEYS = {"⌘D": "done", "⌘T": "today", "⌘E": "edit"}
 
 
 def dump(path, value):
@@ -159,7 +160,7 @@ def window():
             {"shortcut": "↑", "action": {"type": "function", "src": "items", "args": "selectprevious"}},
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},
             {"shortcut": "⌘⇧↩", "action": "{file:actions/all.json}"},
-            *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in LINE_KEYS.items()),
+            *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in {**LINE_KEYS, **ITEM_KEYS}.items()),
             *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),
             {"shortcut": "⌘W", "action": {"type": "json", "src": {"finish": {}}}},
             *({"shortcut": key, "action": script("earlier", **{"async": True})} for key in ("⌥↑", "⌃,")),

@@ -33,6 +33,7 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | ↩ | menu for the selected row |
 | ⌘↩ | capture the line as a new item, whatever row is selected |
 | ⌥↩ | start the clock on the line, whatever row is selected |
+| ⌘D ⌘T ⌘E | on an item: mark done or reopen, put on or take off today's list, edit |
 | ⇧↩ or ⌘⇧↩ | menu for everything listed |
 | ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to the list |
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
@@ -101,7 +102,9 @@ While the menu is open, the right pane shows the item's time today, this week an
 
 **Example:** `passport` ↩, then type `do`, then ↩ marks "Renew passport" done. Typing `do` narrowed the menu to "Mark done".
 
-> Help: `↩ on an item`
+Three entries have a key of their own, which works on the selected item in the list and inside its menu: ⌘D for done or reopen, ⌘T for today's list, ⌘E for Edit…. On a row that is not an item, such as Capture or a view, the bottom line asks for an item and nothing changes. So `passport` ⌘D does the same as the example above.
+
+> Help: `↩ on an item`, `⌘D  ⌘T  ⌘E`
 
 ## 5. Acting on everything listed
 

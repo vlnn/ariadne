@@ -35,9 +35,12 @@ def test_the_list_wraps_from_its_first_row_to_its_last(bundle):
     [
         ("⌘↩", "capture"),
         ("⌥↩", "start-line"),
+        ("⌘D", "done"),
+        ("⌘T", "today"),
+        ("⌘E", "edit"),
     ],
 )
-def test_a_key_acts_on_the_line_whatever_row_is_selected(bundle, key, verb):
+def test_a_key_acts_without_a_menu(bundle, key, verb):
     working, script = shortcuts(bundle)[key]
     assert working["src"]["update"]["ids"]["notice"]["text"] == "Working…", f"{key} should say it is working first"
     assert script["args"] == ["ui", verb, *SPOT], f"{key} should run {verb} with the line, the row, the view and the way back"

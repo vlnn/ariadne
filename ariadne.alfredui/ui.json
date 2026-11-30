@@ -221,6 +221,99 @@
           ]
         },
         {
+          "shortcut": "⌘D",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/ariadne",
+              "args": [
+                "ui",
+                "done",
+                "{value:query.text}",
+                "{value:items.selected.uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘T",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/ariadne",
+              "args": [
+                "ui",
+                "today",
+                "{value:query.text}",
+                "{value:items.selected.uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘E",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/ariadne",
+              "args": [
+                "ui",
+                "edit",
+                "{value:query.text}",
+                "{value:items.selected.uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
+        },
+        {
           "shortcut": "⎋",
           "action": {
             "type": "script",

@@ -14,7 +14,7 @@ pub const VIEWS: [View; 6] = [
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
 ];
 
-pub const LINES: [(&str, &str); 27] = [
+pub const LINES: [(&str, &str); 28] = [
     ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
     ("#  ^  !  +", "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line"),
     ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
@@ -23,6 +23,7 @@ pub const LINES: [(&str, &str); 27] = [
     ("+today  +all  +sug  +done", "today's list with finished ones · every open item · suggestions only · finished, newest first"),
     ("A line of plain words", "its last row captures it as a new item: text #area !idea due:+3 due:2026-12-24 !today"),
     ("↩ on an item", "a menu of what can be done with it: start the clock, today, done, drop, edit, copy"),
+    ("⌘D  ⌘T  ⌘E", "on an item, in the list or in its menu, without going through the menu: done or reopen · on or off today's list · edit"),
     ("⇧↩ or ⌘⇧↩", "the same menu for everything listed, plus exports and the stats, board, timeline, glance and time of just those"),
     ("Edit…", "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none"),
     ("Start the clock", "first in an item's menu, so ↩ ↩ starts it and ends whatever was running · it also goes on today's list"),

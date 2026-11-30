@@ -67,10 +67,13 @@ const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for t
 const SAVE_KEYS: &str = "↩ save\n⌃[ cancel";
 const GONE: &str = "That item is not in the file any more";
 const QUIET: &str = "secondaryLabelColor";
-const SEARCH_KEYS: &str = "↩ actions for this item\n⇧↩ actions for everything listed\n⎋ close";
+const SEARCH_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘E edit\n⇧↩ actions for everything listed\n⎋ close";
 const ACT_KEYS: &str = "↩ do it\n⎋ close";
 const CLOCK: &str = "clock";
-pub const START_LINE: &str = "start-line";
+const START_LINE: &str = "start-line";
+const LINE_KEYS: [&str; 2] = [CAPTURE, START_LINE];
+const ITEM_KEYS: [&str; 3] = ["done", "today", "edit"];
+const NO_ITEM: &str = "Select an item first: ⌘D, ⌘T and ⌘E act on an item";
 const RESUME: &str = "line:";
 const LINES_BACK_DAYS: i64 = 30;
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
@@ -1544,11 +1547,38 @@ fn started_as_typed(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDat
     enter_in_list(store, &Spot { selected: START_LINE, ..*spot }, typed, today)
 }
 
+// the item a key acts on, and the search to return to: the selected row of a list, or the item whose menu is open
+fn item_in_hand<'a>(spot: &'a Spot, typed: &'a str) -> Option<(&'a str, &'a str)> {
+    match spot.view {
+        SEARCH_VIEW | STATS_VIEW => Some((spot.selected, typed)),
+        view => view.strip_prefix(ONE_VIEW).map(|id| (id, spot.back)),
+    }
+}
+
+fn in_its_menu(store: &Store, id: &str, key: &str, back: &str, today: NaiveDate) -> Result<(), String> {
+    let item = store.items.iter().find(|item| item.id == id).ok_or(NO_ITEM)?;
+    let listed = item_entries(store, item, back, today).iter().any(|entry| entry.key == key);
+    listed.then_some(()).ok_or_else(|| format!("Not for a {} item: {}", item.status.name(), item.text))
+}
+
+fn acted_on_item(store: &mut Store, key: &str, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
+    let Some((id, back)) = item_in_hand(spot, typed) else {
+        return Ok(nothing_to_do());
+    };
+    in_its_menu(store, id, key, back, today)?;
+    pick_for_one(store, id, &Spot { typed: "", selected: key, view: "", back }, today)
+}
+
+pub fn is_key(verb: &str) -> bool {
+    LINE_KEYS.contains(&verb) || ITEM_KEYS.contains(&verb)
+}
+
 pub fn shortcut(store: &mut Store, key: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let typed = spot.typed.replace('\n', "");
     match (key, spot.view) {
         (CAPTURE, SEARCH_VIEW) => enter_in_list(store, &Spot { selected: CAPTURE, ..*spot }, &typed, today),
         (START_LINE, SEARCH_VIEW) => started_as_typed(store, spot, &typed, today),
+        (key, _) if ITEM_KEYS.contains(&key) => acted_on_item(store, key, spot, &typed, today),
         _ => Ok(nothing_to_do()),
     }
 }
@@ -2093,6 +2123,71 @@ mod tests {
             let action = shortcut(&mut store, key, &spot("coffee", "", view, ""), day(TODAY)).unwrap();
             assert_eq!(action, json!({}), "{key} in the view {view:?} should do nothing");
             assert_eq!((store.items.len(), store.journal.running(store.now)), (5, None), "{key} in the view {view:?} should change nothing");
+        }
+    }
+
+    #[test]
+    fn the_item_keys_act_on_the_selected_item_without_its_menu() {
+        for (key, line, selected, told) in [("done", "task", "tap", "Done: task tap"), ("today", "task", "tap", "On today's list: task tap"), ("today", "", "picked", "Off today's list: task picked"), ("done", "+done", "finished", "Reopened: task finished")] {
+            let mut store = store("itemkeys");
+            let action = shortcut(&mut store, key, &spot(line, selected, "", ""), day(TODAY)).unwrap();
+            assert_eq!(text_of(&action, "notice"), told, "{key} on {selected} should say {told:?}");
+            assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "", "back": "" }), line), "{key} on {selected} should stay in the list with the line kept");
+        }
+    }
+
+    #[test]
+    fn the_item_keys_work_from_the_stats_list_and_from_an_item_menu() {
+        for (view, selected, back) in [(STATS_VIEW, "tap", ""), ("one:tap", "drop", "task")] {
+            let mut store = store("itemkeysviews");
+            let action = shortcut(&mut store, "done", &spot("", selected, view, back), day(TODAY)).unwrap();
+            assert_eq!(text_of(&action, "notice"), "Done: task tap", "⌘D in the view {view:?} should mark the item done");
+        }
+    }
+
+    #[test]
+    fn command_e_opens_the_edit_of_the_selected_item() {
+        let mut store = store("itemkeyedit");
+        let action = shortcut(&mut store, "edit", &spot("task", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!(action["variables"], json!({ "view": "edit:tap", "back": "task" }), "⌘E should open the edit, with the search to return to");
+        assert_eq!(text_of(&action, "query"), "task tap #home", "⌘E should put the item in the line");
+    }
+
+    #[test]
+    fn the_item_keys_ask_for_an_item_on_any_other_row() {
+        for selected in ["", CAPTURE, START_LINE, CLOCK, "view:stats", "line:mail #work", "put:#home", "none:gap", "gone"] {
+            let mut store = store("itemkeysrows");
+            let before = store.items.clone();
+            let refused = shortcut(&mut store, "done", &spot("task", selected, "", ""), day(TODAY));
+            assert_eq!(refused, Err(NO_ITEM.to_string()), "⌘D on the row {selected:?} should ask for an item");
+            assert_eq!(store.items, before, "⌘D on the row {selected:?} should change nothing");
+        }
+    }
+
+    #[test]
+    fn the_item_keys_refuse_what_the_menu_does_not_offer() {
+        let mut store = store("itemkeysoffer");
+        let finished = shortcut(&mut store, "today", &spot("+done", "finished", "", ""), day(TODAY));
+        assert_eq!(finished, Err("Not for a done item: task finished".to_string()), "⌘T should refuse a finished item, as its menu has no today entry");
+        store.items[4].drop_it();
+        let dropped = shortcut(&mut store, "done", &spot("", "", "one:tap", ""), day(TODAY));
+        assert_eq!(dropped, Err("Not for a dropped item: task tap".to_string()), "⌘D should refuse a dropped item, as its menu has no done entry");
+    }
+
+    #[test]
+    fn the_item_keys_do_nothing_where_no_item_is_in_hand() {
+        for view in [TIME_VIEW, GLANCE_VIEW, ALL_VIEW, "edit:tap", "block:2026-11-29T09:00:00", HELP_VIEW] {
+            let mut store = store("itemkeysnowhere");
+            let action = shortcut(&mut store, "done", &spot("", "tap", view, ""), day(TODAY)).unwrap();
+            assert_eq!(action, json!({}), "⌘D in the view {view:?} should do nothing");
+            assert!(store.items[4].is_open(), "⌘D in the view {view:?} should leave the item open");
+        }
+    }
+
+    #[test]
+    fn knows_the_verbs_that_are_keys() {
+        for (verb, expected) in [(CAPTURE, true), (START_LINE, true), ("done", true), ("today", true), ("edit", true), ("drop", false), ("enter", false), ("", false)] {
+            assert_eq!(is_key(verb), expected, "is_key({verb:?}) should be {expected}");
         }
     }
 
