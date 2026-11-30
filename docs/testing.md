@@ -1,11 +1,11 @@
 # First-session test
 
-Run in order; each step sets up the next. About twenty minutes. `cargo test` in `rust/` covers the helper and the wrapper script; this list covers what only Alfred can show.
+Run in order; each step sets up the next. About twenty minutes. `cargo test` in `rust/` covers the helper and the wrapper script; this list covers what only Alfred can show. How each feature works is in [manual.md](manual.md).
 
 ## Setup
 
 0. **Rename:** this build is a new workflow called Ariadne. Delete the old Areas workflow in Alfred, and either move `~/areas` to `~/ariadne` or set **Data folder** to where your files are. With neither done, the panel says where the data still is.
-1. **Import** `Ariadne-0.8.3.alfredworkflow` over the old one. The configuration keeps your data folder.
+1. **Import** `Ariadne-<version>.alfredworkflow` over the old one. The configuration keeps your data folder.
 2. **First launch:** `ari` ↩. The panel opens inside Alfred with "Loading…" in the list. About a minute later the list and the right pane fill in.
    - Typing while it compiles shows "Compiling the helper…" and must not freeze Alfred.
    - A red line at the bottom means the build or the helper failed; it names the log or the command to run by hand.
@@ -86,7 +86,7 @@ C2. ↩ ↩ on another item: the first row changes to it, and the one before is 
 C3. Type `coffee #break -20m`: the last row reads "Start the clock: coffee #break" with "from HH:MM · ends …" twenty minutes ago. ↩ starts it. Type `coffee` later: "Resume: coffee #break" is offered with its time today.
 C4. Search an item with a time, `try 9:05`, ↩: the first entry says "from 09:05". With a time still ahead (`try 23:59`) it says that time has not happened yet and ↩ does nothing.
 C5. With nothing typed, ↩ on the "▶" row: "Stopped … · h:mm", and the right pane says "Nothing running".
-C6. Give the workflow's second hotkey a key, start something, press it outside Alfred: a notification says what stopped.
+C6. Give the workflow's stop hotkey a key, start something, press it outside Alfred: a notification says what stopped.
 C7. Start an item, then mark it done from its menu: the clock stops with it.
 C8. `stats`: the right pane leads with TIME TODAY and TIME THIS WEEK per area; `stats #home` narrows them. An item's details in the right pane end with "h:mm today · h:mm in all".
 C9. `journal.edn` beside `items.edn` has one line per transition: `:item`, `:line` or `:stop`.

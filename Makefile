@@ -18,5 +18,5 @@ check:
 package: plist
 	mkdir -p dist
 	rm -f $(PACKAGE)
-	zip -qr $(PACKAGE) info.plist README.md TESTING.md ariadne.alfredui rust -x 'rust/target/*'
+	zip -qr $(PACKAGE) info.plist README.md docs ariadne.alfredui rust -x 'rust/target/*'
 	@echo $(PACKAGE)

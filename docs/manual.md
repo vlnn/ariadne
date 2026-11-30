@@ -1,0 +1,369 @@
+# Ariadne user manual
+
+Every chapter has an example and ends with the matching rows of the built-in help. Type `?` in the panel to see the help, or `? word` to see the help on one word above the list.
+
+1. [The panel](#1-the-panel)
+2. [Finding items](#2-finding-items)
+3. [Capturing items](#3-capturing-items)
+4. [Acting on one item](#4-acting-on-one-item)
+5. [Acting on everything listed](#5-acting-on-everything-listed)
+6. [Editing items](#6-editing-items)
+7. [Areas and projects](#7-areas-and-projects)
+8. [The clock](#8-the-clock)
+9. [Unclaimed time](#9-unclaimed-time)
+10. [Editing time: blocks, retagging, undo](#10-editing-time-blocks-retagging-undo)
+11. [Views](#11-views)
+12. [The glance and the time view](#12-the-glance-and-the-time-view)
+13. [Budgets](#13-budgets)
+14. [Reminders](#14-reminders)
+15. [Nudges and the menu bar](#15-nudges-and-the-menu-bar)
+16. [Without the panel](#16-without-the-panel)
+17. [Configuration](#17-configuration)
+18. [Your data](#18-your-data)
+
+---
+
+## 1. The panel
+
+`ari` ↩ opens the panel: a line to type in, the list under it, and a pane on the right. The pane shows the selected item and, under it, an overview with today's items, due items, open items per area and time logged.
+
+| Key | Does |
+|---|---|
+| ↑ ↓ | move through the list |
+| ↩ | menu for the selected row |
+| ⇧↩ or ⌘⇧↩ | menu for everything listed |
+| ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to the list |
+| ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
+| ⎋ | close the panel |
+
+In a menu the first entry is the usual choice, so ↩ ↩ does the common thing. Typing in a menu narrows its entries. The line's placeholder says what typing does where you are, and the bottom line says what just happened.
+
+**Example:** `ari` ↩, then ↓ ↓ ↩ ↩ starts the clock on the third item.
+
+> Help: `⌃[`
+
+## 2. Finding items
+
+The line only searches; it never changes anything until you press ↩. With nothing typed, the list shows today's open picks first, then suggestions:
+
+- items picked on an earlier day and not finished
+- items that are overdue or due within 3 days
+- the oldest open item of each area that has nothing on today's list
+
+| Type | Lists |
+|---|---|
+| words | open items whose text holds every word |
+| `#area` | items in every area that starts with it. `#w` matches `#work` and `#week`, and several `#` match any of them |
+| `!idea` `!project` `!task` | only that kind |
+| `^project` | that project and its tasks |
+| `+today` `+all` `+sug` `+done` | today's list with finished items · every open item · suggestions only · finished items, newest first |
+
+A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line.
+
+**Example:** `#home !idea paint` lists open ideas in `#home` whose text contains "paint". `+done #home` lists what you finished there.
+
+> Help: `Type to find items`, `#  ^  !  +`, `#area`, `!idea  !project  !task`, `^project`, `+today  +all  +sug  +done`
+
+## 3. Capturing items
+
+When the line is plain words, the last row is **Capture: …**, with a preview of how the line will be read. ↩ on that row adds the item.
+
+| Marker | Means |
+|---|---|
+| `#area` | tag it with an area (you can use several). An item with no area goes to `#inbox` |
+| `!idea` `!project` | the kind. Without a marker it is a task |
+| `due:2026-12-15` `due:today` `due:tomorrow` `due:+3` | due date |
+| `!today` | put it on today's list |
+| `^shed` | put it in the project whose name contains "shed" |
+
+**Example:** `Renew passport #admin due:+14 !today` captures a task in `#admin`, due in two weeks and on today's list. The row reads "Capture: Renew passport · new task in #admin · due … · on today's list".
+
+A line that starts with a time is read as a reminder (chapter 14), so it cannot be captured as an item.
+
+> Help: `A line of plain words`
+
+## 4. Acting on one item
+
+↩ on an item opens its menu, in this order:
+
+1. **Start the clock**, or **Stop the clock** if it is running (chapter 8)
+2. **Put on / Take off today's list**
+3. **Mark done**, or **Reopen** if it is finished
+4. **Drop**
+5. **Its tasks…** (projects only)
+6. **Edit…** (chapter 6)
+7. **Copy its text**
+8. **Everything listed…**, which opens the ⇧↩ menu
+
+While the menu is open, the right pane shows the item's time today, this week and in all, and its last seven days. For a project it also shows the time on each of its tasks.
+
+**Example:** `passport` ↩, then type `do`, then ↩ marks "Renew passport" done. Typing `do` narrowed the menu to "Mark done".
+
+> Help: `↩ on an item`
+
+## 5. Acting on everything listed
+
+⇧↩ opens a menu for every item the search lists. It has:
+
+- **bulk actions with counts:** put on or take off today's list, mark done, reopen, drop
+- **Edit all…** (chapter 6)
+- **Copy their text**
+- **exports:** PDF overview for the tablet, Markdown export, Org export
+- **views of exactly these items:** Stats, Board, Timeline, Glance and Time of these
+
+Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send command** is set, Ariadne runs that command with the PDF's path instead of opening the file.
+
+**Example:** `#home` ⇧↩ → "Put on today's list: 4 items" ↩ picks every open `#home` item for today. `#home` ⇧↩ → "PDF overview for the tablet" writes a printable list.
+
+> Help: `⇧↩ or ⌘⇧↩`
+
+## 6. Editing items
+
+**Edit…** puts the item into the line in capture syntax. Change it, then ↩ saves or ⌃[ cancels. Anything you remove from the line is removed from the item.
+
+**Edit all…** takes a change, not a whole item, and applies it to everything listed:
+
+| Type | Change |
+|---|---|
+| `#area` / `-#area` | add / remove an area |
+| `!idea` `!project` `!task` | set the kind |
+| `due:+3` `due:2026-12-24` / `due:none` | set / clear the due date |
+| `!today` | put on today's list |
+| `^shed` / `^none` | move into / out of a project |
+
+The row says what will change, and on how many items, before you press ↩.
+
+**Example:** to move every idea out of the inbox, type `!idea`, ⇧↩, Edit all…, then `#someday -#inbox`. The row reads "Change 5 items · add #someday · remove #inbox".
+
+> Help: `Edit…`
+
+## 7. Areas and projects
+
+An **area** is a tag that never finishes, and everything is grouped by area. A **project** is an item of its own that can be finished, and tasks and ideas can belong to it. Items point to their project by id, so you can rename a project without losing its tasks.
+
+- **Make one:** `Rebuild shed !project #home`
+- **Add to it:** `Buy timber ^shed`. A task with no `#area` takes the project's areas. A `^` that matches no project is refused.
+- **See it:** `^shed` lists the project and its open tasks. `^shed +done` lists the finished ones. The project's own menu has **Its tasks…**.
+- **Move a task:** Edit…, then change the `^` word. For many tasks, use Edit all… with `^shed` or `^none`.
+
+**Example:** after `Rebuild shed !project #home` and `Buy timber ^shed`, the search `!project` shows "Rebuild shed · 0 of 1 done".
+
+> Help: `^project`
+
+## 8. The clock
+
+Time is logged by switching. Starting anything ends whatever was running.
+
+- **On an item:** ↩ ↩, because "Start the clock" is the first menu entry. Starting also puts the item on today's list. Marking the running item done or dropping it stops the clock.
+- **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line logged in the last 30 days is offered as **Resume: coffee**. `#tags` on a free line count as areas.
+- **In the past:** put a time or a span at the end of the line, for example `mail 14:30`, `coffee -20m` or `-1h30m lunch`. A time that has not happened yet is refused.
+- **Stop:** with nothing typed, the running task is the first row, and ↩ stops it. The task before it is the second row, so switching back takes two keys. There is also a stop hotkey.
+
+**Example:** `coffee #break -20m` ↩ logs a break that started 20 minutes ago. Later, `parser` ↩ ↩ ends the break and starts the clock on the "parser" item.
+
+> Help: `Start the clock`, `Words that are no item`, `mail 14:30 · coffee -20m`
+
+## 9. Unclaimed time
+
+When nothing has run for 15 minutes since a stop today, the list starts with "Unclaimed 0:45 since 10:30". To claim that time:
+
+- **Start the clock since 10:30**, under every start entry or row, logs the whole gap.
+- **… since the display came on** starts from the last time the screen woke inside the gap.
+- **A split** uses commas to fill the gap in order. Give every part except the last a length; the last part keeps running.
+
+**Example:** after a stop at 12:00, at 13:10 type `lunch 45, hallway chat 15, review pr 212` ↩. This logs lunch 12:00–12:45 and the chat 12:45–13:00, and starts "review pr 212" from 13:00. A split that is longer than the gap is refused.
+
+> Help: `lunch 30, chat 25, review`
+
+## 10. Editing time: blocks, retagging, undo
+
+**Edit a block:** open `time`, then ↩ on a block. The first rows hold its own `start` and `end`. Type the change; the row says what it will do before you press ↩.
+
+| Type | Does |
+|---|---|
+| `start 11:30` | move the start. A later start leaves time untracked; an earlier one takes time from the block before |
+| `end 13:30` | move the end. An earlier end leaves a gap; a later one moves the next block's start |
+| `delete` | the block becomes untracked |
+| `inbox zero #work` | rename a free line. An item's block is renamed by editing the item |
+
+An edit that cannot be done shows one row that says why.
+
+**Retag many blocks:** in `time`, ⇧↩, then `#area` adds it to the free lines listed and `-#area` removes it. Blocks logged on items are left alone.
+
+**Undo:** type `undo`, then ↩ takes back the last block edit, claim or retag. Ariadne keeps the last 30.
+
+**Example:** `time yesterday`, ⇧↩, `#work` ↩ tags every free line from yesterday with `#work`. `undo` ↩ takes it back.
+
+> Help: `undo`, `⇧↩ in time`
+
+## 11. Views
+
+Type a view's name and it shows up as a row; ↩ opens it. Inside a view, the line filters what it shows. ⌃[ returns to the list and keeps that filter.
+
+| View | Shows |
+|---|---|
+| `help` or `?` | keys, filters and views as rows; typing narrows them |
+| `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week |
+| `board` | one column per area with its open items; today's picks and overdue items are marked |
+| `timeline` | weeks across, areas down: what was done and what is due when |
+| `glance` | where the time went, drawn (chapter 12) |
+| `time` | the clock's blocks with totals (chapter 12) |
+
+**Example:** `board` ↩, then `#w` shows only the areas that start with w.
+
+> Help: `stats, board, timeline, glance, time, help or ?`
+
+## 12. The glance and the time view
+
+In both views, the first word of the line picks the window and the rest filters:
+
+| Word | Window |
+|---|---|
+| `today` `yesterday` `-3` `2026-11-27` | a day |
+| `week` `lastweek` `2026-W47` | a week, Monday to Sunday |
+| `month` `lastmonth` `2026-10` | a month |
+
+The pages:
+
+- **The glance:** a day is a timeline to the minute with bars by area, project and task. A week has one lane per day. A month is a calendar shaded by hours. Each area keeps the same colour on every page.
+- **The time view:** the blocks, newest first, with totals in the pane.
+
+↩ in the glance lists the same blocks in `time` so you can edit them. ⌥↑ and ⌥↓ step back and forward, but never past today.
+
+**Example:** `glance` ↩, then `week #work` shows this week's `#work` time. ⌥↑ moves to `lastweek`.
+
+> Help: `⌥↑  ⌥↓  or  ⌃,  ⌃.`, and the Glance and Time rows
+
+## 13. Budgets
+
+A budget is time you mean to give something every day, week or month. Write the length last. Without a period the budget is weekly. A new budget with the same period and target replaces the old one, and a length of `0` removes it.
+
+```
+budget week #lexer 10h        an area (matched by prefix)
+budget day ^shed 45m          a project and its tasks
+budget month deep work 20h    blocks whose text holds every word
+budget week #lexer 0          remove the budget
+```
+
+`budget` alone lists every budget with the time logged so far; ↩ on one puts its line back for changing. The glance shows budgets as meters above the timeline. Time is counted when it is shown, so a budget added on Friday already counts Monday's work.
+
+**Example:** `budget #lexer 8h` ↩. The row then reads "h:mm of 8:00 this week · N%".
+
+> Help: `budget week #lexer 10h`
+
+## 14. Reminders
+
+A time as the **first** word sets a reminder. When it is due, the text fills the screen in Large Type and a notification stays behind.
+
+```
++15m tea                          in 15 min; +30s, +1h30m and a bare +15 (minutes) work too
+21:00 stand up                    today, or tomorrow if 21:00 has passed; 9pm works too
+daily 9:00 standup                also weekdays, weekends, mon,thu
+every 45m drink water until 18:00 until a time, a day (fri) or a date
+```
+
+`rem` or `reminders` lists everything waiting, next first; words after it narrow the list. ↩ on a reminder opens a menu: Edit…, Cancel it / Skip the next one / Stop it, Stop all N with this text, and Show it now. ⇧↩ stops everything listed.
+
+A time at the **end** of a line still sets a past start for the clock, so `standup 9:30` is not a reminder.
+
+**Example:** `rem water` ⇧↩ ↩ stops every "water" reminder.
+
+> Help: `+15m tea · 21:00 stand up`, `daily 9:00 standup · every 45m water`, `reminders or rem`
+
+## 15. Nudges and the menu bar
+
+**Nudges:** `nudges` ↩ turns them on, and ↩ again turns them off. By default you get a notification every 15 minutes, 09:00–19:00 on weekdays, saying what the clock thinks you are doing, for example "Still on parser · 0:42?". You don't need to answer: ignoring a nudge means it is right. While nudges are on, the `nudges` row says whether one would come now, and why not if it wouldn't.
+
+**Menu bar:** with [SwiftBar](https://swiftbar.app) installed, `bar` ↩ installs the plugin. It shows the running task and its time, or unclaimed time that turns grey, yellow, orange and then red over the **Unclaimed ladder**. Its menu stops the clock, resumes recent tasks and lists reminders. Run `bar` again after you change the settings.
+
+Notifications come from Alfred, so only Alfred needs permission under System Settings › Notifications.
+
+**Example:** `nudges` ↩ shows "Nudges on: every 15 min, 09:00–19:00 weekdays".
+
+> Help: `nudges`, `bar`
+
+## 16. Without the panel
+
+**From Alfred's main line:** `ari <text>` shows the panel's rows for that text as Alfred results, and ↩ acts at once, with a notification as the answer:
+
+| Row | ↩ |
+|---|---|
+| Capture, Start the clock, claims, Remind, Budget, Stop, undo | does it |
+| an existing item | starts the clock on it, from the time in the line if there is one |
+| a `#`, `^` or budget choice | completes the line |
+| a view, a reminder, Open Ariadne | opens the panel there |
+
+⌘↩ on any row opens the panel with the line as typed.
+
+**Hotkeys:** you get three, and each needs a key the first time:
+
+- open the panel
+- open it with **Second hotkey's filter** (default `#w `) already typed, so new items and free lines get that area
+- stop the clock
+
+**Terminal:** `cd rust && cargo install --path .` installs the helper as `ariadne`:
+
+```sh
+ariadne add "Call the bank #admin !today"
+ariadne list "#home"
+ariadne export org "#home #work"            # md, org or pdf
+ariadne clock start mail "#work" 14:30
+ariadne clock                                 # what runs, today's total
+ariadne clock stop
+ariadne remind +15m tea
+ariadne budget week "#lexer" 10h
+ariadne undo
+ariadne import-tally ~/path/to/tally.db       # safe to run again
+```
+
+`ariadne` with no arguments prints the full usage. In a terminal, the helper reads its settings from environment variables (chapter 17).
+
+**Example:** `ari passport -10m` ↩ starts the clock on "Renew passport" from ten minutes ago, without opening the panel.
+
+## 17. Configuration
+
+These settings are in Alfred › Workflows › Ariadne › Configure. In a terminal, the helper reads them as environment variables with the same names.
+
+| Setting | Variable | Default |
+|---|---|---|
+| Data folder | `ariadne_dir` | `~/ariadne` |
+| Day starts at | `day_starts` | `00:00`. With `04:00`, 1 a.m. belongs to the evening before |
+| Tag aliases | `tag_aliases` | none. `w=work, l=lexer` spells `#w` out as `#work` |
+| Nudge every / between / on weekends | `nudge_every`, `nudge_hours`, `nudge_weekends` | `15`, `09:00-19:00`, `no` |
+| Unclaimed ladder / sounds | `unclaimed_ladder`, `unclaimed_sounds` | `15,30,45,60`, `yes` |
+| SwiftBar plugin folder | `swiftbar_plugins` | SwiftBar's own |
+| Keyword | `keyword` | `ari` |
+| Second hotkey's filter | `hotkey_filter` | `#w` |
+| PDF page size / font / send command | `pdf_page`, `pdf_font`, `pdf_command` | `a5`, Georgia, none |
+
+After you change the nudge settings, turn nudges off and on again. After you change the ladder or sounds, run `bar` again.
+
+## 18. Your data
+
+Everything is in the data folder, with one record per line. You can edit any of these files by hand.
+
+| File | Holds |
+|---|---|
+| `items.edn` | items |
+| `journal.edn` | clock transitions: to an item (`:item`), to a free line (`:line`) or to nothing (`:stop`) |
+| `budgets.edn` | budgets |
+| `reminders.edn` | reminders waiting. Each one also has a launchd agent |
+| `undo.edn` | the last 30 time edits |
+| `export/` | PDF, Markdown and Org exports |
+
+```clojure
+{:id "mx2889yj" :kind :task :status :open :text "Renew passport" :areas #{:admin} :created "2026-11-20" :due "2026-12-01" :today "2026-11-30" :project "mx2889ym"}
+```
+
+| Key | Values |
+|---|---|
+| `:kind` | `:task` `:idea` `:project` |
+| `:status` | `:open` `:done` `:dropped` |
+| `:areas` | a set of keywords; an item with none is in `:inbox` |
+| `:created` `:due` `:done` | `"YYYY-MM-DD"` |
+| `:today` | the day the item was picked for |
+| `:project` | the id of the project the item belongs to |
+
+Keys that Ariadne doesn't know, such as `:note` or `:url`, are kept as they are.
+
+**Example:** add `:note "ask about the express fee"` to an item. It survives every later action. If `items.edn` doesn't parse, the panel names the file and writes nothing.
