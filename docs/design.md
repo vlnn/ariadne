@@ -103,17 +103,20 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request:
 
 - tests and a release build on Linux and macOS
 - the release tools' tests and the version check
+- on `main` only: the release
 - a check that `make ui plist` leaves no diff
 - the Alfred UI checker
 - packaging
 
-**To release:**
+**Every merge to `main` is released.** Once the tests, the checks and the packaging pass, CI:
 
-1. Bump the version in `rust/Cargo.toml` and in the wrapper.
-2. Run `cargo build` and `make plist`.
-3. Commit, then tag `v<version>` and push the tag.
+1. takes the next patch version (`tools/bump_version.py`) and writes it to `rust/Cargo.toml`, `rust/Cargo.lock`, the wrapper and `info.plist`
+2. commits that as "Bump the version to <version>", tags `v<version>` and pushes both to `main`
+3. publishes the release with the `.alfredworkflow` attached and notes made from the commits since the last tag
 
-CI publishes the release, with notes made from the commits since the last tag.
+For a minor or major release, set the version in the merge itself: `python3 tools/bump_version.py` writes nothing new then, so edit `rust/Cargo.toml` and the wrapper, and run `cargo build` and `make plist`. A version with no tag yet is released as it is.
+
+When two merges land close together, the older run leaves the release to the newer one, so one release can carry both. Pull `main` after a merge: the bump commit is on it.
 
 ## Conventions
 
