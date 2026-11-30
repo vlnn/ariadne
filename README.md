@@ -4,6 +4,16 @@ Formerly Areas. The thread through the labyrinth: what there is to do, what you 
 
 A plain-file database of tasks, ideas and projects tagged by area, with an Alfred 6 panel on top.
 
+## Install
+
+Needs Alfred 6 with the Powerpack, and Rust (`cargo`) for the helper.
+
+1. `make package` writes `dist/Ariadne-<version>.alfredworkflow`; double-click it and Alfred imports it.
+2. Open the panel once with `ari`. The first launch compiles the helper, which takes about a minute; the list says so meanwhile.
+3. Alfred clears hotkeys on import: give the three hotkey objects a key if you want them (open, open with a filter, stop the clock).
+
+Everything is optional after that: the data folder, when the day starts, tag aliases, nudges and the menu bar are in the workflow's configuration. [TESTING.md](TESTING.md) walks through every feature once.
+
 ## Data
 
 Everything lives in one file, `items.edn`, in the folder set in the workflow configuration (default `~/ariadne`). One item per line:
@@ -274,5 +284,7 @@ cd rust && cargo test
 ```
 
 runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`), and `tests/remind.rs`, which sets and fires reminders against a scratch home folder. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
+
+`make test` runs the tests, `make ui` regenerates the UI files from `tools/build_ui.py` (edit that, not the JSON), and `make package` syncs the version from `rust/Cargo.toml` and this README into `info.plist` and zips the workflow. A release bumps the version in `rust/Cargo.toml` and in the wrapper's `version=` line.
 
 The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back), `gaps.rs` (unclaimed time and splits), `glance.rs` (the drawn day, week and month), `aliases.rs`, `nudge.rs` (when to nudge, what to say, the launchd agent) and `bar.rs` (the SwiftBar menu, the ladder and its alerts). `retag.rs` changes the tags of many blocks at once and `budget.rs` holds the budgets, with `panel/budgets.rs` for their rows and the glance's meters. Reminders are `repeats.rs` (the rule a reminder repeats by and what launchd is told), `remind.rs` (reading a line as a reminder, `reminders.edn`, firing, the agents) and `panel/reminders.rs` (their rows, menu and edit in the panel).
