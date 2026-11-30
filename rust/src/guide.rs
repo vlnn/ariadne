@@ -10,7 +10,7 @@ pub const VIEWS: [View; 6] = [
     View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
     View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items" },
     View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
-    View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ⌥↑ ⌥↓ step back and forward" },
+    View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ↩ lists its blocks to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
 ];
 

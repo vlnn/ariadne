@@ -238,6 +238,8 @@ Colours belong to areas, not to ranks: the eight areas (or untagged lines) with 
 
 The first word of the line picks the window and the rest filters, as in `time`: `week #work`, `month lexer`.
 
+The page itself cannot be selected in, so ↩ in the glance lists the same window's blocks in the `time` view, where ↩ on a block changes its start or end, deletes it or renames a free line. ⌃[ there returns to the glance; after an edit, type `glance` again to see it redrawn.
+
 | Word | Window |
 |---|---|
 | `today`, `yesterday`, `-3`, `2026-11-27` | a day: today, yesterday, three days back, that date |

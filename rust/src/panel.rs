@@ -36,6 +36,7 @@ const STATS_VIEW: &str = "stats";
 const TIME_VIEW: &str = "time";
 const GLANCE_VIEW: &str = "glance";
 const RETAG_VIEW: &str = "retag";
+const FROM_GLANCE: &str = "from:glance";
 const RETAG_HINT: &str = "#area adds · -#area removes · on the free lines of the blocks listed · ↩ applies · ⌃[ back";
 const BLOCK_VIEW: &str = "block:";
 const UNDO: &str = "undo";
@@ -772,7 +773,7 @@ fn glance_page(store: &Store, filter: &str) -> (String, String) {
     let search = search::parse(&rest, &store.items);
     let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
     let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
-    let told = format!("Glance  ·  {label}  ·  {}  ·  ⌥↑ ⌥↓ earlier, later", clock::hm(journal::spent(&blocks, store.now)));
+    let told = format!("Glance  ·  {label}  ·  {}  ·  ↩ edit its blocks  ·  ⌥↑ ⌥↓ earlier, later", clock::hm(journal::spent(&blocks, store.now)));
     let drawing = glance::Drawing { meters: budgets::meters(store, window), ..drawing(store) };
     (glance::drawn(window, &label, &blocks, &drawing), told)
 }
@@ -1181,9 +1182,16 @@ pub fn tick(store: &Store, view: &str, drawn: &str, line: &str) -> Value {
     json!({ "variables": { "drawn": minute }, "update": { "ids": ids } })
 }
 
+fn blocks_of_the_glance(store: &Store, line: &str, today: NaiveDate) -> Result<Value, String> {
+    let mut opened = open_view(store, TIME_VIEW, line, today)?;
+    opened["variables"]["back"] = json!(FROM_GLANCE);
+    Ok(opened)
+}
+
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
     match spot.view {
         SEARCH_VIEW => json!({ "finish": {} }),
+        TIME_VIEW if spot.back == FROM_GLANCE => open_view(store, GLANCE_VIEW, spot.typed, today).unwrap_or_else(|problem| failure(&problem)),
         view if view.starts_with(BLOCK_VIEW) || view == RETAG_VIEW => open_view(store, TIME_VIEW, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
         view if takes_everything(view) => search_view(store, &search_of(store, view, spot.typed), today, None),
         _ => search_view(store, spot.back, today, None),
@@ -1445,6 +1453,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         return Ok(nothing_to_do());
     }
     match spot.view {
+        GLANCE_VIEW => blocks_of_the_glance(store, &typed, today),
         view if view != ALL_VIEW && spot.selected.starts_with(OPEN_VIEW) => open_view(store, &spot.selected[OPEN_VIEW.len()..], "", today),
         SEARCH_VIEW | STATS_VIEW => enter_in_list(store, spot, &typed, today),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
@@ -1979,13 +1988,23 @@ mod tests {
         let drawn = open_view(&store, GLANCE_VIEW, "", day(TODAY)).unwrap();
         let page = drawn["update"]["ids"]["canvas"]["text"].as_str().unwrap();
         assert!(page.contains("<div class=\"hero\">3:00<small>logged today · Sun 29 Nov</small>") && page.contains("<span>#work</span>"), "the glance should draw today with its total and bars");
-        assert_eq!(text_of(&drawn, "status"), "Glance  ·  today  ·  3:00  ·  ⌥↑ ⌥↓ earlier, later", "the status should total the window and name the stepping keys");
+        assert_eq!(text_of(&drawn, "status"), "Glance  ·  today  ·  3:00  ·  ↩ edit its blocks  ·  ⌥↑ ⌥↓ earlier, later", "the status should total the window and name the stepping keys");
         let week = typed(&store, &spot("week #home", "", GLANCE_VIEW, ""), day(TODAY)).unwrap();
         let page = week["update"]["ids"]["canvas"]["text"].as_str().unwrap();
         assert!(page.contains("<div class=\"hero\">1:00<small>logged this week · 23–29 Nov</small>") && !page.contains("#work"), "a window word and a filter should narrow the glance");
         assert_eq!(week["variables"]["line"], "week #home", "the line should be remembered for the minute redraw");
         let ribbon = typed(&store, &spot("ribbon", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&ribbon)[0], "view:glance", "the old name should still offer the glance");
+    }
+
+    #[test]
+    fn enter_in_the_glance_lists_its_blocks_for_editing_and_back_returns() {
+        let mut store = day_of_work("glance-edit");
+        let listed = enter(&mut store, &spot("today #work", "view:glance", GLANCE_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!((listed["variables"]["view"].as_str(), listed["update"]["ids"]["query"]["text"].as_str()), (Some("time"), Some("today #work")), "↩ in the glance should list the same window's blocks in the time view");
+        assert!(uids(&listed).iter().all(|uid| uid.starts_with(BLOCK_VIEW)) && uids(&listed).len() == 2, "the blocks should be rows that ↩ edits");
+        let back = leave(&store, &spot("today #work", "", TIME_VIEW, FROM_GLANCE), day(TODAY));
+        assert_eq!((back["variables"]["view"].as_str(), back["update"]["ids"]["query"]["text"].as_str()), (Some("glance"), Some("today #work")), "⌃[ should return to the glance on the same window");
     }
 
     #[test]
