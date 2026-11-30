@@ -6,37 +6,11 @@
 	<string>me.vlnn.ariadne</string>
 	<key>connections</key>
 	<dict>
-		<key>10585263-78E6-48E4-8CF5-766BAD1189A9</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
 		<key>376411FD-3F90-43A2-B629-58D6DEBF0A87</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
 				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>463465FF-389D-4F0D-ABFE-77B3CCA877F8</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -58,11 +32,37 @@
 				<false/>
 			</dict>
 		</array>
+		<key>589332F0-CA26-413D-8771-E9F530DC32F4</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>5F2CF0C2-9DD3-4B3E-9FE0-4044F7FFA0B6</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
 				<string>D8B74DAC-2548-493E-9866-63A041DDA877</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>6A127A64-56C9-44EE-B4D6-B8DF67EE2855</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>A86A380B-DA80-4866-86E6-CAB5E6DE9103</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -102,6 +102,31 @@
 			<dict>
 				<key>destinationuid</key>
 				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>A86A380B-DA80-4866-86E6-CAB5E6DE9103</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>60E9A95A-A9B6-4B5E-9A36-C7A822FEA8A7</string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>589332F0-CA26-413D-8771-E9F530DC32F4</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -159,19 +184,6 @@
 				<false/>
 			</dict>
 		</array>
-		<key>EB708B1C-8E25-49E2-B1E1-6F28D481ADC5</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>10585263-78E6-48E4-8CF5-766BAD1189A9</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
 		<key>F7564F33-95FE-48F2-A7CC-4BE6E0FCEFAA</key>
 		<array>
 			<dict>
@@ -196,27 +208,6 @@
 	<string>Ariadne</string>
 	<key>objects</key>
 	<array>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>argumenttype</key>
-				<integer>1</integer>
-				<key>keyword</key>
-				<string>{var:keyword}</string>
-				<key>subtext</key>
-				<string>Today, suggestions, search and overview</string>
-				<key>text</key>
-				<string>Ariadne</string>
-				<key>withspace</key>
-				<true/>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.input.keyword</string>
-			<key>uid</key>
-			<string>463465FF-389D-4F0D-ABFE-77B3CCA877F8</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
 		<dict>
 			<key>config</key>
 			<dict>
@@ -264,50 +255,6 @@
 			<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
 			<key>version</key>
 			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>argumenttype</key>
-				<integer>0</integer>
-				<key>keyword</key>
-				<string>{var:capture_keyword}</string>
-				<key>subtext</key>
-				<string>text #area !idea !project due:+3 !today</string>
-				<key>text</key>
-				<string>Capture to Ariadne</string>
-				<key>withspace</key>
-				<true/>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.input.keyword</string>
-			<key>uid</key>
-			<string>EB708B1C-8E25-49E2-B1E1-6F28D481ADC5</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>concurrently</key>
-				<false/>
-				<key>escaping</key>
-				<integer>0</integer>
-				<key>script</key>
-				<string></string>
-				<key>scriptargtype</key>
-				<integer>1</integer>
-				<key>scriptfile</key>
-				<string>ariadne.alfredui/scripts/capture</string>
-				<key>type</key>
-				<integer>8</integer>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.action.script</string>
-			<key>uid</key>
-			<string>10585263-78E6-48E4-8CF5-766BAD1189A9</string>
-			<key>version</key>
-			<integer>2</integer>
 		</dict>
 		<dict>
 			<key>config</key>
@@ -552,6 +499,110 @@
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>102</integer>
+				<key>keyword</key>
+				<string>{var:keyword}</string>
+				<key>queuedelaycustom</key>
+				<integer>1</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string></string>
+				<key>script</key>
+				<string></string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string>ariadne.alfredui/scripts/line</string>
+				<key>subtext</key>
+				<string>↩ opens the panel · or type: a new item, a search, a time first for a reminder</string>
+				<key>title</key>
+				<string>Ariadne</string>
+				<key>type</key>
+				<integer>8</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>6A127A64-56C9-44EE-B4D6-B8DF67EE2855</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>conditions</key>
+				<array>
+					<dict>
+						<key>inputstring</key>
+						<string>{var:action}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>panel</string>
+						<key>outputlabel</key>
+						<string>panel</string>
+						<key>uid</key>
+						<string>60E9A95A-A9B6-4B5E-9A36-C7A822FEA8A7</string>
+					</dict>
+				</array>
+				<key>elselabel</key>
+				<string>act</string>
+				<key>hideelse</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.utility.conditional</string>
+			<key>uid</key>
+			<string>A86A380B-DA80-4866-86E6-CAB5E6DE9103</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string></string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string>ariadne.alfredui/scripts/act</string>
+				<key>type</key>
+				<integer>8</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>589332F0-CA26-413D-8771-E9F530DC32F4</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
 	</array>
 	<key>readme</key>
 	<string># Ariadne
@@ -683,7 +734,7 @@ An edit that cannot be done (a start before the block in front, an end past the 
 
 **Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing. They are not on until you do this once, and tally's own nudges keep coming until you turn those off in tally.
 
-While they are on, the `nudges` row says whether one would come at this moment and why not: outside the hours, the Mac idle for longer than the interval, or the clock changed less than an interval ago. All of Ariadne's notifications (nudges, `cap`, the stop hotkey, a fired reminder) are posted by Alfred itself, so they need only Alfred's own permission under System Settings › Notifications. If none arrive although the row says one would: check that permission, and that `launchctl print gui/$(id -u)/me.vlnn.ariadne.nudge` knows the agent.
+While they are on, the `nudges` row says whether one would come at this moment and why not: outside the hours, the Mac idle for longer than the interval, or the clock changed less than an interval ago. All of Ariadne's notifications (nudges, the quick list's answers, the stop hotkey, a fired reminder) are posted by Alfred itself, so they need only Alfred's own permission under System Settings › Notifications. If none arrive although the row says one would: check that permission, and that `launchctl print gui/$(id -u)/me.vlnn.ariadne.nudge` knows the agent.
 
 ```
 Still on parser · 0:42? Ignore to keep it.
@@ -759,7 +810,7 @@ every 45m drink water until 18:00    until a time, a day (fri) or a date (2026-1
 | Stop all N with this text | when several reminders say the same |
 | Show it now | a test in Large Type; the schedule is untouched |
 
-⇧↩ on the `reminders` list offers to stop everything listed, so `rem water` ⇧↩ ↩ stops every water reminder. The SwiftBar menu has a Reminders submenu whose entries open that list. `cap +15m tea` sets a reminder without opening the panel, and so does `ariadne remind +15m tea` in a terminal; `ariadne remind` alone prints what is waiting.
+⇧↩ on the `reminders` list offers to stop everything listed, so `rem water` ⇧↩ ↩ stops every water reminder. The SwiftBar menu has a Reminders submenu whose entries open that list. `ari +15m tea` ↩ sets a reminder without opening the panel, and so does `ariadne remind +15m tea` in a terminal; `ariadne remind` alone prints what is waiting.
 
 A time **last** is still a backfill (`standup 9:30` starts the clock back then), so a time in the future there says to put it first. `rem` and `reminders` as the first word are taken by the list, and a line that starts with a time cannot be captured as an item.
 
@@ -806,7 +857,16 @@ The ⇧↩ menu has them as "… of these", which open them on the current searc
 
 The workflow has two hotkeys for the panel. The first opens it empty. The second opens it with **Second hotkey's filter** (default `#w`) and a space already in the line, so the list starts narrowed and whatever you type after it is searched, captured or clocked inside that filter: a new item typed there gets the area, and so does a free line you start the clock on. Alfred clears hotkeys on import, so give each a key once.
 
-`cap &lt;line&gt;` captures without opening the panel. The keyword `ari` and this one are both set in the configuration.
+**Without the panel.** `ari` followed by text lists, in Alfred's own results, the same rows the panel would show for that line, and ↩ acts at once with a notification as the answer:
+
+| Row | ↩ |
+|---|---|
+| Capture, Start the clock, the claims, Remind, Budget, Stop, undo | does it |
+| an existing item | starts the clock on it, from the time in the line if there is one (`ari passport -10m`) |
+| a choice (`#`, `^`, a budget) | completes the line |
+| a view, a reminder, "Open Ariadne" | opens the panel there |
+
+⌘↩ on any row opens the panel with the line as typed. Menus, edits and views live in the panel only. `ari` and ↩ with nothing typed opens the panel as before. The keyword is set in the workflow's configuration; the separate `cap` keyword is gone.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
 
@@ -853,13 +913,6 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 </string>
 	<key>uidata</key>
 	<dict>
-		<key>10585263-78E6-48E4-8CF5-766BAD1189A9</key>
-		<dict>
-			<key>xpos</key>
-			<integer>320</integer>
-			<key>ypos</key>
-			<integer>380</integer>
-		</dict>
 		<key>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</key>
 		<dict>
 			<key>note</key>
@@ -876,19 +929,19 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<key>ypos</key>
 			<integer>680</integer>
 		</dict>
-		<key>463465FF-389D-4F0D-ABFE-77B3CCA877F8</key>
-		<dict>
-			<key>xpos</key>
-			<integer>80</integer>
-			<key>ypos</key>
-			<integer>80</integer>
-		</dict>
 		<key>485E2241-4D24-42F1-A2D7-DEB6A4747C4C</key>
 		<dict>
 			<key>xpos</key>
 			<integer>320</integer>
 			<key>ypos</key>
 			<integer>540</integer>
+		</dict>
+		<key>589332F0-CA26-413D-8771-E9F530DC32F4</key>
+		<dict>
+			<key>xpos</key>
+			<integer>500</integer>
+			<key>ypos</key>
+			<integer>180</integer>
 		</dict>
 		<key>5F2CF0C2-9DD3-4B3E-9FE0-4044F7FFA0B6</key>
 		<dict>
@@ -898,6 +951,15 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<integer>80</integer>
 			<key>ypos</key>
 			<integer>820</integer>
+		</dict>
+		<key>6A127A64-56C9-44EE-B4D6-B8DF67EE2855</key>
+		<dict>
+			<key>note</key>
+			<string>ari ↩ opens the panel; ari &lt;text&gt; lists what the panel would</string>
+			<key>xpos</key>
+			<integer>80</integer>
+			<key>ypos</key>
+			<integer>40</integer>
 		</dict>
 		<key>6E5AAC3B-54C1-4E16-BC9F-CB210234F372</key>
 		<dict>
@@ -929,6 +991,13 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<key>ypos</key>
 			<integer>220</integer>
 		</dict>
+		<key>A86A380B-DA80-4866-86E6-CAB5E6DE9103</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>60</integer>
+		</dict>
 		<key>AB8806AB-2B04-4CB8-8A14-619ABAA27A61</key>
 		<dict>
 			<key>xpos</key>
@@ -956,13 +1025,6 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<integer>320</integer>
 			<key>ypos</key>
 			<integer>820</integer>
-		</dict>
-		<key>EB708B1C-8E25-49E2-B1E1-6F28D481ADC5</key>
-		<dict>
-			<key>xpos</key>
-			<integer>80</integer>
-			<key>ypos</key>
-			<integer>380</integer>
 		</dict>
 		<key>F7564F33-95FE-48F2-A7CC-4BE6E0FCEFAA</key>
 		<dict>
@@ -1211,27 +1273,6 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 			<key>config</key>
 			<dict>
 				<key>default</key>
-				<string>cap</string>
-				<key>placeholder</key>
-				<string></string>
-				<key>required</key>
-				<false/>
-				<key>trim</key>
-				<true/>
-			</dict>
-			<key>description</key>
-			<string>Adds an item without opening the window</string>
-			<key>label</key>
-			<string>Capture keyword</string>
-			<key>type</key>
-			<string>textfield</string>
-			<key>variable</key>
-			<string>capture_keyword</string>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>default</key>
 				<string>a5</string>
 				<key>placeholder</key>
 				<string></string>
@@ -1295,7 +1336,7 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.11.2</string>
+	<string>0.12.0</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>

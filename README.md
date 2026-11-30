@@ -127,7 +127,7 @@ An edit that cannot be done (a start before the block in front, an end past the 
 
 **Nudges.** Type `nudges` in the list and ↩ turns them on (↩ again turns them off): every 15 minutes between 09:00 and 19:00 on weekdays, a notification says what the clock thinks you are doing. They are not on until you do this once, and tally's own nudges keep coming until you turn those off in tally.
 
-While they are on, the `nudges` row says whether one would come at this moment and why not: outside the hours, the Mac idle for longer than the interval, or the clock changed less than an interval ago. All of Ariadne's notifications (nudges, `cap`, the stop hotkey, a fired reminder) are posted by Alfred itself, so they need only Alfred's own permission under System Settings › Notifications. If none arrive although the row says one would: check that permission, and that `launchctl print gui/$(id -u)/me.vlnn.ariadne.nudge` knows the agent.
+While they are on, the `nudges` row says whether one would come at this moment and why not: outside the hours, the Mac idle for longer than the interval, or the clock changed less than an interval ago. All of Ariadne's notifications (nudges, the quick list's answers, the stop hotkey, a fired reminder) are posted by Alfred itself, so they need only Alfred's own permission under System Settings › Notifications. If none arrive although the row says one would: check that permission, and that `launchctl print gui/$(id -u)/me.vlnn.ariadne.nudge` knows the agent.
 
 ```
 Still on parser · 0:42? Ignore to keep it.
@@ -203,7 +203,7 @@ every 45m drink water until 18:00    until a time, a day (fri) or a date (2026-1
 | Stop all N with this text | when several reminders say the same |
 | Show it now | a test in Large Type; the schedule is untouched |
 
-⇧↩ on the `reminders` list offers to stop everything listed, so `rem water` ⇧↩ ↩ stops every water reminder. The SwiftBar menu has a Reminders submenu whose entries open that list. `cap +15m tea` sets a reminder without opening the panel, and so does `ariadne remind +15m tea` in a terminal; `ariadne remind` alone prints what is waiting.
+⇧↩ on the `reminders` list offers to stop everything listed, so `rem water` ⇧↩ ↩ stops every water reminder. The SwiftBar menu has a Reminders submenu whose entries open that list. `ari +15m tea` ↩ sets a reminder without opening the panel, and so does `ariadne remind +15m tea` in a terminal; `ariadne remind` alone prints what is waiting.
 
 A time **last** is still a backfill (`standup 9:30` starts the clock back then), so a time in the future there says to put it first. `rem` and `reminders` as the first word are taken by the list, and a line that starts with a time cannot be captured as an item.
 
@@ -250,7 +250,16 @@ The ⇧↩ menu has them as "… of these", which open them on the current searc
 
 The workflow has two hotkeys for the panel. The first opens it empty. The second opens it with **Second hotkey's filter** (default `#w`) and a space already in the line, so the list starts narrowed and whatever you type after it is searched, captured or clocked inside that filter: a new item typed there gets the area, and so does a free line you start the clock on. Alfred clears hotkeys on import, so give each a key once.
 
-`cap <line>` captures without opening the panel. The keyword `ari` and this one are both set in the configuration.
+**Without the panel.** `ari` followed by text lists, in Alfred's own results, the same rows the panel would show for that line, and ↩ acts at once with a notification as the answer:
+
+| Row | ↩ |
+|---|---|
+| Capture, Start the clock, the claims, Remind, Budget, Stop, undo | does it |
+| an existing item | starts the clock on it, from the time in the line if there is one (`ari passport -10m`) |
+| a choice (`#`, `^`, a budget) | completes the line |
+| a view, a reminder, "Open Ariadne" | opens the panel there |
+
+⌘↩ on any row opens the panel with the line as typed. Menus, edits and views live in the panel only. `ari` and ↩ with nothing typed opens the panel as before. The keyword is set in the workflow's configuration; the separate `cap` keyword is gone.
 
 Suggested lists, in order: items picked on an earlier day and not finished, items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list yet.
 

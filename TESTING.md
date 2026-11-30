@@ -29,7 +29,9 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 8. Type `Try the panel #test due:+2 !today`. The last row reads "Capture: Try the panel" with "new task in #test · due … · on today's list".
 9. ↓ to that row, ↩. The line clears, the bottom left says "Captured task “Try the panel” in #test", and `#test` appears among the areas on the right.
-10. `cap Loose thought` ↩ from Alfred's normal line posts a notification; `ari #inbox` then shows it.
+10. From Alfred's normal line type `ari Loose thought`: Alfred's own list shows "Capture: Loose thought", "Start the clock: Loose thought" and, last, "Open Ariadne". ↩ on Capture: Alfred closes and a notification says "Captured task …"; `ari #inbox` then shows it.
+10b. `ari` and a word from an existing item, then `-10m`: the item's row says "↩ start the clock from HH:MM"; ↩ starts it and the notification says so. `ari #` lists the areas and ↩ (or Tab) on one completes the line. `ari glance` ↩ opens the panel on the glance row. ⌘↩ on any row opens the panel with the line as typed.
+10c. `ari` and ↩ with nothing typed opens the panel; the suggestions listed under "Open Ariadne" match the panel's own list.
 
 ## Item menu (↩)
 
@@ -125,7 +127,7 @@ R7. ↩ on a reminder, Edit…: the line holds what you typed. Change the time; 
 R8. On a one-shot: Cancel it. On `rem water` press ⇧↩: "Stop this reminder"; ↩ stops it, and its agent is gone from LaunchAgents.
 R9. Set two reminders with the same text (`+50 tea`, `+55 tea`): the menu of either offers "Stop all 2 with this text".
 R10. With the SwiftBar plugin installed (run `bar` again after this update): the menu has "Reminders · N" with a submenu; choosing an entry opens Ariadne on `reminders <its text>`.
-R11. Alfred: `cap +1 quick check` answers "Reminder set for …" without opening the panel. Terminal: `ariadne remind` lists what waits.
+R11. Alfred: `ari +1 quick check` ↩ answers "Reminder set for …" without opening the panel. Terminal: `ariadne remind` lists what waits.
 R12. `? rem` shows the help line on reminders above the list.
 
 ## Overview pane

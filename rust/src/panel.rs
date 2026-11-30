@@ -977,7 +977,7 @@ fn completions(store: &Store, typed: &str, today: NaiveDate) -> Vec<Value> {
     }
 }
 
-fn completed(typed: &str, token: &str) -> String {
+pub fn completed(typed: &str, token: &str) -> String {
     let kept = &typed[..typed.len() - last_token(typed).len()];
     format!("{kept}{token} ")
 }

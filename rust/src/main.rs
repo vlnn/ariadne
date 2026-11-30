@@ -14,6 +14,7 @@ mod glance;
 mod guide;
 mod html;
 mod item;
+mod line;
 mod journal;
 mod nudge;
 mod panel;
@@ -204,6 +205,8 @@ fn cli(args: &[String]) -> Result<String, String> {
     match arg(args, 0) {
         "add" => added(&mut store, &rest(1), today),
         "remind" => remind_command(&mut store, &args[1..]),
+        "line" => Ok(line::listed(&store, &rest(1), today).to_string()),
+        "line-act" => line::acted(&mut store, arg(args, 1), today),
         "budget" => budget_command(&mut store, &args[1..]),
         "clock" => clock_command(&mut store, &args[1..]),
         "undo" => undo::undo(&mut store.journal),
