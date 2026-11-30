@@ -1404,13 +1404,9 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
                 "claim-awake" => woke(store),
                 _ => timed(store, spot.back).at,
             };
-            let message = start_item(store, id, at, today)?;
-            Ok(search_view(store, "", today, Some(&message)))
+            Ok(closing(&start_item(store, id, at, today)?))
         }
-        "stop" => {
-            let message = stop_clock(store)?;
-            Ok(search_view(store, spot.back, today, Some(&message)))
-        }
+        "stop" => Ok(closing(&stop_clock(store)?)),
         key => {
             let message = change_one(store, id, key, today)?;
             Ok(search_view(store, spot.back, today, Some(&message)))
@@ -1470,6 +1466,20 @@ fn nothing_to_do() -> Value {
     json!({})
 }
 
+// starting or stopping the clock is the last thing done in the panel: it closes, and Alfred posts what happened
+fn closing(message: &str) -> Value {
+    json!({ "finish": { "args": [message] } })
+}
+
+pub fn said(action: &Value) -> String {
+    let told = action["finish"]["args"][0].as_str().or_else(|| action["update"]["ids"]["notice"]["text"].as_str());
+    told.unwrap_or_default().to_string()
+}
+
+fn moves_the_clock(selected: &str) -> bool {
+    matches!(selected, CLOCK | SPLIT | CLAIM_LINE | CLAIM_AWAKE_LINE | START_LINE) || selected.starts_with(RESUME)
+}
+
 fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
     let within = scoped(store, typed);
     let clocked = timed(store, &within);
@@ -1502,6 +1512,9 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         line if line.starts_with(RESUME) => start_line(store, &line[RESUME.len()..], clocked.at)?,
         id => return menu_view(store, &format!("{ONE_VIEW}{id}"), typed, today),
     };
+    if moves_the_clock(spot.selected) {
+        return Ok(closing(&acted));
+    }
     Ok(search_view(store, "", today, Some(&acted)))
 }
 
@@ -1568,7 +1581,21 @@ mod tests {
     }
 
     fn text_of<'a>(action: &'a Value, id: &str) -> &'a str {
-        action["update"]["ids"][id]["text"].as_str().unwrap()
+        let closed_with = action["finish"]["args"][0].as_str().filter(|_| id == "notice");
+        closed_with.or_else(|| action["update"]["ids"][id]["text"].as_str()).unwrap()
+    }
+
+    #[test]
+    fn the_panel_closes_once_the_clock_is_started_or_stopped() {
+        let mut store = day_of_work("closing");
+        let started = enter(&mut store, &spot("", "start", "one:tap", ""), day(TODAY)).unwrap();
+        assert_eq!(started, json!({ "finish": { "args": ["task tap from 15:00"] } }), "starting from a menu should close the panel and hand over what happened");
+        let stopped = enter(&mut store, &spot("", CLOCK, "", ""), day(TODAY)).unwrap();
+        assert_eq!(stopped["finish"]["args"][0], "Stopped task tap · 0:00", "stopping should close the panel too");
+        let line = enter(&mut store, &spot("design", START_LINE, "", ""), day(TODAY)).unwrap();
+        assert!(line["finish"]["args"][0].as_str().is_some_and(|told| told.starts_with("design")), "starting a free line should close the panel");
+        let captured = enter(&mut store, &spot("buy felt", CAPTURE, "", ""), day(TODAY)).unwrap();
+        assert!(captured["finish"].is_null() && said(&captured).starts_with("Captured"), "anything else should leave the panel open");
     }
 
     #[test]
@@ -1930,7 +1957,6 @@ mod tests {
         let action = enter(&mut store, &spot("", CLOCK, "", ""), day(TODAY)).unwrap();
         assert_eq!(text_of(&action, "notice"), "Stopped task tap · 0:40", "stopping should report what ran and how long");
         assert_eq!(store.journal.running(store.now), None, "nothing should run after stopping");
-        assert_eq!(text_of(&action, "o_clock"), "Nothing running  ·  0:40 logged today", "the overview should follow");
     }
 
     #[test]
@@ -1942,8 +1968,7 @@ mod tests {
         let action = enter(&mut store, &spot("", "start", "one:tap", "task"), day(TODAY)).unwrap();
         assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(item("tap")), "starting should switch the clock to the item");
         assert!(store.items[4].is_picked_for(day(TODAY)), "starting should put the item on today's list");
-        assert_eq!((text_of(&action, "notice"), text_of(&action, "query")), ("task tap from 15:00", ""), "starting should report and return to the home list");
-        assert_eq!(uids(&action)[0], CLOCK, "the home list should then lead with the running row");
+        assert_eq!(text_of(&action, "notice"), "task tap from 15:00", "starting should report what it did as the panel closes");
     }
 
     #[test]

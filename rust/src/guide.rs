@@ -14,7 +14,7 @@ pub const VIEWS: [View; 6] = [
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
 ];
 
-pub const LINES: [(&str, &str); 25] = [
+pub const LINES: [(&str, &str); 26] = [
     ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
     ("#  ^  !  +", "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line"),
     ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
@@ -38,6 +38,7 @@ pub const LINES: [(&str, &str); 25] = [
     ("nudges", "type it: turn on or off a notification every few minutes saying what the clock thinks you are doing"),
     ("bar", "type it: install the SwiftBar plugin that shows the running task, or unclaimed time, in the menu bar"),
     ("⌥↑  ⌥↓  or  ⌃,  ⌃.", "in glance and time: one day, week or month earlier or later, whichever the line shows · also typed: yesterday, -3, 2026-11-27, lastweek, 2026-W47, lastmonth, 2026-10"),
+    ("⌘W", "close the panel from anywhere"),
     ("⌃[", "one step back to the list from a menu, an edit, the help or a view · ⎋ always closes the panel"),
     ("stats, board, timeline, glance, time, help or ?", "type one and it is a row; ↩ opens it · ? word or help word explains that word right in the list"),
 ];

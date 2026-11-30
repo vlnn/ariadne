@@ -204,6 +204,15 @@
           }
         },
         {
+          "shortcut": "⌘W",
+          "action": {
+            "type": "json",
+            "src": {
+              "finish": {}
+            }
+          }
+        },
+        {
           "shortcut": "⌥↑",
           "action": {
             "type": "script",

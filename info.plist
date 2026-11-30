@@ -97,6 +97,19 @@
 				<false/>
 			</dict>
 		</array>
+		<key>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>16B57D9E-5478-4F85-A5E1-2DBEB74715F8</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>A53D4923-7829-4CB5-98F6-F1FDB9162CA3</key>
 		<array>
 			<dict>
@@ -1067,7 +1080,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.12.4</string>
+	<string>0.12.5</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>

@@ -158,6 +158,7 @@ Time is logged by switching. Starting anything ends whatever was running.
 - **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line logged in the last 30 days is offered as **Resume: coffee**. `#tags` on a free line count as areas.
 - **In the past:** put a time or a span at the end of the line, for example `mail 14:30`, `coffee -20m` or `-1h30m lunch`. A time that has not happened yet is refused.
 - **Stop:** with nothing typed, the running task is the first row, and ↩ stops it. The task before it is the second row, so switching back takes two keys. There is also a stop hotkey.
+- **The panel closes** once the clock is started or stopped, whichever row or menu entry did it, and a notification says what happened ("Renew passport from 14:50", "Stopped parser · 0:45"). Everything else leaves it open; ⌘W closes it from anywhere.
 
 **Example:** `coffee #break -20m` ↩ logs a break that started 20 minutes ago. Later, `parser` ↩ ↩ ends the break and starts the clock on the "parser" item.
 

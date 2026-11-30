@@ -159,6 +159,7 @@ def window():
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},
             {"shortcut": "⌘⇧↩", "action": "{file:actions/all.json}"},
             *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),
+            {"shortcut": "⌘W", "action": {"type": "json", "src": {"finish": {}}}},
             *({"shortcut": key, "action": script("earlier", **{"async": True})} for key in ("⌥↑", "⌃,")),
             *({"shortcut": key, "action": script("later", **{"async": True})} for key in ("⌥↓", "⌃.")),
         ],

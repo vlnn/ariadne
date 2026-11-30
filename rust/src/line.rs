@@ -92,10 +92,6 @@ pub fn listed(store: &Store, typed: &str, today: NaiveDate) -> Value {
     json!({ "items": items })
 }
 
-fn notice(action: &Value) -> String {
-    action["update"]["ids"]["notice"]["text"].as_str().unwrap_or_default().to_string()
-}
-
 pub fn acted(store: &mut Store, arg: &str, today: NaiveDate) -> Result<String, String> {
     let (uid, typed) = arg.split_once(SEPARATOR).ok_or("line-act takes a row and the line, tab separated")?;
     let view = format!("one:{uid}");
@@ -104,7 +100,7 @@ pub fn acted(store: &mut Store, arg: &str, today: NaiveDate) -> Result<String, S
         Does::StartsItem => Spot { typed: "", selected: "start", view: &view, back: typed },
         _ => return Err(format!("{uid} is not something to act on")),
     };
-    panel::enter(store, &spot, today).map(|action| notice(&action))
+    panel::enter(store, &spot, today).map(|action| panel::said(&action))
 }
 
 #[cfg(test)]
