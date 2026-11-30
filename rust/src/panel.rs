@@ -409,6 +409,14 @@ fn view_row(view: &View) -> Value {
     entry_row(&entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note))
 }
 
+fn filtered_view_row(view: &View, filter: &str) -> Value {
+    entry_row(&entry(&format!("{OPEN_VIEW}{} {filter}", view.name), view.glyph, &format!("{}: {filter}", view.title), view.note))
+}
+
+fn view_and_filter(asked: &str) -> (&str, &str) {
+    asked.split_once(' ').unwrap_or((asked, ""))
+}
+
 fn status(text: &str, colour: &str) -> Value {
     json!({ "text": text, "colour": colour })
 }
@@ -471,6 +479,7 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let unscoped = search::parse(&timed(store, typed).line, &store.items);
     let at_home = unscoped.flag.is_none() && unscoped.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
+    rows.extend(guide::with_filter(typed).map(|(view, filter)| filtered_view_row(view, filter)));
     rows.extend(help_rows(typed));
     rows.extend(budgets::hint_rows(typed));
     let puts = completions(store, typed, today);
@@ -1590,7 +1599,10 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
     }
     match spot.view {
         GLANCE_VIEW => blocks_of_the_glance(store, &typed, today),
-        view if view != ALL_VIEW && spot.selected.starts_with(OPEN_VIEW) => open_view(store, &spot.selected[OPEN_VIEW.len()..], "", today),
+        view if view != ALL_VIEW && spot.selected.starts_with(OPEN_VIEW) => {
+            let (name, filter) = view_and_filter(&spot.selected[OPEN_VIEW.len()..]);
+            open_view(store, name, filter, today)
+        }
         SEARCH_VIEW | STATS_VIEW => enter_in_list(store, spot, &typed, today),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
@@ -2189,6 +2201,38 @@ mod tests {
         for (verb, expected) in [(CAPTURE, true), (START_LINE, true), ("done", true), ("today", true), ("edit", true), ("drop", false), ("enter", false), ("", false)] {
             assert_eq!(is_key(verb), expected, "is_key({verb:?}) should be {expected}");
         }
+    }
+
+    #[test]
+    fn a_view_name_with_words_after_it_leads_the_list_as_that_view_filtered() {
+        let store = store("viewfilter");
+        for (asked, uid, title) in [("time yesterday", "view:time yesterday", "Time: yesterday"), ("glance week #work", "view:glance week #work", "Glance: week #work"), ("board #home", "view:board #home", "Board: #home"), ("ribbon week", "view:glance week", "Glance: week")] {
+            let action = typed(&store, &spot(asked, "", "", ""), day(TODAY)).unwrap();
+            let rows = uids(&action);
+            assert_eq!((rows[0].as_str(), row(&action, uid)["title.text"].as_str().unwrap()), (uid, title), "{asked:?} should lead with the view and say its filter");
+            assert_eq!(action["update"]["ids"]["items"]["select"], uid, "{asked:?} should select the view, so ↩ opens it");
+            assert_eq!(&rows[rows.len() - 2..], [CAPTURE, START_LINE], "{asked:?} should still end with capture and start rows");
+        }
+    }
+
+    #[test]
+    fn return_on_a_filtered_view_row_opens_the_view_with_the_filter_in_the_line() {
+        for (selected, view, filter) in [("view:time yesterday", "time", "yesterday"), ("view:glance week #work", "glance", "week #work"), ("view:board #home", "board", "#home"), ("view:stats", "stats", "")] {
+            let mut store = day_of_work("viewopen");
+            let opened = enter(&mut store, &spot("as typed", selected, "", ""), day(TODAY)).unwrap();
+            assert_eq!((opened["variables"]["view"].as_str().unwrap(), text_of(&opened, "query")), (view, filter), "↩ on {selected:?} should open {view} filtered by {filter:?}");
+        }
+    }
+
+    #[test]
+    fn a_filtered_view_shows_what_the_same_filter_typed_inside_it_shows() {
+        let mut store = day_of_work("viewsame");
+        let at_once = enter(&mut store, &spot("time yesterday", "view:time yesterday", "", ""), day(TODAY)).unwrap();
+        let inside = typed(&store, &spot("yesterday", "", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(at_once["update"]["ids"]["status"], inside["update"]["ids"]["status"], "time yesterday in one line should show the same window as yesterday typed in the time view");
+        assert_eq!(uids(&at_once), uids(&inside), "time yesterday in one line should list the same blocks");
+        let glance = enter(&mut store, &spot("glance week", "view:glance week", "", ""), day(TODAY)).unwrap();
+        assert_eq!(glance["variables"]["line"], "week", "the glance should remember its filter for the redraw");
     }
 
     #[test]

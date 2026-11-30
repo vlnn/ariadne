@@ -155,6 +155,10 @@ mod tests {
         assert_eq!((area["valid"].as_bool(), area["autocomplete"].as_str()), (Some(false), Some("#admin ")), "a choice should complete the line");
         let view = titled(&listed(&store, "glance", today()), "Glance");
         assert_eq!((view["arg"].as_str(), view["variables"]["action"].as_str()), (Some("glance"), Some("panel")), "a view should open in the panel");
+        let filtered = titled(&listed(&store, "glance week", today()), "Glance: week");
+        assert_eq!((filtered["arg"].as_str(), filtered["variables"]["action"].as_str()), (Some("glance week"), Some("panel")), "a view with its filter should open in the panel with both");
+        assert_eq!(listed(&store, "glance week", today())["items"][0]["title"], "Glance: week", "a view with its filter should be the first result, so ↩ opens it");
+        assert_eq!((view["arg"].as_str(), view["variables"]["action"].as_str()), (Some("glance"), Some("panel")), "a view should open in the panel");
         assert_eq!(titled(&listed(&store, "21:00", today()), "Remind")["valid"], false, "a row that only explains should not be actionable");
     }
 

@@ -206,6 +206,10 @@ An edit that cannot be done shows one row that says why.
 
 Type a view's name and it shows up as a row; ↩ opens it. Inside a view, the line filters what it shows. ⌃[ returns to the list and keeps that filter.
 
+The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as **Time: yesterday**, and ↩ opens the view already filtered. This works from Alfred's own line too: `ari glance week` ↩ opens the panel on that row. `help word` is the exception, since it explains the word in the list.
+
+A new item or a free line whose first word is a view's name, such as `board meeting notes`, therefore has the view as its first row. Capture and Start are still the last rows, and ⌘↩ or ⌥↩ reach them directly.
+
 | View | Shows |
 |---|---|
 | `help` or `?` | keys, filters and views as rows; typing narrows them |
@@ -215,7 +219,7 @@ Type a view's name and it shows up as a row; ↩ opens it. Inside a view, the li
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 
-**Example:** `board` ↩, then `#w` shows only the areas that start with w.
+**Example:** `board` ↩, then `#w` shows only the areas that start with w. `board #w` ↩ gets there in one line.
 
 > Help: `stats, board, timeline, glance, time, help or ?`
 

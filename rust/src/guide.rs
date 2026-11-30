@@ -42,7 +42,7 @@ pub const LINES: [(&str, &str); 28] = [
     ("⌥↑  ⌥↓  or  ⌃,  ⌃.", "in glance and time: one day, week or month earlier or later, whichever the line shows · also typed: yesterday, -3, 2026-11-27, lastweek, 2026-W47, lastmonth, 2026-10"),
     ("⌘W", "close the panel from anywhere"),
     ("⌃[", "one step back to the list from a menu, an edit, the help or a view · ⎋ always closes the panel"),
-    ("stats, board, timeline, glance, time, help or ?", "type one and it is a row; ↩ opens it · ? word or help word explains that word right in the list"),
+    ("stats, board, timeline, glance, time, help or ?", "type one and it is a row; ↩ opens it · words after it filter it: time yesterday · ? word or help word explains that word right in the list"),
 ];
 
 pub fn view_named(name: &str) -> Option<&'static View> {
@@ -60,6 +60,13 @@ fn asked(typed: &str) -> String {
 
 pub fn exact(typed: &str) -> Option<&'static View> {
     view_named(&asked(typed))
+}
+
+// "help word" explains the word in the list instead, so help takes no filter here
+pub fn with_filter(typed: &str) -> Option<(&'static View, &str)> {
+    let (first, rest) = typed.trim().split_once(char::is_whitespace)?;
+    let view = exact(first).filter(|view| view.name != "help")?;
+    Some((view, rest.trim_start()))
 }
 
 pub fn rough(typed: &str) -> Vec<&'static View> {
@@ -80,6 +87,26 @@ mod tests {
     fn finds_a_view_by_its_whole_name() {
         for (typed, expected) in [("stats", Some("stats")), (" Board ", Some("board")), ("?", Some("help")), ("help", Some("help")), ("sta", None), ("stats now", None), ("time", Some("time")), ("ribbon", Some("glance"))] {
             assert_eq!(exact(typed).map(|view| view.name), expected, "exact({typed:?}) should be {expected:?}");
+        }
+    }
+
+    #[test]
+    fn reads_a_view_and_its_filter_from_one_line() {
+        for (typed, expected) in [
+            ("time yesterday", Some(("time", "yesterday"))),
+            (" Glance  week #work ", Some(("glance", "week #work"))),
+            ("ribbon lastweek", Some(("glance", "lastweek"))),
+            ("stats now", Some(("stats", "now"))),
+            ("board #w", Some(("board", "#w"))),
+            ("time", None),
+            ("time ", None),
+            ("timer yesterday", None),
+            ("sta now", None),
+            ("help clock", None),
+            ("? clock", None),
+            ("", None),
+        ] {
+            assert_eq!(with_filter(typed).map(|(view, filter)| (view.name, filter)), expected, "with_filter({typed:?}) should be {expected:?}");
         }
     }
 
