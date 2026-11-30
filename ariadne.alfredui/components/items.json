@@ -22,7 +22,7 @@
       "placeholder": "Loading…",
       "behaviour": {
         "selection": {
-          "wrap": "none"
+          "wrap": "vertical"
         }
       },
       "data": {

@@ -70,7 +70,7 @@ const QUIET: &str = "secondaryLabelColor";
 const SEARCH_KEYS: &str = "↩ actions for this item\n⇧↩ actions for everything listed\n⎋ close";
 const ACT_KEYS: &str = "↩ do it\n⎋ close";
 const CLOCK: &str = "clock";
-const START_LINE: &str = "start-line";
+pub const START_LINE: &str = "start-line";
 const RESUME: &str = "line:";
 const LINES_BACK_DAYS: i64 = 30;
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
@@ -436,6 +436,23 @@ pub fn scoped(store: &Store, typed: &str) -> String {
     }
 }
 
+fn start_rows(store: &Store, clocked: &Typed) -> Vec<Value> {
+    if known_line(store, &clocked.line) {
+        return Vec::new();
+    }
+    std::iter::once(start_row(store, clocked)).chain(claim_rows(store, clocked)).collect()
+}
+
+fn backfills(clocked: &Typed) -> bool {
+    clocked.at.is_some() && clocked.problem.is_empty()
+}
+
+// a line that ends with a time is meant for the clock, so it is not offered as a new item: ⌘↩ still captures it
+fn new_line_rows(store: &Store, draft: &Draft, clocked: &Typed) -> Vec<Value> {
+    let capture = (!backfills(clocked)).then(|| capture_row(store, draft));
+    capture.into_iter().chain(start_rows(store, clocked)).collect()
+}
+
 fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let within = scoped(store, raw);
     let (typed, typed_within) = (raw, within.as_str());
@@ -471,11 +488,7 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     rows.extend(reminders::put_rows(typed));
     let has_words = !unscoped.query.words.is_empty();
     let free_text = search::draft(&search::parse(typed_within, &store.items), today).filter(|_| guide::exact(typed).is_none() && has_words);
-    rows.extend(free_text.iter().map(|draft| capture_row(store, draft)));
-    if free_text.is_some() && !known_line(store, &clocked.line) {
-        rows.push(start_row(store, &clocked));
-        rows.extend(claim_rows(store, &clocked));
-    }
+    rows.extend(free_text.iter().flat_map(|draft| new_line_rows(store, draft, &clocked)));
     let mut ids = list_ids(rows, empty_note(&search));
     ids.insert("status".into(), status(&format!("{} found  ·  {}", found.len(), search::describe(&search)), QUIET));
     ids
@@ -1518,6 +1531,28 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
     Ok(search_view(store, "", today, Some(&acted)))
 }
 
+fn startable(clocked: &Typed) -> Result<(), String> {
+    match (clocked.problem.as_str(), clocked.line.as_str()) {
+        ("", "") => Err(timewords::NEEDS_TEXT.into()),
+        ("", _) => Ok(()),
+        (problem, _) => Err(problem.into()),
+    }
+}
+
+fn started_as_typed(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
+    startable(&timewords::parse(typed, store.now))?;
+    enter_in_list(store, &Spot { selected: START_LINE, ..*spot }, typed, today)
+}
+
+pub fn shortcut(store: &mut Store, key: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let typed = spot.typed.replace('\n', "");
+    match (key, spot.view) {
+        (CAPTURE, SEARCH_VIEW) => enter_in_list(store, &Spot { selected: CAPTURE, ..*spot }, &typed, today),
+        (START_LINE, SEARCH_VIEW) => started_as_typed(store, spot, &typed, today),
+        _ => Ok(nothing_to_do()),
+    }
+}
+
 pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let typed = spot.typed.replace('\n', "");
     if spot.selected.split(':').next() == Some(NOTHING) {
@@ -2011,6 +2046,54 @@ mod tests {
         let running = store.journal.running(store.now).unwrap();
         assert_eq!((running.target, running.start.format("%H:%M").to_string()), (line("coffee #break"), "14:40".to_string()), "↩ on it should start the line back then");
         assert_eq!(text_of(&action, "notice"), "coffee #break from 14:40", "starting a line should report it");
+    }
+
+    #[test]
+    fn a_time_at_the_end_puts_start_first_and_leaves_capture_out() {
+        let store = store("timed");
+        for (asked, expected) in [("coffee", vec![CAPTURE, START_LINE]), ("coffee -20m", vec![START_LINE]), ("coffee 14:30", vec![START_LINE]), ("task -20m", vec!["overdue", "picked", "tap", "idea", START_LINE]), ("mail 23:59", vec![CAPTURE, NOTHING])] {
+            let listed = uids(&typed(&store, &spot(asked, "", "", ""), day(TODAY)).unwrap());
+            assert_eq!(listed, expected, "{asked:?} should list {expected:?}");
+        }
+    }
+
+    #[test]
+    fn command_return_captures_the_line_whatever_row_is_selected() {
+        let mut store = store("keycapture");
+        let captured = shortcut(&mut store, CAPTURE, &spot("task #home", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&captured, "notice"), "Captured task “task” in #home", "⌘↩ should capture the line though an item is selected");
+        assert_eq!(store.items.len(), 6, "⌘↩ should add one item");
+        let empty = shortcut(&mut store, CAPTURE, &spot("", "picked", "", ""), day(TODAY));
+        assert_eq!(empty, Err("Type some text to capture".to_string()), "⌘↩ on an empty line should ask for text");
+    }
+
+    #[test]
+    fn option_return_starts_the_clock_on_the_line_whatever_row_is_selected() {
+        let mut store = store("keystart");
+        let started = shortcut(&mut store, START_LINE, &spot("coffee #break -20m", "tap", "", ""), day(TODAY)).unwrap();
+        let running = store.journal.running(store.now).unwrap();
+        assert_eq!((running.target, running.start.format("%H:%M").to_string()), (line("coffee #break"), "14:40".to_string()), "⌥↩ should start the line back then");
+        assert_eq!(started, json!({ "finish": { "args": ["coffee #break from 14:40"] } }), "⌥↩ should close the panel and say what started");
+    }
+
+    #[test]
+    fn option_return_refuses_a_line_the_clock_cannot_start_on() {
+        for (asked, problem) in [("", timewords::NEEDS_TEXT), ("-20m", timewords::NEEDS_TEXT), ("mail 23:59", "23:59 has not happened yet · a time first makes a reminder")] {
+            let mut store = store("keyrefuse");
+            let refused = shortcut(&mut store, START_LINE, &spot(asked, "", "", ""), day(TODAY));
+            assert_eq!(refused, Err(problem.to_string()), "⌥↩ on {asked:?} should say {problem:?}");
+            assert_eq!(store.journal.running(store.now), None, "⌥↩ on {asked:?} should not start the clock");
+        }
+    }
+
+    #[test]
+    fn the_line_keys_do_nothing_outside_the_list() {
+        for (key, view) in [(CAPTURE, "one:tap"), (START_LINE, "one:tap"), (CAPTURE, TIME_VIEW), (START_LINE, "edit:tap"), (CAPTURE, ALL_VIEW)] {
+            let mut store = store("keyelsewhere");
+            let action = shortcut(&mut store, key, &spot("coffee", "", view, ""), day(TODAY)).unwrap();
+            assert_eq!(action, json!({}), "{key} in the view {view:?} should do nothing");
+            assert_eq!((store.items.len(), store.journal.running(store.now)), (5, None), "{key} in the view {view:?} should change nothing");
+        }
     }
 
     #[test]

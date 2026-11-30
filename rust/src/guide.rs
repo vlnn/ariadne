@@ -14,7 +14,7 @@ pub const VIEWS: [View; 6] = [
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
 ];
 
-pub const LINES: [(&str, &str); 26] = [
+pub const LINES: [(&str, &str); 27] = [
     ("Type to find items", "every word must appear in the text · with nothing typed: today's picks, then suggestions"),
     ("#  ^  !  +", "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line"),
     ("#area", "every area starting with that: #w is #work and #week · several mean any of them"),
@@ -27,7 +27,8 @@ pub const LINES: [(&str, &str); 26] = [
     ("Edit…", "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none"),
     ("Start the clock", "first in an item's menu, so ↩ ↩ starts it and ends whatever was running · it also goes on today's list"),
     ("Words that are no item", "the last rows start the clock on them as a free line, or resume one logged before · #tags count as areas"),
-    ("mail 14:30 · coffee -20m", "a time or a span at the end of the line starts the clock back then · ↩ on the running row stops it"),
+    ("mail 14:30 · coffee -20m", "a time or a span at the end of the line starts the clock back then, so Start comes before any Capture · ↩ on the running row stops it"),
+    ("⌘↩  ⌥↩", "in the list, whatever row is selected: ⌘↩ captures the line as a new item · ⌥↩ starts the clock on it"),
     ("lunch 30, chat 25, review", "with nothing running since a stop: fills that unclaimed time in order, and the last part keeps running · the Start rows also offer the whole gap, and the last time the display came on inside it"),
     ("+15m tea · 21:00 stand up", "a time first sets a reminder, shown in big letters when due: +15, +1h30m, +30s, 21:00, 9pm · a time already past means tomorrow"),
     ("daily 9:00 standup · every 45m water", "a repeat and a time repeats it: daily, weekdays, weekends, mon,thu 19:00 · every 45m, every 2h · until 18:00, until fri or until a date ends it"),

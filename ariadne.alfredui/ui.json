@@ -159,6 +159,68 @@
           "action": "{file:actions/all.json}"
         },
         {
+          "shortcut": "⌘↩",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/ariadne",
+              "args": [
+                "ui",
+                "capture",
+                "{value:query.text}",
+                "{value:items.selected.uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
+        },
+        {
+          "shortcut": "⌥↩",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/ariadne",
+              "args": [
+                "ui",
+                "start-line",
+                "{value:query.text}",
+                "{value:items.selected.uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
+        },
+        {
           "shortcut": "⎋",
           "action": {
             "type": "script",

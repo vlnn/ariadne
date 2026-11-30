@@ -22,13 +22,14 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
    - `zzz +all` shows "Nothing here".
 4a. **Second hotkey:** give the second panel hotkey a key and press it. The line is empty with the cursor in it, `#w` is shown at the right end of the line, and the list holds only areas starting with w. Type `Buy stamps`: the Capture row says "new task in #work" (or your alias), and ↩ saves it there. `mail 14:30` offers to start "mail #w" from 14:30. `undo`, `glance` and `+15 tea` behave as without the filter. Opened with `ari` or the first hotkey, nothing is shown at the right and nothing is narrowed.
 5a. **Bare symbols:** `#` lists every area ("N open · N today") and then every open item; `#w` only the areas starting with w and their items; ↩ on an area row completes it in the line. `^` lists every project with its progress, then the items inside projects. `!` lists the three kinds, `+` the four lists.
-6. **Selection:** ↑ ↓ move through the list while the cursor stays in the search line. The top of the right pane follows: text, areas, due date, status, and the keys for that row.
+6. **Selection:** ↑ ↓ move through the list while the cursor stays in the search line. The top of the right pane follows: text, areas, due date, status, and the keys for that row. ↑ on the first row selects the last one, and ↓ there returns to the first.
 7. **Launch with a filter:** close, then `ari #home` ↩. The line is pre-filled and the list filtered.
 
 ## Capture
 
 8. Type `Try the panel #test due:+2 !today`. The last row reads "Capture: Try the panel" with "new task in #test · due … · on today's list".
 9. ↓ to that row, ↩. The line clears, the bottom left says "Captured task “Try the panel” in #test", and `#test` appears among the areas on the right.
+9a. **Line keys:** type a word that some items share, then more words, and press ⌘↩ with an item selected: the line is captured, not the item's menu opened. Type `coffee -20m`: the first row is "Start the clock: coffee" with "from HH:MM" and there is no Capture row. Type `tea` and press ⌥↩ with any row selected: the panel closes and the notification says "tea from HH:MM". If ⌥↩ puts a line break in the field or opens the ⇧↩ menu instead, note it. ⌥↩ on an empty line shows a red "Type what you were doing before the time". In an item's menu both keys do nothing.
 10. From Alfred's normal line type `ari Loose thought`: Alfred's own list shows "Capture: Loose thought", "Start the clock: Loose thought" and, last, "Open Ariadne". ↩ on Capture: Alfred closes and a notification says "Captured task …"; `ari #inbox` then shows it.
 10b. `ari` and a word from an existing item, then `-10m`: the item's row says "↩ start the clock from HH:MM"; ↩ starts it and the notification says so. `ari #` lists the areas and ↩ (or Tab) on one completes the line. `ari glance` ↩ opens the panel on the glance row. ⌘↩ on any row opens the panel with the line as typed.
 10c. `ari` and ↩ with nothing typed opens the panel; the suggestions listed under "Open Ariadne" match the panel's own list.

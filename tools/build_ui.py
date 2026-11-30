@@ -8,6 +8,7 @@ WORKING = {"type": "json", "src": {"update": {"ids": {"notice": {"text": "Workin
 ACROSS = {"position": "centre", "stretch": "horizontal"}
 SELECTED_BACKGROUND, SELECTED_TEXT = "alfredSelectedResultBackgroundColor", "alfredSelectedResultTextColor"
 SETTING = {"src": "variable", "scriptenv": True}
+LINE_KEYS = {"⌘↩": "capture", "⌥↩": "start-line"}
 
 
 def dump(path, value):
@@ -98,7 +99,7 @@ def items():
     }
     listing = {
         "id": "items", "type": "dataview", "padding": 6, "placeholder": "Loading…",
-        "behaviour": {"selection": {"wrap": "none"}}, "data": {"type": "basic", "src": []},
+        "behaviour": {"selection": {"wrap": "vertical"}}, "data": {"type": "basic", "src": []},
         "events": [{"triggers": ["changed"], "action": "{file:actions/show-selected.json}"}],
         "cell": cell,
     }
@@ -158,6 +159,7 @@ def window():
             {"shortcut": "↑", "action": {"type": "function", "src": "items", "args": "selectprevious"}},
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},
             {"shortcut": "⌘⇧↩", "action": "{file:actions/all.json}"},
+            *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in LINE_KEYS.items()),
             *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),
             {"shortcut": "⌘W", "action": {"type": "json", "src": {"finish": {}}}},
             *({"shortcut": key, "action": script("earlier", **{"async": True})} for key in ("⌥↑", "⌃,")),

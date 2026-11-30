@@ -29,8 +29,10 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 
 | Key | Does |
 |---|---|
-| ↑ ↓ | move through the list |
+| ↑ ↓ | move through the list; ↑ on the first row goes to the last |
 | ↩ | menu for the selected row |
+| ⌘↩ | capture the line as a new item, whatever row is selected |
+| ⌥↩ | start the clock on the line, whatever row is selected |
 | ⇧↩ or ⌘⇧↩ | menu for everything listed |
 | ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to the list |
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
@@ -66,7 +68,7 @@ A bare symbol lists its choices: `#` shows the areas with their counts, `^` the 
 
 ## 3. Capturing items
 
-When the line is plain words, the last row is **Capture: …**, with a preview of how the line will be read. ↩ on that row adds the item.
+When the line is plain words, the list ends with **Capture: …**, with a preview of how the line will be read. ↩ on that row adds the item. ⌘↩ captures the line from any row, so there is no need to go down to it.
 
 | Marker | Means |
 |---|---|
@@ -78,9 +80,9 @@ When the line is plain words, the last row is **Capture: …**, with a preview o
 
 **Example:** `Renew passport #admin due:+14 !today` captures a task in `#admin`, due in two weeks and on today's list. The row reads "Capture: Renew passport · new task in #admin · due … · on today's list".
 
-A line that starts with a time is read as a reminder (chapter 14), so it cannot be captured as an item.
+A line that starts with a time is read as a reminder (chapter 14), so it cannot be captured as an item. A line that ends with a time or a span is meant for the clock (chapter 8), so it has no Capture row; ⌘↩ still captures it, time and all.
 
-> Help: `A line of plain words`
+> Help: `A line of plain words`, `⌘↩  ⌥↩`
 
 ## 4. Acting on one item
 
@@ -155,14 +157,14 @@ An **area** is a tag that never finishes, and everything is grouped by area. A *
 Time is logged by switching. Starting anything ends whatever was running.
 
 - **On an item:** ↩ ↩, because "Start the clock" is the first menu entry. Starting also puts the item on today's list. Marking the running item done or dropping it stops the clock.
-- **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line logged in the last 30 days is offered as **Resume: coffee**. `#tags` on a free line count as areas.
-- **In the past:** put a time or a span at the end of the line, for example `mail 14:30`, `coffee -20m` or `-1h30m lunch`. A time that has not happened yet is refused.
+- **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line logged in the last 30 days is offered as **Resume: coffee**. `#tags` on a free line count as areas. ⌥↩ starts the clock on the line from any row.
+- **In the past:** put a time or a span at the end of the line, for example `mail 14:30`, `coffee -20m` or `-1h30m lunch`. Such a line is not offered as a new item, so with no matching item ↩ starts the clock. A time that has not happened yet is refused.
 - **Stop:** with nothing typed, the running task is the first row, and ↩ stops it. The task before it is the second row, so switching back takes two keys. There is also a stop hotkey.
 - **The panel closes** once the clock is started or stopped, whichever row or menu entry did it, and a notification says what happened ("Renew passport from 14:50", "Stopped parser · 0:45"). Everything else leaves it open; ⌘W closes it from anywhere.
 
 **Example:** `coffee #break -20m` ↩ logs a break that started 20 minutes ago. Later, `parser` ↩ ↩ ends the break and starts the clock on the "parser" item.
 
-> Help: `Start the clock`, `Words that are no item`, `mail 14:30 · coffee -20m`
+> Help: `Start the clock`, `Words that are no item`, `mail 14:30 · coffee -20m`, `⌘↩  ⌥↩`
 
 ## 9. Unclaimed time
 
