@@ -67,7 +67,12 @@ def header():
         "image": {"type": "symbol", "src": "square.grid.2x2", "size": {"width": 22}},
         "accessibility": {"label": "Ariadne"},
     }
-    dump("components/header.json", {"constraints": {"region": "top"}, "type": "view", "layout": "border", "padding": 12, "spacing": 10, "components": [glyph, field]})
+    scope = {
+        "constraints": {"region": "right", "position": "centre"},
+        "id": "scope", "type": "label", "text": "{var:scope}", "colour": "secondaryLabelColor", "font": {"size": 15, "weight": "medium"},
+        "accessibility": {"label": "Filter the panel was opened with"},
+    }
+    dump("components/header.json", {"constraints": {"region": "top"}, "type": "view", "layout": "border", "padding": 12, "spacing": 10, "components": [glyph, field, scope]})
 
 
 def items():
@@ -164,7 +169,7 @@ def window():
         "log": {"level": "warning", "internal": True},
         "pulse": {"src": "scripts/ariadne", "args": ["ui", "tick", "{var:view}", "{var:drawn}", "{var:line}"], "interval": 30, "intervalmode": "delay"},
         "variablesconfig": {
-            "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""},
+            "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "scope": {**SETTING, "default": ""},
             "ariadne_dir": SETTING, "day_starts": SETTING, "tag_aliases": SETTING, "nudge_every": SETTING, "nudge_hours": SETTING, "nudge_weekends": SETTING,
             "unclaimed_ladder": SETTING, "unclaimed_sounds": SETTING, "swiftbar_plugins": SETTING, "keyword": SETTING, "pdf_font": SETTING, "pdf_page": SETTING, "pdf_command": SETTING,
         },

@@ -33,6 +33,11 @@
     "drawn": {
       "default": ""
     },
+    "scope": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": ""
+    },
     "ariadne_dir": {
       "src": "variable",
       "scriptenv": true

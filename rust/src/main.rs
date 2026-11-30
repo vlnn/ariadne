@@ -183,6 +183,7 @@ fn left(store: &Store, args: &[String]) -> Value {
 
 fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
     let mut store = opened()?;
+    store.scope = env::var("scope").unwrap_or_default().trim().to_string();
     let today = store.today();
     let spot = Spot { typed: arg(args, 0), selected: arg(args, 1), view: arg(args, 2), back: arg(args, 3) };
     match verb {

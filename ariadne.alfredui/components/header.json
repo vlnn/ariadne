@@ -71,6 +71,23 @@
           "action": "{file:actions/enter.json}"
         }
       ]
+    },
+    {
+      "constraints": {
+        "region": "right",
+        "position": "centre"
+      },
+      "id": "scope",
+      "type": "label",
+      "text": "{var:scope}",
+      "colour": "secondaryLabelColor",
+      "font": {
+        "size": 15,
+        "weight": "medium"
+      },
+      "accessibility": {
+        "label": "Filter the panel was opened with"
+      }
     }
   ]
 }

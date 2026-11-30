@@ -127,7 +127,7 @@ mod tests {
         for typed in budgets {
             budget::set(&mut made, &budget::parse(typed).unwrap()).unwrap();
         }
-        Store { dir: dir.clone(), items: Vec::new(), journal, now: at("15:00"), starts: Duration::zero(), aliases: Default::default(), reminders: crate::remind::Reminders::empty(&dir), power: Default::default(), budgets: made }
+        Store { dir: dir.clone(), items: Vec::new(), journal, now: at("15:00"), starts: Duration::zero(), aliases: Default::default(), reminders: crate::remind::Reminders::empty(&dir), power: Default::default(), budgets: made, scope: String::new() }
     }
 
     fn listed(action: &Value) -> Vec<(String, String, String)> {

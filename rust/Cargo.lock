@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ariadne"
-version = "0.12.3"
+version = "0.12.4"
 dependencies = [
  "chrono",
  "printpdf",

@@ -418,8 +418,28 @@ fn empty_note(search: &Search) -> &'static str {
     }
 }
 
-fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
-    let clocked = timed(store, typed);
+fn is_its_own_command(store: &Store, typed: &str) -> bool {
+    reminders::rows(store, typed).is_some() || crate::budget::is_asked(typed) || special_rows(store, typed).is_some() || guide::exact(typed).is_some() || !help_rows(typed).is_empty()
+}
+
+// the filter a hotkey opened the panel with is not in the line: it joins what is typed, before a time at the end
+pub fn scoped(store: &Store, typed: &str) -> String {
+    let scope = store.scope.as_str();
+    let already = typed.split_whitespace().any(|word| word.eq_ignore_ascii_case(scope));
+    if scope.is_empty() || already || is_its_own_command(store, typed) {
+        return typed.to_string();
+    }
+    let line = timewords::parse(typed, store.now).line;
+    match typed.trim().strip_prefix(line.as_str()).filter(|_| !line.is_empty()) {
+        Some(time) => format!("{line} {scope}{time}"),
+        None => format!("{} {scope}", typed.trim()).trim().to_string(),
+    }
+}
+
+fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
+    let within = scoped(store, raw);
+    let (typed, typed_within) = (raw, within.as_str());
+    let clocked = timed(store, typed_within);
     let search = search::parse(&clocked.line, &store.items);
     let reminding = reminders::rows(store, typed).or_else(|| budgets::rows(store, typed));
     if let Some((rows, told)) = reminding.or_else(|| special_rows(store, typed).map(|rows| (rows, String::new()))) {
@@ -428,7 +448,8 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
         return ids;
     }
     let found = search::found(&store.items, &search, today);
-    let at_home = search.flag.is_none() && search.query.is_empty();
+    let unscoped = search::parse(&timed(store, typed).line, &store.items);
+    let at_home = unscoped.flag.is_none() && unscoped.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
     rows.extend(help_rows(typed));
     rows.extend(budgets::hint_rows(typed));
@@ -448,7 +469,8 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
     rows.extend(reminders::put_rows(typed));
-    let free_text = search::draft(&search::parse(typed, &store.items), today).filter(|_| guide::exact(typed).is_none());
+    let has_words = !unscoped.query.words.is_empty();
+    let free_text = search::draft(&search::parse(typed_within, &store.items), today).filter(|_| guide::exact(typed).is_none() && has_words);
     rows.extend(free_text.iter().map(|draft| capture_row(store, draft)));
     if free_text.is_some() && !known_line(store, &clocked.line) {
         rows.push(start_row(store, &clocked));
@@ -1449,10 +1471,11 @@ fn nothing_to_do() -> Value {
 }
 
 fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
-    let clocked = timed(store, typed);
+    let within = scoped(store, typed);
+    let clocked = timed(store, &within);
     let acted = match spot.selected {
         "" => return Err(NOTHING_SELECTED.into()),
-        CAPTURE => return captured(store, typed, today),
+        CAPTURE => return captured(store, &within, today),
         put if put.starts_with(PUT) => return Ok(search_view(store, &completed(typed, &put[PUT.len()..]), today, None)),
         CLOCK => stop_clock(store)?,
         reminders::SET => reminders::set(store, typed)?,
@@ -1532,7 +1555,7 @@ mod tests {
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new() }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), scope: String::new() }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -2041,6 +2064,22 @@ mod tests {
         assert!(uids(&listed).iter().all(|uid| uid.starts_with(BLOCK_VIEW)) && uids(&listed).len() == 2, "the blocks should be rows that ↩ edits");
         let back = leave(&store, &spot("today #work", "", TIME_VIEW, FROM_GLANCE), day(TODAY));
         assert_eq!((back["variables"]["view"].as_str(), back["update"]["ids"]["query"]["text"].as_str()), (Some("glance"), Some("today #work")), "⌃[ should return to the glance on the same window");
+    }
+
+    #[test]
+    fn a_scope_joins_what_is_typed_without_being_in_the_line() {
+        let mut store = day_of_work("scope");
+        store.scope = "#home".to_string();
+        for (typed, expected) in [("", "#home"), ("buy felt", "buy felt #home"), ("mail 14:30", "mail #home 14:30"), ("mail -20m", "mail #home -20m"), ("-20 mail", "-20 mail #home"), ("felt #HOME", "felt #HOME"), ("+15 tea", "+15 tea"), ("undo", "undo"), ("glance", "glance"), ("budget week #work 2h", "budget week #work 2h"), ("? undo", "? undo")] {
+            assert_eq!(scoped(&store, typed), expected, "{typed:?} within #home should be read as {expected:?}");
+        }
+        let empty = start(&store, "", day(TODAY));
+        assert!(uids(&empty).iter().all(|uid| uid != "capture") && text_of(&empty, "status").contains("#home"), "an empty line should list the scope's items and offer no capture");
+        let typed_in = typed(&store, &spot("buy felt", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&typed_in, CAPTURE)["meta.text"], "new task in #home", "a new item should land in the scope's area");
+        assert!(typed_in["update"]["ids"]["query"].is_null(), "typing should never rewrite the line");
+        let done = enter(&mut store, &spot("buy felt", CAPTURE, "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&done, "notice"), "Captured task “buy felt” in #home", "capture should add the scope's area");
     }
 
     #[test]

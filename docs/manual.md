@@ -298,7 +298,7 @@ Notifications come from Alfred, so only Alfred needs permission under System Set
 **Hotkeys:** you get three, and each needs a key the first time:
 
 - open the panel
-- open it with **Second hotkey's filter** (default `#w `) already typed, so new items and free lines get that area
+- open it inside **Second hotkey's filter** (default `#w`): the line stays empty and the filter is shown at its right end, so typing cannot overwrite it. What you type is read as if the filter followed it, so the list is narrowed, new items land in that area and free lines carry the tag; a time at the end still counts. Reminders, budgets, views, `undo` and help are left as typed
 - stop the clock
 
 **Terminal:** `cd rust && cargo install --path .` installs the helper as `ariadne`:
