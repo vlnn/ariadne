@@ -60,7 +60,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 | Storage | `store.rs` (folder, open/save, migration from `~/areas`), `edn.rs`, `item.rs` |
 | Items | `capture.rs` (capture syntax), `search.rs`, `edit.rs` (edit line, bulk patch), `project.rs` |
 | Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
-| Help | `guide.rs`: the `?` view. It is the source of truth for the help text |
+| Help | `guide.rs`: the `?` view. It is the source of truth for the help text: each `Topic` is a row (title and one line) and the article that ↩ opens (paragraphs and examples), drawn by `html.rs` |
 | Views | `charts.rs` (stats), `html.rs` (board, timeline), `glance.rs` |
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
 | Clock | `journal.rs` (transitions → blocks), `clock.rs` (start, stop, totals, tally import), `timewords.rs` (a time at either end of a line), `days.rs` (day start, windows), `gaps.rs` (unclaimed time, splits), `amend.rs` (block edits), `retag.rs`, `undo.rs`, `aliases.rs` |
@@ -120,7 +120,7 @@ CI publishes the release, with notes made from the commits since the last tag.
 - Small functions with clear names, idiomatic Rust, no comments unless the *why* is not obvious.
 - Tests are table-driven, and every assert says what should happen.
 - New user-facing behaviour is not finished until:
-  - there is a row in `guide.rs` that someone can find with `? word`
+  - there is a topic in `guide.rs` that someone can find with `? word`, with an article and, for anything typed, examples
   - there is a chapter or line in [manual.md](manual.md)
   - there is a step in [testing.md](testing.md) if only Alfred can show it
 
@@ -129,7 +129,7 @@ CI publishes the release, with notes made from the commits since the last tag.
 These are proposals drawn from the current code and docs. None of them has been agreed yet.
 
 **Docs and help in step**
-- Add a test that every `guide::LINES` title appears in `docs/manual.md`, so the help and the manual can't drift apart.
+- Add a test that every `guide::TOPICS` title appears in `docs/manual.md`, so the help and the manual can't drift apart.
 
 **Known limits worth fixing**
 - Reminders with seconds and `every` repeats are missed while the Mac sleeps. Catch them up on wake, or say on the reminder's row that they were missed.

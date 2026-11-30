@@ -1,6 +1,6 @@
 # Ariadne user manual
 
-Every chapter has an example and ends with the matching rows of the built-in help. Type `?` in the panel to see the help, or `? word` to see the help on one word above the list.
+Every chapter has an example and ends with the matching rows of the built-in help. Type `?` in the panel to see the help, or `? word` to see the help on one word above the list. ↩ on a help row opens its article, which says more and adds examples.
 
 1. [The panel](#1-the-panel)
 2. [Finding items](#2-finding-items)
@@ -212,14 +212,16 @@ A new item or a free line whose first word is a view's name, such as `board meet
 
 | View | Shows |
 |---|---|
-| `help` or `?` | keys, filters and views as rows; typing narrows them |
+| `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
 | `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week |
 | `board` | one column per area with its open items; today's picks and overdue items are marked |
 | `timeline` | weeks across, areas down: what was done and what is due when |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 
-**Example:** `board` ↩, then `#w` shows only the areas that start with w. `board #w` ↩ gets there in one line.
+**Help articles:** every help row that is not a view has an article: the row's line, a few paragraphs and examples to type. ↩ on the row opens it, from the help and from a `? word` row in the list. The line stays as it was, so ⌃[ returns to the same rows, and typing over an article searches again where it was opened.
+
+**Example:** `board` ↩, then `#w` shows only the areas that start with w. `board #w` ↩ gets there in one line. `? retag` ↩ opens the article on retagging blocks.
 
 > Help: `stats, board, timeline, glance, time, help or ?`
 

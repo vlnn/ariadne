@@ -32,7 +32,7 @@ fn does(uid: &str, typed: &str) -> Does {
     if let Some(view) = rest("view:") {
         return Does::OpensPanel(view);
     }
-    if uid.starts_with("rem:") {
+    if uid.starts_with("rem:") || uid.starts_with("article:") {
         return Does::OpensPanel(typed.to_string());
     }
     if ACTIONS.contains(&uid) || uid.starts_with("line:") {
@@ -160,6 +160,8 @@ mod tests {
         assert_eq!(listed(&store, "glance week", today())["items"][0]["title"], "Glance: week", "a view with its filter should be the first result, so ↩ opens it");
         assert_eq!((view["arg"].as_str(), view["variables"]["action"].as_str()), (Some("glance"), Some("panel")), "a view should open in the panel");
         assert_eq!(titled(&listed(&store, "21:00", today()), "Remind")["valid"], false, "a row that only explains should not be actionable");
+        let help = titled(&listed(&store, "? undo", today()), "undo");
+        assert_eq!((help["arg"].as_str(), help["variables"]["action"].as_str()), (Some("? undo"), Some("panel")), "a help line should open in the panel, where ↩ opens its article");
     }
 
     #[test]
