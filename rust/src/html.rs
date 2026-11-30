@@ -1,4 +1,5 @@
 use crate::charts::{week_label, week_start};
+use crate::guide::Topic;
 use crate::item::{format_day, Item, Kind, Status};
 use crate::render::Overview;
 use crate::view::Query;
@@ -34,6 +35,16 @@ tbody th small { display: block; color: var(--soft); font-weight: 400; }
 .chip.late { color: var(--late); }
 .more { color: var(--soft); font-size: 10px; }
 .empty { color: var(--soft); padding: 24px 0; }
+.article { max-width: 640px; font-size: 13px; line-height: 1.5; }
+.article h2 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+.article .lead { color: var(--soft); margin: 0 0 16px; }
+.article p { margin: 0 0 10px; }
+.article h3 { font-size: 11px; font-weight: 600; color: var(--soft); letter-spacing: .04em; text-transform: uppercase; margin: 18px 0 8px; }
+.example { background: var(--card); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+.example code { display: block; background: none; padding: 0; font-size: 13px; }
+.example span { display: block; color: var(--soft); margin-top: 2px; }
+code { font: 12px ui-monospace, Menlo, monospace; background: var(--card); border-radius: 4px; padding: 1px 5px; }
+.example span code { display: inline; background: var(--paper); padding: 1px 5px; font-size: 12px; }
 ";
 
 pub fn escaped(text: &str) -> String {
@@ -51,6 +62,28 @@ pub fn escaped(text: &str) -> String {
 
 pub fn page(title: &str, body: &str) -> String {
     format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{STYLE}</style></head><body><h1>{}</h1>{body}</body></html>", escaped(title))
+}
+
+fn marked(text: &str) -> String {
+    let dressed = |(number, part): (usize, &str)| if number % 2 == 1 { format!("<code>{}</code>", escaped(part)) } else { escaped(part) };
+    text.split('`').enumerate().map(dressed).collect()
+}
+
+fn example((typed, does): &(&str, &str)) -> String {
+    format!("<div class=\"example\"><code>{}</code><span>{}</span></div>", escaped(typed), marked(does))
+}
+
+fn examples(topic: &Topic) -> String {
+    if topic.examples.is_empty() {
+        return String::new();
+    }
+    format!("<h3>Examples</h3>{}", topic.examples.iter().map(example).collect::<String>())
+}
+
+pub fn article(topic: &Topic) -> String {
+    let paragraphs: String = topic.article.iter().map(|text| format!("<p>{}</p>", marked(text))).collect();
+    let body = format!("<div class=\"article\"><h2>{}</h2><p class=\"lead\">{}</p>{paragraphs}{}</div>", escaped(topic.title), escaped(topic.note), examples(topic));
+    page("Help", &body)
 }
 
 fn mark(item: &Item, today: NaiveDate) -> &'static str {
@@ -244,6 +277,17 @@ mod tests {
         assert!(page.contains("<h2>#home<span>2</span></h2>"), "a column should show its area and count");
         assert!(page.contains("class=\"item picked\"><span class=\"mark\">☀︎</span>task picked"), "today's picks should be marked on the board");
         assert!(page.contains("class=\"item late\"") && page.contains("<small>2026-11-20</small>"), "overdue items should be marked and show their date");
+    }
+
+    #[test]
+    fn an_article_shows_its_line_its_text_and_its_examples() {
+        let topic = Topic { title: "a <b> c", note: "the line & more", article: &["First with `#area` in it.", "Second."], examples: &[("time <yesterday>", "lists `time` of then")] };
+        let page = article(&topic);
+        assert!(page.contains("<h2>a &lt;b&gt; c</h2><p class=\"lead\">the line &amp; more</p>"), "an article should head with the escaped title and its line: {page}");
+        assert!(page.contains("<p>First with <code>#area</code> in it.</p><p>Second.</p>"), "an article should set what is typed apart in each paragraph: {page}");
+        assert!(page.contains("<h3>Examples</h3><div class=\"example\"><code>time &lt;yesterday&gt;</code><span>lists <code>time</code> of then</span></div>"), "an example should show what to type and what it does: {page}");
+        let bare = article(&Topic { examples: &[], ..topic });
+        assert!(!bare.contains("<h3>Examples</h3>"), "an article without examples should not head a list of them");
     }
 
     #[test]

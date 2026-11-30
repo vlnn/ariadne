@@ -7,7 +7,7 @@ use crate::days::{self, Window};
 use crate::export::{self, Delivery};
 use crate::gaps;
 use crate::glance;
-use crate::guide::{self, View};
+use crate::guide::{self, Topic, View};
 use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
 use crate::journal::{self, Block, Target, Transition};
@@ -62,7 +62,12 @@ const SEARCH_HINT: &str = "Search · #area ^project !idea +today +all +done · ?
 const MENU_HINT: &str = "Pick what to do · type to narrow · ⌃[ back to the list";
 const EDIT_HINT: &str = "Change the line · ↩ saves · ⌃[ cancels";
 const EDIT_ALL_HINT: &str = "#area adds · -#area removes · !idea !project !task · due:+3 · due:none · !today";
-const HELP_HINT: &str = "Type to narrow the help · ⌃[ back to the list";
+const HELP_HINT: &str = "Type to narrow the help · ↩ opens a line's article · ⌃[ back to the list";
+const ARTICLE: &str = "article:";
+const FROM_HELP: &str = "from:help";
+const ARTICLE_HINT: &str = "Type to search the help again · ⌃[ back";
+const HELP_KEYS: &str = "↩ read more, with examples\ntype to narrow\n⌃[ back to the list";
+const ARTICLE_KEYS: &str = "type to search the help again\n⌃[ back";
 const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for these · ⌃[ back to the list";
 const SAVE_KEYS: &str = "↩ save\n⌃[ cancel";
 const GONE: &str = "That item is not in the file any more";
@@ -1058,7 +1063,7 @@ pub fn completed(typed: &str, token: &str) -> String {
 }
 
 fn help_entries() -> Vec<Entry> {
-    let lines = guide::LINES.iter().enumerate().map(|(number, (title, note))| entry(&format!("{NOTHING}:{number}"), "info.circle", title, note));
+    let lines = guide::TOPICS.iter().enumerate().map(|(number, topic)| entry(&format!("{ARTICLE}{number}"), "info.circle", topic.title, topic.note));
     let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW).map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note));
     lines.chain(views).collect()
 }
@@ -1078,12 +1083,56 @@ fn asked_about(typed: &str) -> Option<&str> {
     (matches!(first.to_lowercase().as_str(), "?" | "help") && !term.trim().is_empty()).then_some(term.trim())
 }
 
+fn help_row(entry: &Entry) -> Value {
+    let mut row = entry_row(entry);
+    if entry.key.starts_with(ARTICLE) {
+        row["d_keys"] = json!(HELP_KEYS);
+    }
+    row
+}
+
 fn help_rows(typed: &str) -> Vec<Value> {
-    asked_about(typed).map(help_about).unwrap_or_default().iter().map(entry_row).collect()
+    asked_about(typed).map(help_about).unwrap_or_default().iter().map(help_row).collect()
+}
+
+fn topic_of(key: &str) -> Result<&'static Topic, String> {
+    let number = key.strip_prefix(ARTICLE).and_then(|number| number.parse::<usize>().ok());
+    number.and_then(|number| guide::TOPICS.get(number)).ok_or_else(|| format!("no help article {key:?}"))
+}
+
+// the line stays as it was under an article, so leaving it or typing on returns to where it was opened
+fn article_view(key: &str, opened_from: &str) -> Result<Value, String> {
+    let topic = topic_of(key)?;
+    let mut ids = canvas_ids(html::article(topic));
+    let shown = [("d_title", topic.title), ("d_meta", topic.note), ("d_keys", ARTICLE_KEYS)];
+    ids.extend(shown.map(|(id, text)| (id.to_string(), json!({ "text": text }))));
+    ids.insert("query".into(), json!({ "placeholder": ARTICLE_HINT }));
+    ids.insert("status".into(), status(&format!("Help  ·  {}", topic.title), QUIET));
+    ids.insert("notice".into(), status("", "labelColor"));
+    Ok(action(key, opened_from, ids))
+}
+
+fn typed_over_article(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Value {
+    let (view, mut ids, hint) = match spot.back {
+        FROM_HELP => (HELP_VIEW, help_ids(text), HELP_HINT),
+        _ => (SEARCH_VIEW, search_ids(store, text, today), SEARCH_HINT),
+    };
+    let rewritten = spot.typed.contains('\n').then(|| ("text".to_string(), json!(text)));
+    let field: Map<String, Value> = rewritten.into_iter().chain([("placeholder".to_string(), json!(hint))]).collect();
+    ids.insert("query".into(), Value::Object(field));
+    action(view, "", ids)
+}
+
+fn left_article(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
+    let line = spot.typed.replace('\n', "");
+    match spot.back {
+        FROM_HELP => open_view(store, HELP_VIEW, &line, today).unwrap_or_else(|problem| failure(&problem)),
+        _ => search_view(store, &line, today, None),
+    }
 }
 
 fn help_ids(typed: &str) -> Ids {
-    let rows = help_about(typed).iter().map(entry_row).collect();
+    let rows = help_about(typed).iter().map(help_row).collect();
     let mut ids = list_ids(rows, "No help on that. ⌃[ goes back to the list");
     ids.insert("status".into(), status("Help", QUIET));
     ids
@@ -1217,6 +1266,9 @@ pub fn opened(store: &Store, typed: &str, today: NaiveDate) -> Value {
 
 pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let text = spot.typed.replace('\n', "");
+    if spot.view.starts_with(ARTICLE) {
+        return Ok(typed_over_article(store, spot, &text, today));
+    }
     let mut ids = retyped(store, spot, &text, today)?;
     match (spot.typed.contains('\n'), takes_everything(spot.view) || is_menu(spot.view)) {
         (false, _) if spot.view == GLANCE_VIEW => Ok(json!({ "variables": { "line": text }, "update": { "ids": ids } })),
@@ -1244,6 +1296,9 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
     }
     if spot.view == TIME_VIEW {
         return Ok(retag_view(store, &typed));
+    }
+    if spot.view.starts_with(ARTICLE) {
+        return Ok(nothing_to_do());
     }
     let back = if takes_everything(spot.view) { search_of(store, spot.view, spot.typed) } else { spot.back.to_string() };
     menu_view(store, ALL_VIEW, &back, today)
@@ -1275,6 +1330,7 @@ pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
         SEARCH_VIEW => json!({ "finish": {} }),
         TIME_VIEW if spot.back == FROM_GLANCE => open_view(store, GLANCE_VIEW, spot.typed, today).unwrap_or_else(|problem| failure(&problem)),
         view if view.starts_with(BLOCK_VIEW) || view == RETAG_VIEW => open_view(store, TIME_VIEW, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
+        view if view.starts_with(ARTICLE) => left_article(store, spot, today),
         view if takes_everything(view) => search_view(store, &search_of(store, view, spot.typed), today, None),
         _ => search_view(store, spot.back, today, None),
     }
@@ -1603,6 +1659,8 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
             let (name, filter) = view_and_filter(&spot.selected[OPEN_VIEW.len()..]);
             open_view(store, name, filter, today)
         }
+        SEARCH_VIEW if spot.selected.starts_with(ARTICLE) => article_view(spot.selected, ""),
+        HELP_VIEW if spot.selected.starts_with(ARTICLE) => article_view(spot.selected, FROM_HELP),
         SEARCH_VIEW | STATS_VIEW => enter_in_list(store, spot, &typed, today),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
@@ -1845,16 +1903,75 @@ mod tests {
         let mut store = store("help");
         let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
         let listed = uids(&action);
-        assert_eq!(listed.len(), guide::LINES.len() + 5, "help should list every guide line and the five views");
+        assert_eq!(listed.len(), guide::TOPICS.len() + 5, "help should list every guide line and the five views");
         assert_eq!(&listed[listed.len() - 5..], ["view:stats", "view:board", "view:timeline", "view:glance", "view:time"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
         let narrowed = typed(&store, &spot("fills unclaimed", "", "help", ""), day(TODAY)).unwrap();
-        let split_line = guide::LINES.iter().position(|(title, _)| title.starts_with("lunch 30")).unwrap();
-        assert_eq!(uids(&narrowed), [format!("none:{split_line}")], "typing in help should narrow its rows by what they say, not only by their titles");
-        let inert = enter(&mut store, &spot("", "none:3", "help", ""), day(TODAY)).unwrap();
-        assert_eq!(inert, json!({}), "↩ on a guide line should do nothing");
+        assert_eq!(uids(&narrowed), [format!("article:{}", topic_number("lunch 30"))], "typing in help should narrow its rows by what they say, not only by their titles");
+        assert_eq!(row(&narrowed, &uids(&narrowed)[0])["d_keys"], HELP_KEYS, "a guide line should say that ↩ opens its article");
         let opened = enter(&mut store, &spot("", "view:board", "help", ""), day(TODAY)).unwrap();
         assert_eq!(opened["variables"], json!({ "view": "board", "back": "" }), "↩ on a view row in help should open it");
+    }
+
+    fn topic_number(title_start: &str) -> usize {
+        guide::TOPICS.iter().position(|topic| topic.title.starts_with(title_start)).unwrap()
+    }
+
+    #[test]
+    fn enter_on_a_guide_line_opens_its_article_over_the_line_as_it_is() {
+        let mut store = store("article");
+        let undo = format!("article:{}", topic_number("undo"));
+        for (view, typed, opened_from) in [("help", "undo", "from:help"), ("help", "", "from:help"), ("", "? undo", "")] {
+            let opened = enter(&mut store, &spot(typed, &undo, view, ""), day(TODAY)).unwrap();
+            let ids = &opened["update"]["ids"];
+            assert_eq!(opened["variables"], json!({ "view": undo, "back": opened_from }), "↩ on a guide line in {view:?} should open its article and remember where from");
+            assert_eq!((ids["items"]["hidden"].clone(), ids["canvas"]["opacity"].clone()), (json!(true), json!(1.0)), "an article should hide the list and show the canvas");
+            let page = ids["canvas"]["text"].as_str().unwrap();
+            assert!(page.contains("<h2>undo</h2>") && page.contains("<h3>Examples</h3>") && page.contains("<code>undo ↩</code>"), "the article should show the topic with its examples: {page}");
+            assert_eq!(ids["query"], json!({ "placeholder": ARTICLE_HINT }), "an article should leave the typed line alone and only say what typing does");
+            assert_eq!((text_of(&opened, "d_title"), text_of(&opened, "status")), ("undo", "Help  ·  undo"), "the pane and the status should name the topic");
+        }
+    }
+
+    #[test]
+    fn an_article_goes_back_to_where_it_was_opened() {
+        let store = store("article-back");
+        let from_help = leave(&store, &spot("undo", "", "article:3", "from:help"), day(TODAY));
+        assert_eq!((from_help["variables"].clone(), text_of(&from_help, "query"), uids(&from_help)[0].clone()), (json!({ "view": "help", "back": "" }), "undo", format!("article:{}", topic_number("undo"))), "⌃[ should return to the help, narrowed as before");
+        assert!(uids(&from_help).len() < guide::TOPICS.len(), "the help should still be narrowed by the line");
+        let from_list = leave(&store, &spot("? undo", "", "article:3", ""), day(TODAY));
+        assert_eq!((from_list["variables"].clone(), text_of(&from_list, "query")), (json!({ "view": "", "back": "" }), "? undo"), "⌃[ should return to the list with the line that asked");
+    }
+
+    #[test]
+    fn typing_over_an_article_searches_again_where_it_was_opened() {
+        let store = store("article-typed");
+        let in_help = typed(&store, &spot("retag", "", "article:3", "from:help"), day(TODAY)).unwrap();
+        assert_eq!((in_help["variables"].clone(), uids(&in_help)), (json!({ "view": "help", "back": "" }), vec![format!("article:{}", topic_number("⇧↩ in time"))]), "typing over an article opened in the help should narrow the help again");
+        assert_eq!(in_help["update"]["ids"]["query"], json!({ "placeholder": HELP_HINT }), "the field should get the help's hint back and keep its text");
+        let in_list = typed(&store, &spot("task", "", "article:3", ""), day(TODAY)).unwrap();
+        assert_eq!((in_list["variables"].clone(), in_list["update"]["ids"]["canvas"]["opacity"].clone()), (json!({ "view": "", "back": "" }), json!(0.0)), "typing over an article opened from the list should search the items again");
+        assert!(uids(&in_list).contains(&"tap".to_string()), "and the items found should be listed");
+    }
+
+    #[test]
+    fn an_article_ignores_enter_the_menu_for_all_and_unknown_numbers() {
+        let mut store = store("article-inert");
+        assert_eq!(enter(&mut store, &spot("undo", "", "article:3", "from:help"), day(TODAY)).unwrap(), json!({}), "↩ inside an article should do nothing");
+        assert_eq!(all(&store, &spot("undo", "", "article:3", "from:help"), day(TODAY)).unwrap(), json!({}), "⇧↩ inside an article should do nothing");
+        assert!(enter(&mut store, &spot("", "article:999", "help", ""), day(TODAY)).is_err(), "an article that does not exist should be refused");
+        let menu = enter(&mut store, &spot("", "article:3", "all", ""), day(TODAY));
+        assert!(menu.map(|action| action["update"]["ids"]["canvas"]["text"].is_null()).unwrap_or(true), "only the list and the help should open articles");
+    }
+
+    #[test]
+    fn every_guide_line_opens_an_article() {
+        let mut store = store("articles");
+        for number in 0..guide::TOPICS.len() {
+            let opened = enter(&mut store, &spot("", &format!("article:{number}"), "help", ""), day(TODAY)).unwrap();
+            let page = opened["update"]["ids"]["canvas"]["text"].as_str().unwrap();
+            assert!(page.contains(&html::escaped(guide::TOPICS[number].title)), "article {number} should be about its own topic");
+        }
     }
 
     #[test]
@@ -1863,8 +1980,7 @@ mod tests {
         for asked in ["? undo", "help undo", "HELP  Undo"] {
             let action = typed(&store, &spot(asked, "", "", ""), day(TODAY)).unwrap();
             let listed = uids(&action);
-            let undo_line = guide::LINES.iter().position(|(title, _)| *title == "undo").unwrap();
-            assert_eq!(listed[0], format!("none:{undo_line}"), "{asked:?} should lead with the help on undo");
+            assert_eq!(listed[0], format!("article:{}", topic_number("undo")), "{asked:?} should lead with the help on undo");
             assert_eq!(&listed[listed.len() - 2..], [CAPTURE, START_LINE], "{asked:?} should still end with capture and start rows");
         }
         let view = typed(&store, &spot("? glance", "", "", ""), day(TODAY)).unwrap();

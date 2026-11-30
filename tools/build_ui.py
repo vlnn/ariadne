@@ -105,7 +105,7 @@ def items():
         "cell": cell,
     }
     canvas = {"id": "canvas", "type": "webkitview", "text": "", "opacity": 0.0, "openlinksexternally": False,
-              "accessibility": {"label": "Board or timeline"}}
+              "accessibility": {"label": "Board, timeline or help article"}}
     dump("components/items.json", {"constraints": {"region": "centre"}, "type": "view", "layout": "stack", "components": [canvas, listing]})
 
 
