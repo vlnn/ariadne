@@ -14,6 +14,7 @@ fn leave(dir: &PathBuf, view: &str, back: &str, typed: &str) -> serde_json::Valu
     let output = Command::new(env!("CARGO_BIN_EXE_ariadne"))
         .args(["ui", "leave", view, back, typed])
         .env("ariadne_dir", dir)
+        .env("ariadne_system", "off")
         .env("alfred_workflow_cache", dir)
         .output()
         .unwrap();

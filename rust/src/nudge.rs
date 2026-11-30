@@ -92,7 +92,7 @@ fn agent_path() -> PathBuf {
 }
 
 pub fn launchctl(args: &[&str]) {
-    Command::new("launchctl").args(args).output().ok();
+    crate::system::run("launchctl", args);
 }
 
 pub fn domain() -> String {
@@ -101,7 +101,7 @@ pub fn domain() -> String {
 }
 
 pub fn installed() -> bool {
-    agent_path().exists()
+    !crate::system::is_off() && agent_path().exists()
 }
 
 pub fn turn_on(chosen: &Settings) -> Result<String, String> {

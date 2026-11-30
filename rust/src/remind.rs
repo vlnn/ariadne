@@ -6,7 +6,6 @@ use chrono::{Datelike, Duration, NaiveDateTime, Timelike};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const FILE_NAME: &str = "reminders.edn";
 const MOMENT: &str = "%Y-%m-%dT%H:%M:%S";
@@ -401,8 +400,7 @@ pub fn replace(reminders: &mut Reminders, id: &str, chosen: &Wanted, typed: &str
 
 pub fn show_now(id: &str) {
     let script = format!("tell application id \"com.runningwithcrayons.Alfred\" to run trigger \"{TRIGGER}\" in workflow \"{BUNDLE_ID}\" with argument \"{SHOW}{id}\"");
-    let quiet = || std::process::Stdio::null();
-    Command::new("osascript").args(["-e", &script]).stdin(quiet()).stdout(quiet()).stderr(quiet()).spawn().ok();
+    crate::system::start("osascript", &["-e", &script]);
 }
 
 #[cfg(test)]

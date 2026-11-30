@@ -5,7 +5,6 @@ use crate::timewords::span;
 use chrono::{Duration, NaiveDateTime};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const FIRST_STEP_MINUTES: i64 = 15;
 const FRESH_SECONDS: u64 = 60;
@@ -53,7 +52,7 @@ fn is_fresh(path: &Path) -> bool {
 }
 
 fn read_power_log() -> String {
-    let read = Command::new("/bin/sh").args(["-c", "pmset -g log | grep 'Display is turned on' | tail -n 50"]).output();
+    let read = crate::system::run("/bin/sh", &["-c", "pmset -g log | grep 'Display is turned on' | tail -n 50"]);
     read.map(|output| String::from_utf8_lossy(&output.stdout).to_string()).unwrap_or_default()
 }
 

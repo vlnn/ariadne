@@ -162,10 +162,9 @@ pub fn alert(gap: Option<Gap>, steps: &[i64], sounds: bool, hours: &Settings) {
         return;
     };
     if reached >= TOLD {
-        let keyword = std::env::var("keyword").unwrap_or_else(|_| "ari".to_string());
-        Command::new("open").args(["-g", &notification(&told(gap), &format!("alfred://runtrigger/{}/open/?argument=", nudge::BUNDLE_ID))]).env("keyword", keyword).output().ok();
+        crate::system::run("open", &["-g", &notification(&told(gap), &format!("alfred://runtrigger/{}/open/?argument=", nudge::BUNDLE_ID))]);
     } else if sounds {
-        Command::new("afplay").arg("/System/Library/Sounds/Tink.aiff").spawn().ok();
+        crate::system::start("afplay", &["/System/Library/Sounds/Tink.aiff"]);
     }
 }
 
@@ -174,14 +173,13 @@ fn installed() -> bool {
 }
 
 fn plain_notification(body: &str) {
-    let script = ["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"Ariadne\"", "-e", "end run"];
-    Command::new("osascript").args(script).arg(body).output().ok();
+    crate::system::run("osascript", &["-e", "on run argv", "-e", "display notification (item 1 of argv) with title \"Ariadne\"", "-e", "end run", body]);
 }
 
 pub fn notify(body: &str, typed: &str) {
     if installed() {
         let href = format!("alfred://runtrigger/{}/open/?argument={}", nudge::BUNDLE_ID, encoded(typed));
-        Command::new("open").args(["-g", &notification(body, &href)]).output().ok();
+        crate::system::run("open", &["-g", &notification(body, &href)]);
     } else {
         plain_notification(body);
     }
@@ -192,7 +190,7 @@ fn swiftbar_folder() -> Option<PathBuf> {
     if !chosen.trim().is_empty() {
         return Some(crate::store::expand_home(chosen.trim()));
     }
-    let read = Command::new("defaults").args(["read", "com.ameba.SwiftBar", "PluginDirectory"]).output().ok()?;
+    let read = crate::system::run("defaults", &["read", "com.ameba.SwiftBar", "PluginDirectory"])?;
     let found = String::from_utf8_lossy(&read.stdout).trim().to_string();
     (read.status.success() && !found.is_empty()).then(|| crate::store::expand_home(&found))
 }
@@ -213,7 +211,7 @@ pub fn install() -> Result<String, String> {
     let text = script(&exports, &wrapper_path()?);
     fs::create_dir_all(&folder).and_then(|_| fs::write(&path, text)).map_err(|error| format!("{}: {error}", path.display()))?;
     Command::new("chmod").arg("755").arg(&path).output().ok();
-    Command::new("open").args(["-g", "swiftbar://refreshplugin?name=ariadne"]).output().ok();
+    crate::system::run("open", &["-g", "swiftbar://refreshplugin?name=ariadne"]);
     Ok(format!("Menu bar plugin installed · {}", path.display()))
 }
 

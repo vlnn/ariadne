@@ -10,7 +10,7 @@ fn scratch(name: &str) -> PathBuf {
 
 fn ariadne(dir: &Path, now: &str, args: &[&str]) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_ariadne"));
-    command.args(args).env("ariadne_dir", dir).env("ARIADNE_NOW", now).env_remove("ARIADNE_TODAY").env_remove("day_starts");
+    command.args(args).env("ariadne_system", "off").env("ariadne_dir", dir).env("ARIADNE_NOW", now).env_remove("ARIADNE_TODAY").env_remove("day_starts");
     command.output().unwrap()
 }
 

@@ -26,6 +26,7 @@ mod repeats;
 mod retag;
 mod search;
 mod store;
+mod system;
 mod timewords;
 mod undo;
 mod view;
