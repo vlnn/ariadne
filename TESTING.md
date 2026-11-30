@@ -105,6 +105,14 @@ C22. With SwiftBar running, type `bar`, ↩: "Menu bar plugin installed · …/a
 C23. Leave nothing running inside the nudge hours: after 15 minutes the bar reads "15m unclaimed" in grey, at 30 yellow with a Tink, at 45 orange with a notification, at 60 red. "Claim …" in the menu opens Ariadne.
 C10. Terminal: `ariadne import-tally "<path to tally.db>"` reports how many transitions it read and linked; run again, the journal size does not change. `ariadne clock` prints what is running.
 
+## Budgets, retagging, display on
+
+B1. Type `budget week #work 10h` (an area you log time on): one row "Budget #work: 10:00 a week" with what is logged so far. ↩: the list of budgets follows with "h:mm of 10:00 this week · N%". `~/ariadne/budgets.edn` has one line.
+B2. `budget` alone lists them. ↩ on one puts its line back; change the length, ↩: it replaces. `budget week #work 0`, ↩ removes it. `budget review for the board` shows a row saying a length is missing, and can still be captured as an item.
+B3. Set a day, a week and a month budget, then open `glance`: a "Budgets" section above the timeline with a meter each, in the area's colour, ticked when met. `week` shows the week and month ones, `month` the month ones. Step back with ⌥↑: the meters show that day's or week's time.
+B4. `time`, ↩, type `today`, then ⇧↩: the line empties and the row explains retagging. Type `#test`: "Retag N blocks: +#test", with a note on blocks that belong to items. ↩: back in the time view the free lines carry `#test`. `undo` in the list takes it back. Retag with `-#test` works the same.
+B5. Stop the clock, lock the screen for 20 minutes, unlock, wait a little, then type some words: between "Start the clock: … from now" and "… since HH:MM · the whole gap" there is a row "since the display came on". The first time it may take a second: `pmset -g log` is slow. If the row never appears, run `pmset -g log | grep 'Display is turned on' | tail -3` in a terminal and tell me what the lines look like.
+
 ## Reminders
 
 R1. Type `+2 tea`: one row, "Remind HH:MM: tea", saying "in 2 min · in big letters then". ↩: "Reminder set for HH:MM: tea". macOS may ask whether osascript may control Alfred. Two minutes later, on the minute, `tea` fills the screen in Large Type and a notification stays behind. `~/ariadne/reminders.edn` held one line until then and is empty after.

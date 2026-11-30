@@ -13,6 +13,7 @@ use crate::item::{format_day, Item, Kind, Status};
 use crate::journal::{self, Block, Target, Transition};
 use crate::project;
 use crate::render;
+use crate::retag;
 use crate::search::{self, Search};
 use crate::store::Store;
 use crate::timewords::{self, Typed};
@@ -21,6 +22,7 @@ use crate::view::Row;
 use chrono::{Days, Duration, NaiveDate};
 use serde_json::{json, Map, Value};
 
+mod budgets;
 mod reminders;
 
 pub const CAPTURE: &str = "capture";
@@ -33,6 +35,8 @@ const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
 const TIME_VIEW: &str = "time";
 const GLANCE_VIEW: &str = "glance";
+const RETAG_VIEW: &str = "retag";
+const RETAG_HINT: &str = "#area adds · -#area removes · on the free lines of the blocks listed · ↩ applies · ⌃[ back";
 const BLOCK_VIEW: &str = "block:";
 const UNDO: &str = "undo";
 const SPLIT: &str = "split";
@@ -45,9 +49,10 @@ const KINDS: [(&str, Kind); 3] = [("!task", Kind::Task), ("!idea", Kind::Idea), 
 const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finished ones included"), ("+all", "every open item"), ("+sug", "suggestions only"), ("+done", "finished items, newest first")];
 const DAYS_SHOWN: i64 = 7;
 const CLAIM_LINE: &str = "claim-line";
+const CLAIM_AWAKE_LINE: &str = "claim-awake-line";
 const BLOCK_HINT: &str = "start 11:30 · end 13:30 · delete · or new text for a free line · ⌃[ back";
 const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · ⌥↑ ⌥↓ earlier, later · then words, #area · ⌃[ back";
-const BLOCK_KEYS: &str = "↩ edit this block\n⌃[ back to the list";
+const BLOCK_KEYS: &str = "↩ edit this block\n⇧↩ retag every block listed\n⌃[ back to the list";
 const TASKS_SHOWN: usize = 8;
 const OPEN_VIEW: &str = "view:";
 const SAVE: &str = "save";
@@ -209,7 +214,8 @@ fn line_matches(search: &Search, line: &str) -> bool {
     let folded = line.to_lowercase();
     let areas = clock::areas_of(&Target::Line(line.to_string()), &[]);
     let in_area = search.query.areas.is_empty() || areas.iter().any(|area| search.query.wants_area(area));
-    in_area && search.query.kinds.is_empty() && search.query.words.iter().all(|word| folded.contains(word))
+    let is_loose = search.query.kinds.is_empty() && search.query.projects.is_empty();
+    in_area && is_loose && search.query.words.iter().all(|word| folded.contains(word))
 }
 
 fn resume_rows(store: &Store, search: &Search, typed: &Typed) -> Vec<Value> {
@@ -248,11 +254,22 @@ fn gap_row(store: &Store) -> Option<Value> {
     Some(entry_row(&entry(&format!("{NOTHING}:gap"), "hourglass", &title, note)))
 }
 
-fn claim_row(store: &Store, typed: &Typed) -> Option<Value> {
-    let since = gap(store).filter(|_| typed.at.is_none() && typed.problem.is_empty())?;
+fn woke(store: &Store) -> Option<chrono::NaiveDateTime> {
+    gap(store).and_then(|since| gaps::woke(&store.power, since, store.now))
+}
+
+fn awake_note(store: &Store, since: chrono::NaiveDateTime) -> String {
+    format!("since the display came on  ·  {}", clock::hm(store.now - since))
+}
+
+fn claim_rows(store: &Store, typed: &Typed) -> Vec<Value> {
+    let Some(since) = gap(store).filter(|_| typed.at.is_none() && typed.problem.is_empty()) else {
+        return Vec::new();
+    };
     let target = clock::linked(&typed.line, &store.items);
-    let title = format!("Start the clock: {} since {}", clock::name(&target, &store.items), clock::clock_time(since));
-    Some(acting_row(CLAIM_LINE, "play.circle", &title, &gap_note(store, since)))
+    let title = |from: chrono::NaiveDateTime| format!("Start the clock: {} since {}", clock::name(&target, &store.items), clock::clock_time(from));
+    let awake = woke(store).map(|from| acting_row(CLAIM_AWAKE_LINE, "play.circle", &title(from), &awake_note(store, from)));
+    awake.into_iter().chain([acting_row(CLAIM_LINE, "play.circle", &title(since), &gap_note(store, since))]).collect()
 }
 
 fn split_starts(store: &Store, parts: &[gaps::Part]) -> Result<Vec<(chrono::NaiveDateTime, String)>, String> {
@@ -399,7 +416,7 @@ fn empty_note(search: &Search) -> &'static str {
 fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let clocked = timed(store, typed);
     let search = search::parse(&clocked.line, &store.items);
-    let reminding = reminders::rows(store, typed);
+    let reminding = reminders::rows(store, typed).or_else(|| budgets::rows(store, typed));
     if let Some((rows, told)) = reminding.or_else(|| special_rows(store, typed).map(|rows| (rows, String::new()))) {
         let mut ids = list_ids(rows, "");
         ids.insert("status".into(), status(&told, QUIET));
@@ -409,6 +426,7 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     let at_home = search.flag.is_none() && search.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
     rows.extend(help_rows(typed));
+    rows.extend(budgets::hint_rows(typed));
     let puts = completions(store, typed, today);
     let lists_projects = puts.iter().any(|row| row["uid"].as_str().is_some_and(|uid| uid.starts_with("put:^")));
     rows.extend(puts);
@@ -429,7 +447,7 @@ fn search_ids(store: &Store, typed: &str, today: NaiveDate) -> Ids {
     rows.extend(free_text.iter().map(|draft| capture_row(store, draft)));
     if free_text.is_some() && !known_line(store, &clocked.line) {
         rows.push(start_row(store, &clocked));
-        rows.extend(claim_row(store, &clocked));
+        rows.extend(claim_rows(store, &clocked));
     }
     let mut ids = list_ids(rows, empty_note(&search));
     ids.insert("status".into(), status(&format!("{} found  ·  {}", found.len(), search::describe(&search)), QUIET));
@@ -511,15 +529,19 @@ fn clock_entry(store: &Store, item: &Item, back: &str) -> Option<Entry> {
     item.is_open().then(|| entry(key, "play.circle", "Start the clock", &note))
 }
 
-fn claim_entry(store: &Store, item: &Item, back: &str) -> Option<Entry> {
-    let since = gap(store).filter(|_| item.is_open() && timed(store, back).at.is_none())?;
-    Some(entry("claim", "play.circle", &format!("Start the clock since {}", clock::clock_time(since)), &gap_note(store, since)))
+fn claim_entries(store: &Store, item: &Item, back: &str) -> Vec<Entry> {
+    let Some(since) = gap(store).filter(|_| item.is_open() && timed(store, back).at.is_none()) else {
+        return Vec::new();
+    };
+    let title = |from: chrono::NaiveDateTime| format!("Start the clock since {}", clock::clock_time(from));
+    let awake = woke(store).map(|from| entry("claim-awake", "play.circle", &title(from), &awake_note(store, from)));
+    awake.into_iter().chain([entry("claim", "play.circle", &title(since), &gap_note(store, since))]).collect()
 }
 
 fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec<Entry> {
     let own = |key, glyph, title| entry(key, glyph, title, &item.text);
     let picked = item.is_picked_for(today);
-    let mut entries: Vec<Entry> = clock_entry(store, item, back).into_iter().chain(claim_entry(store, item, back)).collect();
+    let mut entries: Vec<Entry> = clock_entry(store, item, back).into_iter().chain(claim_entries(store, item, back)).collect();
     if item.is_open() {
         entries.push(own("today", "sun.max", if picked { "Take off today's list" } else { "Put on today's list" }));
     }
@@ -738,7 +760,7 @@ fn time_ids(store: &Store, filter: &str) -> Ids {
 
 fn drawing(store: &Store) -> glance::Drawing<'_> {
     let theme = glance::theme(&std::env::var("alfred_theme_background").unwrap_or_default());
-    glance::Drawing { items: &store.items, now: store.now, today: store.today(), ranked: glance::ranked(&store.journal, store.now, &store.items), backfilled: glance::backfilled(&store.journal), theme }
+    glance::Drawing { items: &store.items, now: store.now, today: store.today(), ranked: glance::ranked(&store.journal, store.now, &store.items), backfilled: glance::backfilled(&store.journal), theme, meters: Vec::new() }
 }
 
 fn glance_page(store: &Store, filter: &str) -> (String, String) {
@@ -747,7 +769,8 @@ fn glance_page(store: &Store, filter: &str) -> (String, String) {
     let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
     let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
     let told = format!("Glance  ·  {label}  ·  {}  ·  ⌥↑ ⌥↓ earlier, later", clock::hm(journal::spent(&blocks, store.now)));
-    (glance::drawn(window, &label, &blocks, &drawing(store)), told)
+    let drawing = glance::Drawing { meters: budgets::meters(store, window), ..drawing(store) };
+    (glance::drawn(window, &label, &blocks, &drawing), told)
 }
 
 fn glance_ids(store: &Store, filter: &str) -> Ids {
@@ -775,6 +798,45 @@ pub fn step(store: &Store, spot: &Spot, by: i64, today: NaiveDate) -> Result<Val
     let mut ids = view_ids(store, spot.view, &line, today)?;
     ids.insert("query".into(), json!({ "text": line }));
     Ok(json!({ "variables": { "line": line }, "update": { "ids": ids } }))
+}
+
+fn blocks_shown(store: &Store, filter: &str) -> Vec<Block> {
+    let (window, _, rest) = windowed(store, filter);
+    let search = search::parse(&rest, &store.items);
+    let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
+    store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect()
+}
+
+fn retagging(store: &Store, back: &str, text: &str) -> Result<retag::Plan, String> {
+    let change = retag::parse(text, &store.aliases)?;
+    retag::plan(&store.journal, &blocks_shown(store, back), &change)
+}
+
+fn retag_ids(store: &Store, back: &str, text: &str) -> Ids {
+    let listed = blocks_shown(store, back).len();
+    let row = match retagging(store, back, text) {
+        Ok(plan) => save_row(&plan.said, &plan.note),
+        Err(problem) if text.trim().is_empty() => unsaveable(&format!("Retag the {listed} blocks listed"), &problem),
+        Err(problem) => unsaveable("That cannot be done", &problem),
+    };
+    let mut ids = list_ids(vec![row], "");
+    ids.insert("status".into(), status(&format!("Retagging {listed} blocks  ·  {}", windowed(store, back).1), QUIET));
+    ids
+}
+
+fn retag_view(store: &Store, back: &str) -> Value {
+    let mut ids = retag_ids(store, back, "");
+    ids.insert("query".into(), json!({ "text": "", "placeholder": RETAG_HINT }));
+    ids.insert("notice".into(), status("", "labelColor"));
+    action(RETAG_VIEW, back, ids)
+}
+
+fn retagged(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let plan = retagging(store, spot.back, &spot.typed.replace('\n', ""))?;
+    undo::apply(&mut store.journal, &plan.said, plan.transitions)?;
+    let mut action = open_view(store, TIME_VIEW, spot.back, today)?;
+    action["update"]["ids"]["notice"] = status(&plan.said, "labelColor");
+    Ok(action)
 }
 
 fn block_at(view: &str) -> Result<chrono::NaiveDateTime, String> {
@@ -1049,6 +1111,7 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
         view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(store, text, today)),
         view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
         view if view.starts_with(reminders::EDIT_VIEW) => Ok(reminders::edit_ids(store, text)),
+        RETAG_VIEW => Ok(retag_ids(store, spot.back, text)),
         view if is_menu(view) => {
             let (entries, heading) = entries_of(store, view, spot.back, today)?;
             Ok(menu_ids(entries, text, &heading))
@@ -1092,6 +1155,9 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
     if spot.view == SEARCH_VIEW && reminders::listing(&typed).is_some() {
         return menu_view(store, reminders::ALL_VIEW, &typed, today);
     }
+    if spot.view == TIME_VIEW {
+        return Ok(retag_view(store, &typed));
+    }
     let back = if takes_everything(spot.view) { search_of(store, spot.view, spot.typed) } else { spot.back.to_string() };
     menu_view(store, ALL_VIEW, &back, today)
 }
@@ -1114,7 +1180,7 @@ pub fn tick(store: &Store, view: &str, drawn: &str, line: &str) -> Value {
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
     match spot.view {
         SEARCH_VIEW => json!({ "finish": {} }),
-        view if view.starts_with(BLOCK_VIEW) => open_view(store, TIME_VIEW, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
+        view if view.starts_with(BLOCK_VIEW) || view == RETAG_VIEW => open_view(store, TIME_VIEW, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
         view if takes_everything(view) => search_view(store, &search_of(store, view, spot.typed), today, None),
         _ => search_view(store, spot.back, today, None),
     }
@@ -1263,8 +1329,12 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
         "copy" => copied(store, id, spot.back, today),
         "edit" => edit_view(store, id, spot.back, today),
         "tasks" => Ok(search_view(store, &project::marker(item_of(store, id)?), today, None)),
-        "start" | "claim" => {
-            let at = if spot.selected == "claim" { gap(store) } else { timed(store, spot.back).at };
+        "start" | "claim" | "claim-awake" => {
+            let at = match spot.selected {
+                "claim" => gap(store),
+                "claim-awake" => woke(store),
+                _ => timed(store, spot.back).at,
+            };
             let message = start_item(store, id, at, today)?;
             Ok(search_view(store, "", today, Some(&message)))
         }
@@ -1339,6 +1409,11 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         put if put.starts_with(PUT) => return Ok(search_view(store, &completed(typed, &put[PUT.len()..]), today, None)),
         CLOCK => stop_clock(store)?,
         reminders::SET => reminders::set(store, typed)?,
+        budgets::SET => {
+            let message = budgets::set(store, typed)?;
+            return Ok(search_view(store, budgets::LIST, today, Some(&message)));
+        }
+        line if line.starts_with(budgets::PUT_LINE) => return Ok(search_view(store, &line[budgets::PUT_LINE.len()..], today, None)),
         reminder if reminder.starts_with(reminders::ONE) => return menu_view(store, reminder, typed, today),
         UNDO => undo::undo(&mut store.journal)?,
         NUDGES_ON => crate::nudge::turn_on(&crate::nudge::from_env())?,
@@ -1347,6 +1422,10 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         SPLIT => claim_split(store, typed)?,
         CLAIM_LINE => {
             let since = gap(store);
+            start_line(store, &clocked.line, since)?
+        }
+        CLAIM_AWAKE_LINE => {
+            let since = woke(store);
             start_line(store, &clocked.line, since)?
         }
         START_LINE => start_line(store, &clocked.line, clocked.at)?,
@@ -1367,6 +1446,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
         ALL_VIEW => pick_for_found(store, spot, today),
+        RETAG_VIEW if spot.selected == SAVE => retagged(store, spot, today),
         reminders::ALL_VIEW => reminders::pick_all(store, spot, today),
         view if view.starts_with(reminders::ONE) && !spot.selected.is_empty() => reminders::pick(store, &view[reminders::ONE.len()..], spot, today),
         view if view.starts_with(reminders::EDIT_VIEW) && spot.selected == SAVE => reminders::replaced(store, &view[reminders::EDIT_VIEW.len()..], spot, today),
@@ -1403,7 +1483,7 @@ mod tests {
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new() }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -1937,6 +2017,26 @@ mod tests {
     }
 
     #[test]
+    fn shift_enter_in_the_time_view_retags_the_blocks_listed() {
+        let mut store = day_of_work("retag");
+        let opened = all(&store, &spot("today #work", "", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!((opened["variables"]["view"].as_str(), opened["variables"]["back"].as_str()), (Some("retag"), Some("today #work")), "⇧↩ in the time view should open the retagging and remember the window and filter");
+        assert_eq!(uids(&opened), [NOTHING], "nothing typed should only explain");
+        let asked = typed(&store, &spot("#deep -#work", "", RETAG_VIEW, "today #work"), day(TODAY)).unwrap();
+        assert_eq!(row(&asked, SAVE)["title.text"], "Retag 2 blocks: +#deep -#work", "the row should say what will change before ↩");
+        let odd = typed(&store, &spot("deep", "", RETAG_VIEW, "today #work"), day(TODAY)).unwrap();
+        assert_eq!(row(&odd, NOTHING)["meta.text"], "deep is neither #area nor -#area", "anything but tags should be refused");
+        let done = enter(&mut store, &spot("#deep -#work", SAVE, RETAG_VIEW, "today #work"), day(TODAY)).unwrap();
+        assert_eq!((done["variables"]["view"].as_str(), text_of(&done, "notice")), (Some("time"), "Retag 2 blocks: +#deep -#work"), "↩ should apply and return to the time view");
+        let lines: Vec<String> = store.journal.blocks().iter().map(|block| clock::name(&block.target, &store.items)).collect();
+        assert_eq!(lines, ["mail #deep", "task tap", "review #deep"], "the free lines listed should carry the new tag and the item's block stay as it was");
+        undo::undo(&mut store.journal).unwrap();
+        assert_eq!(clock::name(&store.journal.blocks()[0].target, &store.items), "mail #work", "undo should take the retagging back");
+        let back = leave(&store, &spot("", "", RETAG_VIEW, "today #work"), day(TODAY));
+        assert_eq!(back["variables"]["view"], "time", "⌃[ should return to the time view");
+    }
+
+    #[test]
     fn the_time_view_takes_a_window_word_and_a_filter() {
         let store = day_of_work("window");
         let week = typed(&store, &spot("week #work", "", TIME_VIEW, ""), day(TODAY)).unwrap();
@@ -1992,6 +2092,23 @@ mod tests {
         enter(&mut store, &spot("", "claim", "one:tap", ""), day(TODAY)).unwrap();
         let running = store.journal.running(store.now).unwrap();
         assert_eq!((running.target, running.start.format("%H:%M").to_string()), (item("tap"), "13:00".to_string()), "claiming should start the item where the gap began");
+    }
+
+    #[test]
+    fn the_last_time_the_display_came_on_is_offered_between_now_and_the_whole_gap() {
+        let mut store = day_of_work("awake");
+        store.power = gaps::Power::Lines(vec!["2026-11-29 14:20:31 +0100 Notification        \tDisplay is turned on".to_string()]);
+        let free = typed(&store, &spot("design", "", "", ""), day(TODAY)).unwrap();
+        let rows = uids(&free);
+        let from = rows.iter().position(|uid| uid == START_LINE).unwrap();
+        assert_eq!(&rows[from..from + 3], [START_LINE, CLAIM_AWAKE_LINE, CLAIM_LINE], "the display-on claim should sit between from now and the whole gap");
+        let awake = row(&free, CLAIM_AWAKE_LINE);
+        assert_eq!((awake["title.text"].as_str().unwrap(), awake["meta.text"].as_str().unwrap()), ("Start the clock: design since 14:20", "since the display came on  ·  0:40"), "the row should say when the display came on");
+        let menu = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&menu)[..3], ["start", "claim-awake", "claim"], "an item's menu should offer the display-on claim too");
+        enter(&mut store, &spot("design", CLAIM_AWAKE_LINE, "", ""), day(TODAY)).unwrap();
+        let running = store.journal.running(store.now).unwrap();
+        assert_eq!((running.target, running.start.format("%H:%M").to_string()), (line("design"), "14:20".to_string()), "claiming should start the line when the display came on");
     }
 
     #[test]

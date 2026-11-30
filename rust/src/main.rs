@@ -1,6 +1,7 @@
 mod aliases;
 mod amend;
 mod bar;
+mod budget;
 mod capture;
 mod charts;
 mod clock;
@@ -22,6 +23,7 @@ mod recent;
 mod remind;
 mod render;
 mod repeats;
+mod retag;
 mod search;
 mod store;
 mod timewords;
@@ -46,6 +48,8 @@ const USAGE: &str = "usage:
   ariadne remind                     the reminders waiting, next first
   ariadne remind <+15m|21:00|daily 9:00|every 45m> <text> [until 18:00|fri|YYYY-MM-DD]
   ariadne remind fire <id>           what a reminder's agent runs: the text to show; a repeat moves on
+  ariadne budget                     the budgets, as the lines that set them
+  ariadne budget [day|week|month] <#area|^project|words> <10h|45m|0>
   ariadne undo                     take back the last edit of a block or the last claim
   ariadne import-tally <path/to/tally.db>
   ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
@@ -140,6 +144,15 @@ fn added(store: &mut Store, line: &str, today: NaiveDate) -> Result<String, Stri
     capture::record(store, line, today)
 }
 
+fn budget_command(store: &mut Store, args: &[String]) -> Result<String, String> {
+    if args.is_empty() {
+        return Ok(store.budgets.iter().map(budget::line_of).collect::<Vec<_>>().join("\n"));
+    }
+    let message = budget::set(&mut store.budgets, &budget::parse(&format!("budget {}", args.join(" ")))?)?;
+    budget::save(&store.dir, &store.budgets)?;
+    Ok(message)
+}
+
 fn bar_command(store: &Store, word: &str) -> Result<String, String> {
     if word == "install" {
         return bar::install();
@@ -194,6 +207,7 @@ fn cli(args: &[String]) -> Result<String, String> {
     match arg(args, 0) {
         "add" => added(&mut store, &rest(1), today),
         "remind" => remind_command(&mut store, &args[1..]),
+        "budget" => budget_command(&mut store, &args[1..]),
         "clock" => clock_command(&mut store, &args[1..]),
         "undo" => undo::undo(&mut store.journal),
         "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items, &store.aliases),

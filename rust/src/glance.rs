@@ -67,6 +67,9 @@ h2 { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: u
 .bar { height: 10px; }
 .bar i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
 .val { text-align: right; font-variant-numeric: tabular-nums; }
+.meter { height: 10px; background: var(--track); border-radius: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; min-width: 2px; border-radius: 4px; }
+.val small { color: var(--ink2); font-size: 13px; }
 table { border-collapse: collapse; width: 100%; }
 td { padding: 4px 0; border-top: 1px solid var(--grid); vertical-align: middle; }
 tr:first-child td { border-top: 0; }
@@ -129,6 +132,15 @@ pub struct Drawing<'a> {
     pub ranked: Vec<String>,
     pub backfilled: HashSet<NaiveDateTime>,
     pub theme: String,
+    pub meters: Vec<Meter>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Meter {
+    pub what: String,
+    pub period: &'static str,
+    pub spent: Duration,
+    pub target: Duration,
 }
 
 pub fn group_of(target: &Target, items: &[Item]) -> String {
@@ -339,6 +351,28 @@ fn all_bars(blocks: &[Block], drawing: &Drawing) -> String {
     [area_bars(blocks, drawing), project_bars(blocks, drawing), task_bars(blocks, drawing)].concat()
 }
 
+fn meter_row(meter: &Meter, drawing: &Drawing) -> String {
+    let slot = slot_of(&meter.what.to_lowercase(), drawing);
+    let width = (meter.spent.num_seconds() as f64 / meter.target.num_seconds().max(1) as f64 * 100.0).min(100.0);
+    let met = if meter.spent >= meter.target { "✓ " } else { "" };
+    let fill = if meter.spent.is_zero() { String::new() } else { format!("<i style=\"width:{width:.1}%;background:var(--s{slot})\"></i>") };
+    format!(
+        "<div class=\"name\"><i class=\"dot\" style=\"background:var(--s{slot})\"></i><span>{} · {}</span></div><div class=\"meter\">{fill}</div><div class=\"val\">{met}{} <small>of {}</small></div>",
+        escaped(&meter.what),
+        meter.period,
+        hm(meter.spent),
+        hm(meter.target)
+    )
+}
+
+fn budget_meters(drawing: &Drawing) -> String {
+    if drawing.meters.is_empty() {
+        return String::new();
+    }
+    let rows: String = drawing.meters.iter().map(|meter| meter_row(meter, drawing)).collect();
+    format!("<h2>Budgets</h2><div class=\"bars\">{rows}</div>")
+}
+
 fn tile(value: &str, note: &str) -> String {
     format!("<div class=\"tile\"><b>{}</b><span>{}</span></div>", escaped(value), escaped(note))
 }
@@ -379,7 +413,7 @@ fn day_tiles(blocks: &[Block], drawing: &Drawing) -> Vec<String> {
 fn day_page(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
     let span = hours(window, blocks, drawing.now);
     let timeline = format!("<div class=\"solo\">{}{}</div>", lane("", "lead", &track(window, blocks, span, drawing), ""), lane("", "lead", &scale(window, span), ""));
-    [head(spent(blocks, drawing.now), &logged_note(label, window), &day_tiles(blocks, drawing)), "<h2>Timeline</h2>".to_string(), timeline, all_bars(blocks, drawing), block_table(blocks, drawing)].concat()
+    [head(spent(blocks, drawing.now), &logged_note(label, window), &day_tiles(blocks, drawing)), budget_meters(drawing), "<h2>Timeline</h2>".to_string(), timeline, all_bars(blocks, drawing), block_table(blocks, drawing)].concat()
 }
 
 fn logged_days(days: &[(Window, Vec<Block>)]) -> usize {
@@ -405,7 +439,7 @@ fn week_page(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -
     let lanes: String = days.iter().map(|(day, mine)| day_lane(*day, mine, span, drawing)).collect();
     let total = spent(blocks, drawing.now);
     let timeline = format!("<div class=\"week\">{lanes}{}</div>", lane("", "lead", &scale(window, span), ""));
-    [head(total, &logged_note(label, window), &range_tiles(&days, total)), "<h2>Days</h2>".to_string(), timeline, all_bars(blocks, drawing)].concat()
+    [head(total, &logged_note(label, window), &range_tiles(&days, total)), budget_meters(drawing), "<h2>Days</h2>".to_string(), timeline, all_bars(blocks, drawing)].concat()
 }
 
 pub fn level(time: Duration, most: Duration) -> i64 {
@@ -463,12 +497,12 @@ fn calendar(days: &[(Window, Vec<Block>)], drawing: &Drawing) -> String {
 fn month_page(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
     let days = per_day(window, blocks, drawing.now);
     let total = spent(blocks, drawing.now);
-    [head(total, &logged_note(label, window), &range_tiles(&days, total)), "<h2>Days</h2>".to_string(), calendar(&days, drawing), all_bars(blocks, drawing)].concat()
+    [head(total, &logged_note(label, window), &range_tiles(&days, total)), budget_meters(drawing), "<h2>Days</h2>".to_string(), calendar(&days, drawing), all_bars(blocks, drawing)].concat()
 }
 
 fn body(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
     match window.days() {
-        _ if blocks.is_empty() => format!("{}<p class=\"empty\">Nothing was logged then.</p>", head(Duration::zero(), &logged_note(label, window), &[])),
+        _ if blocks.is_empty() => format!("{}{}<p class=\"empty\">Nothing was logged then.</p>", head(Duration::zero(), &logged_note(label, window), &[]), budget_meters(drawing)),
         ..=1 => day_page(window, label, blocks, drawing),
         ..=WEEK_DAYS => week_page(window, label, blocks, drawing),
         _ => month_page(window, label, blocks, drawing),
@@ -500,7 +534,7 @@ mod tests {
     }
 
     fn drawing<'a>(journal: &Journal, items: &'a [Item], now: &str) -> Drawing<'a> {
-        Drawing { items, now: at(now), today: at(now).date(), ranked: ranked(journal, at(now), items), backfilled: backfilled(journal), theme: String::new() }
+        Drawing { items, now: at(now), today: at(now).date(), ranked: ranked(journal, at(now), items), backfilled: backfilled(journal), theme: String::new(), meters: Vec::new() }
     }
 
     fn today(now: &str) -> Window {
@@ -611,6 +645,16 @@ mod tests {
         let page = drawn(month, &label, &journal.blocks(), &drawing);
         assert!(page.contains("class=\"cell q5 today\" data-tip=\"Sun 29 Nov · 4:00\n#home 2:00\n#work 1:30\ncall mum 0:30\"><span class=\"n\">29</span><span class=\"h\">4:00</span>"), "today's cell should be the darkest and say what the day held: {page}");
         assert!(page.contains("class=\"cell ahead\"") && page.contains("<div class=\"sum\">4:00</div>"), "days ahead should be muted and weeks summed");
+    }
+
+    #[test]
+    fn budgets_are_meters_above_the_timeline() {
+        let (journal, items) = (day_of_work(), items());
+        let meters = vec![Meter { what: "#Work".into(), period: "week", spent: Duration::minutes(90), target: Duration::hours(3) }, Meter { what: "reading".into(), period: "day", spent: Duration::hours(2), target: Duration::hours(1) }];
+        let page = drawn(today("15:00"), "today", &journal.blocks(), &Drawing { meters, ..drawing(&journal, &items, "15:00") });
+        assert!(page.contains("<span>#Work · week</span></div><div class=\"meter\"><i style=\"width:50.0%;background:var(--s2)\"></i></div><div class=\"val\">1:30 <small>of 3:00</small></div>"), "a budget should be a meter in its area's colour: {page}");
+        assert!(page.contains("<i style=\"width:100.0%;background:var(--s0)\"></i></div><div class=\"val\">✓ 2:00 <small>of 1:00</small></div>"), "a budget that is met should be full and ticked");
+        assert!(page.find("<h2>Budgets</h2>").unwrap() < page.find("<h2>Timeline</h2>").unwrap(), "the budgets should come before the timeline");
     }
 
     #[test]

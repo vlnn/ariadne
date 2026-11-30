@@ -508,7 +508,7 @@ Everything lives in one file, `items.edn`, in the folder set in the workflow con
 | `:today` | the day the item was picked for; it is on today's list while that day is today |
 | `:project` | on a task or idea: the id of the project item it belongs to |
 
-Time lives in a second file, `journal.edn`; see "The clock" below. Reminders waiting live in a third, `reminders.edn`; see "Reminders".
+Time lives in a second file, `journal.edn`; see "The clock" below. Reminders waiting live in `reminders.edn` and budgets in `budgets.edn`; see "Reminders" and "Budgets".
 
 Keys the tool does not know (`:note`, `:url`, anything) are kept as they are. Edit the file by hand whenever you like.
 
@@ -582,7 +582,8 @@ The journal is `journal.edn` beside `items.edn`: one transition per line, either
 
 **Unclaimed time.** When nothing has run for 15 minutes since a stop today, the list starts with "Unclaimed 0:45 since 10:30". Then:
 
-- "Start the clock" on an item or a line means from now; the entry or row under it, "… since 10:30", claims the whole gap.
+- "Start the clock" on an item or a line means from now; the last entry or row under it, "… since 10:30", claims the whole gap.
+- Between the two, "… since 10:42 · since the display came on" claims from the last time the screen woke inside the gap, when there was one. That comes from `pmset -g log`, read only when such a row is about to be shown and kept for a minute.
 - A comma makes the line a split that fills the gap in order: `lunch 30, hallway chat 25, review pr 212`. Every part but the last carries a length (`30`, `30m`, `1h`, `1h30m`); the last keeps running, so `review pr 212` is a name. Parts longer than the gap are refused, and so is a split while something runs. A part that is an item's text is logged on that item.
 
 **Editing blocks.** The `time` view lists blocks; ↩ on one opens its edit list, where what you type is the edit and the row says what it will do before you press ↩:
@@ -593,6 +594,8 @@ end 13:30         End call at 13:30 instead of 13:40       earlier leaves a gap,
 delete            Delete call · 13:10–13:40 becomes untracked
 inbox zero #work  Rename mail to inbox zero #work          free lines only; an item is renamed by editing the item
 ```
+
+**Retagging.** ⇧↩ in the `time` view takes a change of tags for every block listed: `#area` adds it to their free lines, `-#area` removes it, and the row says how many blocks change before you press ↩. So `time`, `yesterday`, ⇧↩, `#work` tags a day, and `time`, `month coffee`, ⇧↩, `#break -#work` retags a task. Blocks logged on items are left alone and counted in the row's note: an item's areas change by editing the item. Tag aliases apply, and `undo` takes a retagging back.
 
 An edit that cannot be done (a start before the block in front, an end past the one after, a time that has not happened) is one row saying why. Type `undo` in the list and ↩ takes back the last edit or claim, then the one before; `undo.edn` keeps the last 30.
 
@@ -618,6 +621,24 @@ Ignoring a nudge is the confirmation. One is skipped when you switched less than
 | 60 min | red, until claimed | the notification once more |
 
 Each step rings once per gap, and not while you are away from the keyboard. The plugin carries the settings, so run `bar` again after changing them. It refreshes every 30 seconds.
+
+### Budgets
+
+A budget is time you mean to give something every day, week or month:
+
+```
+budget week #lexer 10h        Budget #lexer: 10:00 a week        2:30 logged this week so far
+budget day ^shed 45m          a project: its own blocks and its tasks'
+budget month deep work 20h    words: every block whose task holds them all
+budget #lexer 8h              no period means a week · the same period and target replaces
+budget week #lexer 0          Remove the budget on #lexer a week
+```
+
+The length comes last (`10h`, `45m`, `1h30m`, `1h 30m`). What comes before it is read like a filter in `time`: `#area` (by prefix, so `#w` is every area starting with w), `^project`, or words. Nothing ties a block to a budget in the files; the time is counted when it is shown, so a budget added on Friday already holds Monday's work, and retagging a block moves its time.
+
+`budget` alone lists them with what is logged so far in the running day, week or month. ↩ on one brings its line back to change the length. The glance shows them as meters above the timeline: a day shows its day, week and month budgets, a week its week and month ones, a month its month ones, each for the period that holds what the page shows. A meter wears its area's colour and is ticked once the budget is met. Budgets repeat by themselves; there is nothing to plan each week. They live in `budgets.edn`, one per line, and `ariadne budget` prints them in a terminal.
+
+`budget` as the first word is taken when the line ends in a length; `budget review for the board` is still an item, under a row saying what a budget would need.
 
 ### Reminders
 
@@ -740,7 +761,7 @@ cd rust &amp;&amp; cargo test
 
 runs the unit tests of the helper, `tests/wrapper.rs`, which drives the wrapper script with a stand-in for cargo, `tests/leave.rs`, which checks going back through the built helper, `tests/clock.rs`, which drives the clock commands and the tally import (the import test skips itself where there is no `sqlite3`), and `tests/remind.rs`, which sets and fires reminders against a scratch home folder. The wrapper's `version=` line must match `Cargo.toml`; that test fails when they drift. [TESTING.md](TESTING.md) is the checklist for what only Alfred can show.
 
-The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back), `gaps.rs` (unclaimed time and splits), `glance.rs` (the drawn day, week and month), `aliases.rs`, `nudge.rs` (when to nudge, what to say, the launchd agent) and `bar.rs` (the SwiftBar menu, the ladder and its alerts). Reminders are `repeats.rs` (the rule a reminder repeats by and what launchd is told), `remind.rs` (reading a line as a reminder, `reminders.edn`, firing, the agents) and `panel/reminders.rs` (their rows, menu and edit in the panel).
+The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line search field whose line break is how ⇧↩ is caught, the list reused for menus, and a side pane filled from the selected row without a script. Behind the list sits a web view, transparent until the board or the timeline is drawn on it. `panel.rs` decides what each key does in each view; `charts.rs` builds the stats rows, `html.rs` the board and timeline pages, `edit.rs` the line an item is edited as and the change applied to a list, `project.rs` how a `^marker` finds its project and what belongs to one, `guide.rs` the help. The clock is `journal.rs` (transitions and the blocks read from them), `timewords.rs` (a time at either end of a line), `days.rs` (when a day starts and the named ranges), `clock.rs` (start, stop, totals, the tally import), `amend.rs` (what an edit of a block means, and why it may be refused), `undo.rs` (edits as batches that can be taken back), `gaps.rs` (unclaimed time and splits), `glance.rs` (the drawn day, week and month), `aliases.rs`, `nudge.rs` (when to nudge, what to say, the launchd agent) and `bar.rs` (the SwiftBar menu, the ladder and its alerts). `retag.rs` changes the tags of many blocks at once and `budget.rs` holds the budgets, with `panel/budgets.rs` for their rows and the glance's meters. Reminders are `repeats.rs` (the rule a reminder repeats by and what launchd is told), `remind.rs` (reading a line as a reminder, `reminders.edn`, firing, the agents) and `panel/reminders.rs` (their rows, menu and edit in the panel).
 </string>
 	<key>uidata</key>
 	<dict>
@@ -1177,7 +1198,7 @@ The UI files under `ariadne.alfredui/` follow kobold's window: a multi-line sear
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.10.0</string>
+	<string>0.11.0</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>

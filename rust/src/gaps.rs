@@ -3,13 +3,74 @@ use crate::days::Window;
 use crate::journal::Journal;
 use crate::timewords::span;
 use chrono::{Duration, NaiveDateTime};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const FIRST_STEP_MINUTES: i64 = 15;
+const FRESH_SECONDS: u64 = 60;
+const DISPLAY_ON: &str = "Display is turned on";
 
 #[derive(Debug, PartialEq)]
 pub struct Part {
     pub line: String,
     pub length: Option<Duration>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Power {
+    #[default]
+    Unknown,
+    Lines(Vec<String>),
+    System,
+}
+
+impl Power {
+    pub fn from_env() -> Power {
+        match std::env::var("ariadne_power_log").ok().filter(|path| !path.is_empty()) {
+            Some(path) => Power::Lines(fs::read_to_string(path).unwrap_or_default().lines().map(str::to_string).collect()),
+            None => Power::System,
+        }
+    }
+}
+
+fn turned_on(line: &str) -> Option<NaiveDateTime> {
+    let stamp = line.get(..19).filter(|_| line.contains(DISPLAY_ON))?;
+    NaiveDateTime::parse_from_str(stamp, "%Y-%m-%d %H:%M:%S").ok().map(crate::journal::to_the_minute)
+}
+
+pub fn display_on(lines: &[String], since: NaiveDateTime, now: NaiveDateTime) -> Option<NaiveDateTime> {
+    lines.iter().filter_map(|line| turned_on(line)).filter(|moment| since < *moment && *moment < now).last()
+}
+
+fn kept_log() -> PathBuf {
+    std::env::var_os("alfred_workflow_cache").map_or_else(std::env::temp_dir, PathBuf::from).join("ariadne-display-on")
+}
+
+fn is_fresh(path: &Path) -> bool {
+    let age = fs::metadata(path).and_then(|kept| kept.modified()).ok().and_then(|written| written.elapsed().ok());
+    age.is_some_and(|age| age.as_secs() < FRESH_SECONDS)
+}
+
+fn read_power_log() -> String {
+    let read = Command::new("/bin/sh").args(["-c", "pmset -g log | grep 'Display is turned on' | tail -n 50"]).output();
+    read.map(|output| String::from_utf8_lossy(&output.stdout).to_string()).unwrap_or_default()
+}
+
+fn system_lines() -> Vec<String> {
+    let kept = kept_log();
+    if !is_fresh(&kept) {
+        fs::write(&kept, read_power_log()).ok();
+    }
+    fs::read_to_string(&kept).unwrap_or_default().lines().map(str::to_string).collect()
+}
+
+pub fn woke(power: &Power, since: NaiveDateTime, now: NaiveDateTime) -> Option<NaiveDateTime> {
+    match power {
+        Power::Unknown => None,
+        Power::Lines(lines) => display_on(lines, since, now),
+        Power::System => display_on(&system_lines(), since, now),
+    }
 }
 
 pub fn since(journal: &Journal, today: Window, now: NaiveDateTime) -> Option<NaiveDateTime> {
@@ -59,6 +120,23 @@ pub fn described(starts: &[(NaiveDateTime, String)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_last_time_the_display_came_on_inside_the_gap() {
+        let log: Vec<String> = [
+            "2026-11-29 09:58:10 +0100 Notification        \tDisplay is turned on",
+            "2026-11-29 10:41:59 +0100 Notification        \tDisplay is turned off",
+            "2026-11-29 10:42:37 +0100 Notification        \tDisplay is turned on",
+            "2026-11-29 11:05:00 +0100 Notification        \tDisplay is turned on",
+            "not a log line Display is turned on",
+        ].iter().map(|line| line.to_string()).collect();
+        let moment = |text: &str| NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M").unwrap();
+        for (since, now, expected) in [("2026-11-29T10:30", "2026-11-29T11:00", Some("2026-11-29T10:42")), ("2026-11-29T10:45", "2026-11-29T11:00", None), ("2026-11-29T09:00", "2026-11-29T12:00", Some("2026-11-29T11:05")), ("2026-11-29T10:42", "2026-11-29T11:00", None)] {
+            assert_eq!(display_on(&log, moment(since), moment(now)), expected.map(moment), "a gap from {since} to {now} should find the display on at {expected:?}");
+        }
+        assert_eq!(woke(&Power::Unknown, moment("2026-11-29T10:30"), moment("2026-11-29T11:00")), None, "without a power log nothing should be claimed");
+        assert_eq!(woke(&Power::Lines(log), moment("2026-11-29T10:30"), moment("2026-11-29T11:00")), Some(moment("2026-11-29T10:42")), "given lines should be read like the system's");
+    }
     use crate::days;
     use crate::journal::fixtures::{at, journal, line};
     use crate::journal::Target;

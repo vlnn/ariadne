@@ -231,7 +231,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         let journal = crate::journal::Journal::empty(&dir);
         let reminders = reminders(&dir, lines, moment(NOW));
-        Store { dir, items: Vec::new(), journal, now: moment(NOW), starts: Duration::zero(), aliases: Default::default(), reminders }
+        Store { dir, items: Vec::new(), journal, now: moment(NOW), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new() }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {

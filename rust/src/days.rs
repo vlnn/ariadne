@@ -138,6 +138,18 @@ pub fn asked(word: &str, now: NaiveDateTime, starts: Duration) -> Option<(Window
     period(word, today).map(|found| (window_of(found, starts), label_of(found, today)))
 }
 
+pub fn day_holding(day: NaiveDate, starts: Duration) -> Window {
+    spanning(day, 1, starts)
+}
+
+pub fn week_holding(day: NaiveDate, starts: Duration) -> Window {
+    window_of(Period::Week(monday_of(day)), starts)
+}
+
+pub fn month_holding(day: NaiveDate, starts: Duration) -> Window {
+    window_of(Period::Month(month_start(day)), starts)
+}
+
 fn moved(period: Period, by: i64) -> Period {
     match period {
         Period::Day(day) => Period::Day(day + Duration::days(by)),
