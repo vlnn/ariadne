@@ -4,13 +4,6 @@ use crate::journal::{tidied, Journal, Target, Transition};
 use crate::timewords::clock;
 use chrono::{Duration, NaiveDateTime};
 
-pub const HINTS: [(&str, &str); 4] = [
-    ("start 11:30", "move where this block starts; earlier takes from what was before, later leaves the time untracked"),
-    ("end 13:30", "move where it ends; earlier leaves the time untracked, later takes from what follows"),
-    ("delete", "this block becomes untracked time"),
-    ("any other text", "renames a free line; an item is renamed by editing the item"),
-];
-
 #[derive(Debug, PartialEq)]
 pub enum Amend {
     Start(NaiveDateTime),

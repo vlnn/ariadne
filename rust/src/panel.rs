@@ -51,7 +51,7 @@ const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finis
 const DAYS_SHOWN: i64 = 7;
 const CLAIM_LINE: &str = "claim-line";
 const CLAIM_AWAKE_LINE: &str = "claim-awake-line";
-const BLOCK_HINT: &str = "start 11:30 · end 13:30 · delete · or new text for a free line · ⌃[ back";
+const BLOCK_HINT: &str = "start HH:MM · end HH:MM · delete · or new text for a free line · ⌃[ back";
 const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · ⌥↑ ⌥↓ earlier, later · then words, #area · ⌃[ back";
 const BLOCK_KEYS: &str = "↩ edit this block\n⇧↩ retag every block listed\n⌃[ back to the list";
 const TASKS_SHOWN: usize = 8;
@@ -848,8 +848,35 @@ fn block_at(view: &str) -> Result<chrono::NaiveDateTime, String> {
     journal::parse_moment(&view[BLOCK_VIEW.len()..]).ok_or_else(|| "That block is not in the journal any more".to_string())
 }
 
-fn hint_rows() -> Vec<Value> {
-    amend::HINTS.iter().enumerate().map(|(number, (title, note))| entry_row(&entry(&format!("{NOTHING}:{number}"), "pencil", title, note))).collect()
+fn edited_block(store: &Store, view: &str) -> Option<Block> {
+    let at = block_at(view).ok()?;
+    store.journal.blocks().into_iter().find(|block| block.at == at)
+}
+
+fn starter_row(line: &str, note: &str) -> Value {
+    entry_row(&entry(&format!("{}{line}", budgets::PUT_LINE), "pencil", line, &format!("{note}  ·  ↩ puts this in the line to change")))
+}
+
+fn hint_rows(store: &Store, view: &str) -> Vec<Value> {
+    let Some(block) = edited_block(store, view) else {
+        return vec![unsaveable("That block is not in the journal any more", "⌃[ goes back to the list of blocks")];
+    };
+    let (start, end) = (clock::clock_time(block.start), clock::clock_time(block.end.unwrap_or(store.now)));
+    let ends = if block.end.is_some() { format!("it ends at {end} now: earlier leaves the time untracked, later takes from what follows") } else { "it is still running: an end stops it there".to_string() };
+    let rename = entry_row(&entry(&format!("{NOTHING}:rename"), "pencil", "any other text", "renames a free line; an item is renamed by editing the item"));
+    vec![
+        starter_row(&format!("start {start}"), &format!("it starts at {start} now: earlier takes from what was before, later leaves the time untracked")),
+        starter_row(&format!("end {end}"), &ends),
+        starter_row("delete", "this block becomes untracked time"),
+        rename,
+    ]
+}
+
+fn block_title(store: &Store, view: &str) -> String {
+    match edited_block(store, view) {
+        Some(block) => format!("Editing  ·  {}  ·  {}–{}  ·  {}", clock::name(&block.target, &store.items), clock::clock_time(block.start), block.end.map_or("now".to_string(), clock::clock_time), clock::hm(block.length(store.now))),
+        None => "Editing one block".to_string(),
+    }
 }
 
 fn planned(store: &Store, view: &str, text: &str) -> Result<Option<amend::Plan>, String> {
@@ -863,11 +890,11 @@ fn planned(store: &Store, view: &str, text: &str) -> Result<Option<amend::Plan>,
 fn block_ids(store: &Store, view: &str, text: &str) -> Ids {
     let rows = match planned(store, view, text) {
         Ok(Some(plan)) => vec![save_row(&plan.said, "↩ does it  ·  undo takes it back")],
-        Ok(None) => hint_rows(),
+        Ok(None) => hint_rows(store, view),
         Err(problem) => vec![unsaveable("That cannot be done", &problem)],
     };
     let mut ids = list_ids(rows, "");
-    ids.insert("status".into(), status("Editing one block", QUIET));
+    ids.insert("status".into(), status(&block_title(store, view), QUIET));
     ids
 }
 
@@ -1458,6 +1485,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         SEARCH_VIEW | STATS_VIEW => enter_in_list(store, spot, &typed, today),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &typed)),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
+        view if view.starts_with(BLOCK_VIEW) && spot.selected.starts_with(budgets::PUT_LINE) => Ok(json!({ "update": { "ids": { "query": { "text": &spot.selected[budgets::PUT_LINE.len()..] } } } })),
         ALL_VIEW => pick_for_found(store, spot, today),
         RETAG_VIEW if spot.selected == SAVE => retagged(store, spot, today),
         reminders::ALL_VIEW => reminders::pick_all(store, spot, today),
@@ -2079,7 +2107,10 @@ mod tests {
         let before = store.journal.transitions.clone();
         let opened = enter(&mut store, &spot("", "block:2026-11-29T10:00", TIME_VIEW, ""), day(TODAY)).unwrap();
         assert_eq!(opened["variables"], json!({ "view": "block:2026-11-29T10:00", "back": "" }), "↩ on a block should open its edit list");
-        assert_eq!(uids(&opened).len(), amend::HINTS.len(), "with nothing typed the edit list should show hints");
+        assert_eq!(uids(&opened), ["set:start 10:00", "set:end 11:00", "set:delete", "none:rename"], "with nothing typed the edit list should offer the block's own start and end");
+        assert_eq!(text_of(&opened, "status"), "Editing  ·  task tap  ·  10:00–11:00  ·  1:00", "the status should name the block being edited");
+        let put = enter(&mut store, &spot("", "set:end 11:00", "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
+        assert_eq!(put["update"]["ids"]["query"]["text"], "end 11:00", "↩ on a time should put it in the line to change");
         let preview = typed(&store, &spot("end 10:40", "", "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
         assert_eq!(row(&preview, SAVE)["title.text"], "End task tap at 10:40 instead of 11:00", "typing should preview the edit");
         let refused = typed(&store, &spot("start 08:00", "", "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
