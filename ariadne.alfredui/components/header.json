@@ -37,7 +37,7 @@
       },
       "id": "query",
       "type": "textfield",
-      "text": "{var:typed}",
+      "text": "",
       "focus": true,
       "placeholder": "Search · #area ^project !idea +today +all +done · ? for help · or type a new item",
       "bordered": false,

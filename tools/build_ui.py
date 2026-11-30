@@ -50,7 +50,7 @@ def actions():
 def header():
     field = {
         "constraints": {"region": "centre", "position": "centre", "stretch": "horizontal"},
-        "id": "query", "type": "textfield", "text": "{var:typed}", "focus": True,
+        "id": "query", "type": "textfield", "text": "", "focus": True,
         "placeholder": "Search · #area ^project !idea +today +all +done · ? for help · or type a new item",
         "bordered": False, "focusring": False, "background": None,
         "font": {"size": 22, "weight": "light"}, "textinsets": {"horizontal": 0, "vertical": 0},
@@ -145,7 +145,10 @@ def window():
     back = script("leave", ["{var:view}", "{var:back}", "{value:query.text}"], **{"async": True})
     root = {
         "type": "view", "layout": "border",
-        "events": [{"triggers": ["preload", "launched"], "action": script("start", ["{var:typed}"], **{"async": True})}],
+        "events": [
+            {"triggers": ["preload"], "action": script("start", ["{var:typed}"], **{"async": True})},
+            {"triggers": ["launched"], "action": script("opened", ["{var:typed}"], **{"async": True})},
+        ],
         "shortcuts": [
             {"shortcut": "↑", "action": {"type": "function", "src": "items", "args": "selectprevious"}},
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},

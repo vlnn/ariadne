@@ -103,8 +103,7 @@
       "events": [
         {
           "triggers": [
-            "preload",
-            "launched"
+            "preload"
           ],
           "action": {
             "type": "script",
@@ -112,6 +111,21 @@
             "args": [
               "ui",
               "start",
+              "{var:typed}"
+            ],
+            "async": true
+          }
+        },
+        {
+          "triggers": [
+            "launched"
+          ],
+          "action": {
+            "type": "script",
+            "src": "scripts/ariadne",
+            "args": [
+              "ui",
+              "opened",
               "{var:typed}"
             ],
             "async": true

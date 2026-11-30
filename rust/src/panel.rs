@@ -1156,7 +1156,15 @@ fn takes_everything(view: &str) -> bool {
     view == SEARCH_VIEW || guide::view_named(view).is_some_and(|view| view.name != HELP_VIEW)
 }
 
+// a text the field holds before it gets the focus comes up selected, so a typed word would replace it:
+// loading before the panel shows leaves the field alone, and the line is put in once it has opened
 pub fn start(store: &Store, typed: &str, today: NaiveDate) -> Value {
+    let mut action = search_view(store, typed, today, None);
+    action["update"]["ids"]["query"] = json!({ "placeholder": SEARCH_HINT });
+    action
+}
+
+pub fn opened(store: &Store, typed: &str, today: NaiveDate) -> Value {
     search_view(store, typed, today, None)
 }
 
@@ -2033,6 +2041,14 @@ mod tests {
         assert!(uids(&listed).iter().all(|uid| uid.starts_with(BLOCK_VIEW)) && uids(&listed).len() == 2, "the blocks should be rows that ↩ edits");
         let back = leave(&store, &spot("today #work", "", TIME_VIEW, FROM_GLANCE), day(TODAY));
         assert_eq!((back["variables"]["view"].as_str(), back["update"]["ids"]["query"]["text"].as_str()), (Some("glance"), Some("today #work")), "⌃[ should return to the glance on the same window");
+    }
+
+    #[test]
+    fn a_prefilled_line_is_put_in_once_the_panel_is_open() {
+        let store = day_of_work("opened");
+        let filtered = opened(&store, "#w ", day(TODAY));
+        assert_eq!(filtered["update"]["ids"]["query"]["text"], "#w ", "the filter should be set after the field has the focus, so it is not selected");
+        assert!(start(&store, "#w ", day(TODAY))["update"]["ids"]["query"]["text"].is_null(), "loading before the panel shows should not touch the field");
     }
 
     #[test]
