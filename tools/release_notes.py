@@ -3,6 +3,7 @@ import subprocess
 import sys
 
 TRAILERS = ("Co-Authored-By:", "Claude-Session:", "Signed-off-by:")
+BUMP = "Bump the version to "
 
 
 def git(*args: str) -> str:
@@ -24,15 +25,19 @@ def as_section(message: str) -> str:
     return f"### {subject}\n\n{body.strip()}".strip()
 
 
+def is_news(message: str) -> bool:
+    return bool(message.strip()) and not message.strip().startswith(BUMP)
+
+
 def notes(messages: list[str]) -> str:
-    return "\n\n".join(as_section(message) for message in messages if message.strip())
+    return "\n\n".join(as_section(message) for message in messages if is_news(message))
 
 
 def main(tag: str) -> None:
     tags = git("tag", "--list", "v*", "--sort=version:refname").split()
     since = previous_tag(tags, tag)
     span = f"{since}..{tag}" if since else tag
-    messages = git("log", "--reverse", "--format=%B%x00", span).split("\x00")
+    messages = git("log", "--reverse", "--no-merges", "--format=%B%x00", span).split("\x00")
     print(notes(messages))
 
 
