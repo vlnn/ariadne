@@ -40,15 +40,17 @@ pub const TOPICS: [Topic; 28] = [
     },
     Topic {
         title: "#  ^  !  +",
-        note: "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line",
+        note: "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line, ⇥ extends what you typed to the first one",
         article: &[
             "A symbol with nothing after it asks what there is to choose from. The choices come first as rows, and the items they hold follow.",
             "`#` lists the areas with their counts, `^` the projects with their progress, `!` the three kinds and `+` the four lists. Letters after the symbol narrow the choices. ↩ on a choice completes it in the line, so you never have to remember how an area or a project is spelled.",
+            "⇥ does the same without leaving the line: it extends the last word to the first choice listed, or to the selected one, so `#w` ⇥ becomes `#work`.",
             "This works on the last word of any line, so it also completes a new item or an edit.",
         ],
         examples: &[
             ("#", "every area as “N open · N today”, then every open item"),
             ("#w", "only the areas that start with w, then their items"),
+            ("#w ⇥", "the line becomes the first of those areas, say `#work`"),
             ("^", "every project with “N of M done”, then the items inside projects"),
             ("Buy stamps #", "the areas, to pick where the new item goes"),
         ],
