@@ -45,7 +45,7 @@ const NUDGES_ON: &str = "nudges-on";
 const NUDGES_OFF: &str = "nudges-off";
 const BAR_INSTALL: &str = "bar-install";
 const PUT: &str = "put:";
-const PUT_KEYS: &str = "↩ put it in the line\n⎋ close";
+const PUT_KEYS: &str = "↩ or ⇥ put it in the line\n⎋ close";
 const KINDS: [(&str, Kind); 3] = [("!task", Kind::Task), ("!idea", Kind::Idea), ("!project", Kind::Project)];
 const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finished ones included"), ("+all", "every open item"), ("+sug", "suggestions only"), ("+done", "finished items, newest first")];
 const DAYS_SHOWN: i64 = 7;
@@ -1062,6 +1062,28 @@ pub fn completed(typed: &str, token: &str) -> String {
     format!("{kept}{token} ")
 }
 
+fn choices(store: &Store, line: &str, today: NaiveDate) -> Vec<String> {
+    let rows = completions(store, line, today).into_iter().chain(reminders::put_rows(line));
+    rows.filter_map(|row| row["uid"].as_str().and_then(|uid| uid.strip_prefix(PUT)).map(str::to_string)).collect()
+}
+
+fn extension(store: &Store, line: &str, selected: &str, today: NaiveDate) -> Option<String> {
+    let choices = choices(store, line, today);
+    let picked = selected.strip_prefix(PUT).filter(|token| choices.iter().any(|choice| choice == token));
+    picked.map(str::to_string).or_else(|| choices.into_iter().next())
+}
+
+// ⇥ arrives as its own key, or as a tab the field let into the line: either way no tab stays there
+pub fn tab(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let line = spot.typed.replace(['\n', '\t'], "");
+    let extended = if spot.view == SEARCH_VIEW { extension(store, &line, spot.selected, today) } else { None };
+    match extended {
+        Some(token) => Ok(search_view(store, &completed(&line, &token), today, None)),
+        None if spot.typed.contains('\t') => Ok(json!({ "update": { "ids": { "query": { "text": line } } } })),
+        None => Ok(nothing_to_do()),
+    }
+}
+
 fn help_entries() -> Vec<Entry> {
     let lines = guide::TOPICS.iter().enumerate().map(|(number, topic)| entry(&format!("{ARTICLE}{number}"), "info.circle", topic.title, topic.note));
     let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW).map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, view.title, view.note));
@@ -1265,6 +1287,9 @@ pub fn opened(store: &Store, typed: &str, today: NaiveDate) -> Value {
 }
 
 pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    if spot.typed.contains('\t') {
+        return tab(store, spot, today);
+    }
     let text = spot.typed.replace('\n', "");
     if spot.view.starts_with(ARTICLE) {
         return Ok(typed_over_article(store, spot, &text, today));
@@ -2668,6 +2693,57 @@ mod tests {
         assert_eq!(uids(&exact), ["tap", "idea"], "an area typed whole should not be offered again");
         let put = enter(&mut store, &spot("task #h", "put:#home", "", ""), day(TODAY)).unwrap();
         assert_eq!(text_of(&put, "query"), "task #home ", "↩ on an area row should complete it in the line and keep the rest");
+    }
+
+    #[test]
+    fn tab_extends_the_last_word_to_a_choice() {
+        let store = store("tab");
+        let cases = [
+            ("#w", "", "#work ", "⇥ should extend a begun area to the first one found"),
+            ("#", "", "#admin ", "⇥ on a bare symbol should take the first choice"),
+            ("#", "put:#home", "#home ", "⇥ should take the selected choice over the first one"),
+            ("#h", "put:#work", "#home ", "⇥ should ignore a selection that is not one of the choices"),
+            ("task #h", "tap", "task #home ", "⇥ should keep the rest of the line"),
+            ("#w\t", "", "#work ", "a tab the field let into the line should extend it too"),
+            ("!i", "", "!idea ", "⇥ should extend a kind"),
+            ("+d", "", "+done ", "⇥ should extend a list"),
+            ("remi", "", "reminders ", "⇥ should extend a begun word that has a choice"),
+        ];
+        for (line, selected, expected, why) in cases {
+            let extended = tab(&store, &spot(line, selected, "", ""), day(TODAY)).unwrap();
+            assert_eq!(text_of(&extended, "query"), expected, "{why}");
+        }
+        let listed = tab(&store, &spot("#h", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&listed), ["tap", "idea"], "⇥ should list what the extended line finds");
+    }
+
+    #[test]
+    fn tab_leaves_alone_what_it_cannot_extend() {
+        let store = store("tab-nothing");
+        let cases = [
+            ("#zzz", "", "an area nothing starts with should stay as typed"),
+            ("#home", "", "an area typed whole should stay as typed"),
+            ("tap", "", "a plain word should stay as typed"),
+            ("#w ", "", "a finished word should stay as typed"),
+            ("#w", "edit:tap", "⇥ should extend only in the list"),
+        ];
+        for (line, view, why) in cases {
+            assert_eq!(tab(&store, &spot(line, "", view, ""), day(TODAY)).unwrap(), json!({}), "{why}");
+        }
+    }
+
+    #[test]
+    fn a_tab_in_the_line_never_stays_there() {
+        let store = store("tab-typed");
+        let cases = [
+            ("#w\t", "", "#work ", "a typed tab should extend the line in the list"),
+            ("tap\t", "", "tap", "a tab with nothing to extend should be taken out of the line"),
+            ("#w\t", "edit:tap", "#w", "a tab outside the list should be taken out of the line"),
+        ];
+        for (line, view, expected, why) in cases {
+            let answer = typed(&store, &spot(line, "", view, ""), day(TODAY)).unwrap();
+            assert_eq!(text_of(&answer, "query"), expected, "{why}");
+        }
     }
 
     #[test]

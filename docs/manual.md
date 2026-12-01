@@ -61,7 +61,7 @@ The line only searches; it never changes anything until you press ↩. With noth
 | `^project` | that project and its tasks |
 | `+today` `+all` `+sug` `+done` | today's list with finished items · every open item · suggestions only · finished items, newest first |
 
-A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line.
+A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line. ⇥ extends the word you are typing to the first choice listed, or to the selected one: `#w` ⇥ becomes `#work`.
 
 **Example:** `#home !idea paint` lists open ideas in `#home` whose text contains "paint". `+done #home` lists what you finished there.
 
