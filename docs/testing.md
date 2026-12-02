@@ -78,7 +78,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 P1. Capture `Rebuild shed !project #home`. Then type `Buy timber ^shed`: the capture row reads "new task · in ^Rebuild shed". ↩, and the new task has `#home` without your typing it.
 P2. Type `Buy sail ^yacht`: the row says no project matches, and ↩ does nothing.
 P3. `^shed`: the project first with "0 of 1 done", then its task with "^Rebuild shed". `!project` lists only projects.
-P4. ↩ on the project, "Its tasks…": the line becomes `^rebuild-shed` and lists the same.
+P4. ↩ on the project, "Its tasks…": the line becomes `^rebuild-shed` and lists the same. ↩ on the project again, "Add a task…": the line empties and one row waits for text. Type `buy paint`: the row reads "Add to Rebuild shed: buy paint". ↩: the project's tasks are listed with the new one, and ⌃[ from the empty line adds nothing.
 P5. ↩ on the task, Edit…: the line ends with `^rebuild-shed`. Delete that word, ↩: the task no longer shows the project. Put it back with ⇧↩ on a search that lists it, Edit all…, `^shed`.
 P6. Mark the task done: the project row reads "1 of 1 done". With time logged on the task, the project's details in the right pane end with "h:mm on its tasks".
 P7. `items.edn`: the task has `:project "<the project's id>"`.
