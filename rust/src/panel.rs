@@ -31,6 +31,8 @@ const ALL_VIEW: &str = "all";
 const ONE_VIEW: &str = "one:";
 const EDIT_VIEW: &str = "edit:";
 const ADD_VIEW: &str = "add:";
+const ADD_TASK: &str = "add-task:";
+const ADD_TASK_KEYS: &str = "↩ type the task\n⎋ close";
 const EDIT_ALL_VIEW: &str = "editall";
 const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
@@ -550,6 +552,27 @@ fn new_line_rows(store: &Store, draft: &Draft, clocked: &Typed) -> Vec<Value> {
     capture.into_iter().chain(start_rows(store, clocked)).collect()
 }
 
+// the project whose marker is all the line holds: the list is then that project and its tasks
+fn project_alone<'a>(store: &'a Store, line: &str) -> Option<&'a Item> {
+    let marker = line.trim().to_lowercase();
+    let is_it = |item: &&Item| item.kind == Kind::Project && item.status != Status::Dropped && project::marker(item).to_lowercase() == marker;
+    store.items.iter().find(is_it)
+}
+
+fn add_task_row(project: &Item) -> Value {
+    let mut row = entry_row(&entry(&format!("{ADD_TASK}{}", project.id), "plus.circle", &format!("Add a task to {}…", project.text), &format!("a new item inside {}", project::marker(project))));
+    row["d_keys"] = json!(ADD_TASK_KEYS);
+    row
+}
+
+fn with_a_task_to_add(store: &Store, mut rows: Vec<Value>, line: &str) -> Vec<Value> {
+    if let Some(project) = project_alone(store, line) {
+        let under_it = rows.iter().position(|row| row["uid"] == project.id.as_str()).map_or(0, |at| at + 1);
+        rows.insert(under_it, add_task_row(project));
+    }
+    rows
+}
+
 fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let within = scoped(store, raw);
     let (typed, typed_within) = (raw, within.as_str());
@@ -561,7 +584,8 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
         return ids;
     }
     let found = search::found(&store.items, &search, today);
-    let unscoped = search::parse(&timed(store, typed).line, &store.items);
+    let unscoped_line = timed(store, typed).line;
+    let unscoped = search::parse(&unscoped_line, &store.items);
     let at_home = unscoped.flag.is_none() && unscoped.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
     rows.extend(guide::with_filter(typed).map(|(view, filter)| filtered_view_row(view, filter)));
@@ -579,7 +603,7 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let shown: Vec<&str> = rows.iter().filter_map(|row| row["uid"].as_str()).collect();
     let listed_once = |row: &&Row| !shown.contains(&row.item.id.as_str()) && !(lists_projects && row.item.kind == Kind::Project);
     let fresh: Vec<Value> = found.iter().filter(listed_once).map(|row| item_row(store, row, today)).collect();
-    rows.extend(fresh);
+    rows.extend(with_a_task_to_add(store, fresh, &unscoped_line));
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
     rows.extend(reminders::put_rows(typed));
@@ -676,6 +700,16 @@ fn claim_entries(store: &Store, item: &Item, back: &str) -> Vec<Entry> {
     awake.into_iter().chain([entry("claim", "play.circle", &title(since), &gap_note(store, since))]).collect()
 }
 
+// first in an open project's menu, but after Stop while its clock runs; a finished project keeps Reopen first
+fn place_of_adding(project: &Item, entries: &[Entry]) -> usize {
+    let stops = entries.first().is_some_and(|entry| entry.key == "stop");
+    match (project.is_open(), stops) {
+        (true, true) => 1,
+        (true, false) => 0,
+        (false, _) => entries.len(),
+    }
+}
+
 fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec<Entry> {
     let own = |key, glyph, title| entry(key, glyph, title, &item.text);
     let picked = item.is_picked_for(today);
@@ -694,7 +728,8 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
         entries.push(entry("tasks", "list.bullet", "Its tasks…", &note));
     }
     if item.kind == Kind::Project && item.status != Status::Dropped {
-        entries.push(entry("add", "plus.circle", "Add a task…", &format!("a new item inside {}", project::marker(item))));
+        let add = entry("add", "plus.circle", "Add a task…", &format!("a new item inside {}  ·  clock the task, not the whole project", project::marker(item)));
+        entries.insert(place_of_adding(item, &entries), add);
     }
     entries.push(own("edit", "pencil", "Edit…"));
     entries.push(own("copy", "doc.on.doc", "Copy its text"));
@@ -1900,6 +1935,7 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
             let message = budgets::set(store, typed)?;
             return Ok(search_view(store, budgets::LIST, today, Some(&message)));
         }
+        row if row.starts_with(ADD_TASK) => return add_view(store, &row[ADD_TASK.len()..], typed, today),
         line if line.starts_with(budgets::PUT_LINE) => return menu_view(store, &format!("{}{}", budgets::ONE, &line[budgets::PUT_LINE.len()..]), typed, today),
         reminder if reminder.starts_with(reminders::ONE) => return menu_view(store, reminder, typed, today),
         UNDO => undo::undo(&mut store.journal)?,
@@ -3187,7 +3223,7 @@ mod tests {
         assert_eq!(uids(&all), ["put:^rebuild-shed", "put:^bike-rack", "tap"], "^ should list the projects, then the open items inside projects");
         assert_eq!(row(&all, "put:^rebuild-shed")["meta.text"], "Rebuild shed  ·  1 of 2 done", "a project row should name it and show its progress");
         let put = enter(&mut store, &spot("^", "put:^rebuild-shed", "", ""), day(TODAY)).unwrap();
-        assert_eq!((text_of(&put, "query"), uids(&put)[..2].to_vec()), ("^rebuild-shed ", vec!["shed".to_string(), "tap".to_string()]), "↩ on it should narrow to that project, which is then listed as an item");
+        assert_eq!((text_of(&put, "query"), uids(&put)[..3].to_vec()), ("^rebuild-shed ", vec!["shed".to_string(), "add-task:shed".to_string(), "tap".to_string()]), "↩ on it should narrow to that project, which is then listed as an item, with a row to add a task");
     }
 
     #[test]
@@ -3234,7 +3270,7 @@ mod tests {
         let menu = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
         assert_eq!(row(&menu, "tasks")["meta.text"], "1 of 2 done", "a project's menu should offer its tasks with progress");
         let listed = enter(&mut store, &spot("", "tasks", "one:shed", ""), day(TODAY)).unwrap();
-        assert_eq!((text_of(&listed, "query"), uids(&listed)[..2].to_vec()), ("^rebuild-shed", vec!["shed".to_string(), "tap".to_string()]), "Its tasks… should search for the project's marker");
+        assert_eq!((text_of(&listed, "query"), uids(&listed)[..3].to_vec()), ("^rebuild-shed", vec!["shed".to_string(), "add-task:shed".to_string(), "tap".to_string()]), "Its tasks… should search for the project's marker");
     }
 
     #[test]
@@ -3253,6 +3289,34 @@ mod tests {
         assert_eq!((task.text.as_str(), task.project.as_deref(), task.areas.iter().cloned().collect::<Vec<_>>()), ("buy paint", Some("shed"), vec!["home".to_string()]), "↩ should capture the task inside the project");
         assert_eq!((text_of(&added, "query"), uids(&added).contains(&task.id)), ("^rebuild-shed", true), "the project's tasks should follow, with the new one");
         assert!(text_of(&added, "notice").contains("buy paint"), "the notice should name the new task");
+    }
+
+    #[test]
+    fn adding_a_task_leads_an_open_projects_menu() {
+        let mut store = with_project("add-first");
+        let menu = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&menu)[..2], ["add", "start"], "Add a task… should come before Start the clock: a task is the better thing to clock");
+        start_item(&mut store, "shed", None, day(TODAY)).unwrap();
+        let running = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&running)[..2], ["stop", "add"], "while the project's clock runs, Stop should stay first");
+        let mut store = with_project("add-finished");
+        store.find_mut("shed").unwrap().toggle_done(day(TODAY));
+        let finished = enter(&mut store, &spot("+done", "shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!((uids(&finished)[0].as_str(), uids(&finished).contains(&"add".to_string())), ("done", true), "a finished project should lead with Reopen and still take tasks");
+    }
+
+    #[test]
+    fn the_list_of_a_projects_tasks_offers_to_add_one() {
+        let mut store = with_project("add-in-list");
+        let listed = enter(&mut store, &spot("", "tasks", "one:shed", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&listed)[..3], ["shed", "add-task:shed", "tap"], "Its tasks… should offer to add a task right under the project");
+        assert_eq!(row(&listed, "add-task:shed")["title.text"], "Add a task to Rebuild shed…", "the row should name the project");
+        let adding = enter(&mut store, &spot("^rebuild-shed", "add-task:shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!(adding["variables"], json!({ "view": "add:shed", "back": "^rebuild-shed" }), "↩ on the row should open the line for the task and remember the list");
+        for line in ["^rebuild", "^rebuild-shed paint", "^rebuild-shed +done", "shed", ""] {
+            let rows = typed(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
+            assert!(!uids(&rows).iter().any(|uid| uid.starts_with(ADD_TASK)), "{line:?} is not a project's marker alone and should offer no such row");
+        }
     }
 
     #[test]
