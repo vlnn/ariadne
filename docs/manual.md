@@ -61,7 +61,9 @@ The line only searches; it never changes anything until you press ↩. With noth
 | `^project` | that project and its tasks |
 | `+today` `+all` `+sug` `+done` | today's list with finished items · every open item · suggestions only · finished items, newest first |
 
-A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line. ⇥ extends the word you are typing to the first choice listed, or to the selected one: `#w` ⇥ becomes `#work`.
+A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line. Areas with nothing open come after the ones in use: those only finished items have, and tags used only on the clock.
+
+**⇥ extends the line** to the selected row, or to the first row that can be taken. ⌃I does the same. On a choice it completes the last word: `#w` ⇥ becomes `#work`. On an item, or a line logged on the clock, the line becomes its text: `tap` ⇥ becomes `Fix the tap`, and a time at the end stays. When nothing can be taken, the bottom line says so.
 
 **Example:** `#home !idea paint` lists open ideas in `#home` whose text contains "paint". `+done #home` lists what you finished there.
 

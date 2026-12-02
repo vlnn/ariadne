@@ -40,17 +40,19 @@ pub const TOPICS: [Topic; 28] = [
     },
     Topic {
         title: "#  ^  !  +",
-        note: "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line, ⇥ extends what you typed to the first one",
+        note: "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line, ⇥ or ⌃I extends what you typed to the first one, or to the first item found",
         article: &[
             "A symbol with nothing after it asks what there is to choose from. The choices come first as rows, and the items they hold follow.",
             "`#` lists the areas with their counts, `^` the projects with their progress, `!` the three kinds and `+` the four lists. Letters after the symbol narrow the choices. ↩ on a choice completes it in the line, so you never have to remember how an area or a project is spelled.",
-            "⇥ does the same without leaving the line: it extends the last word to the first choice listed, or to the selected one, so `#w` ⇥ becomes `#work`.",
+            "⇥ does the same without leaving the line, and ⌃I is the same key: it extends the line to the selected row, or to the first row that can be taken. On a choice that completes the last word, so `#w` ⇥ becomes `#work`. On an item, or a line logged on the clock, the line becomes its text, with a time at the end kept.",
+            "Areas with nothing open are offered too, after the ones in use: areas that only finished items have, and tags used only on the clock.",
             "This works on the last word of any line, so it also completes a new item or an edit.",
         ],
         examples: &[
             ("#", "every area as “N open · N today”, then every open item"),
             ("#w", "only the areas that start with w, then their items"),
             ("#w ⇥", "the line becomes the first of those areas, say `#work`"),
+            ("tap ⇥", "the line becomes the first item found, say `Fix the tap`"),
             ("^", "every project with “N of M done”, then the items inside projects"),
             ("Buy stamps #", "the areas, to pick where the new item goes"),
         ],

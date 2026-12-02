@@ -46,6 +46,7 @@ const NUDGES_OFF: &str = "nudges-off";
 const BAR_INSTALL: &str = "bar-install";
 const PUT: &str = "put:";
 const PUT_KEYS: &str = "↩ or ⇥ put it in the line\n⎋ close";
+const NOTHING_OPEN: &str = "nothing open";
 const KINDS: [(&str, Kind); 3] = [("!task", Kind::Task), ("!idea", Kind::Idea), ("!project", Kind::Project)];
 const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finished ones included"), ("+all", "every open item"), ("+sug", "suggestions only"), ("+done", "finished items, newest first")];
 const DAYS_SHOWN: i64 = 7;
@@ -72,7 +73,7 @@ const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for t
 const SAVE_KEYS: &str = "↩ save\n⌃[ cancel";
 const GONE: &str = "That item is not in the file any more";
 const QUIET: &str = "secondaryLabelColor";
-const SEARCH_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘E edit\n⇧↩ actions for everything listed\n⎋ close";
+const SEARCH_KEYS: &str = "↩ menu · ⇥ into the line · ⌘D done · ⌘T today · ⌘E edit\n⇧↩ actions for everything listed\n⎋ close";
 const ACT_KEYS: &str = "↩ do it\n⎋ close";
 const CLOCK: &str = "clock";
 const START_LINE: &str = "start-line";
@@ -1012,6 +1013,12 @@ fn offered(tokens: Vec<(String, String)>, typed: &str, glyph: &'static str) -> V
     tokens.iter().map(|(token, note)| put_row(token, glyph, note)).collect()
 }
 
+fn known_areas(store: &Store) -> std::collections::BTreeSet<String> {
+    let on_items = store.items.iter().flat_map(|item| item.areas.iter().cloned());
+    let on_the_clock = store.journal.blocks().into_iter().flat_map(|block| clock::areas_of(&block.target, &[]));
+    on_items.chain(on_the_clock).collect()
+}
+
 fn area_puts(store: &Store, token: &str, today: NaiveDate) -> Vec<Value> {
     let prefix = token[1..].to_lowercase();
     let mut counts: std::collections::BTreeMap<&str, (usize, usize)> = std::collections::BTreeMap::new();
@@ -1022,7 +1029,10 @@ fn area_puts(store: &Store, token: &str, today: NaiveDate) -> Vec<Value> {
         }
     }
     let note = |open: usize, picked: usize| if picked > 0 { format!("{open} open  ·  {picked} today") } else { format!("{open} open") };
-    offered(counts.iter().map(|(area, (open, picked))| (format!("#{area}"), note(*open, *picked))).collect(), token, "number")
+    let in_use = counts.iter().map(|(area, (open, picked))| (format!("#{area}"), note(*open, *picked)));
+    let known = known_areas(store);
+    let quiet = known.iter().filter(|area| area.starts_with(&prefix) && !counts.contains_key(area.as_str())).map(|area| (format!("#{area}"), NOTHING_OPEN.to_string()));
+    offered(in_use.chain(quiet).collect(), token, "number")
 }
 
 fn project_puts(store: &Store, token: &str) -> Vec<Value> {
@@ -1062,25 +1072,50 @@ pub fn completed(typed: &str, token: &str) -> String {
     format!("{kept}{token} ")
 }
 
-fn choices(store: &Store, line: &str, today: NaiveDate) -> Vec<String> {
-    let rows = completions(store, line, today).into_iter().chain(reminders::put_rows(line));
-    rows.filter_map(|row| row["uid"].as_str().and_then(|uid| uid.strip_prefix(PUT)).map(str::to_string)).collect()
+fn listed_uids(ids: &Ids) -> Vec<String> {
+    let rows = ids["items"]["data"]["src"].as_array().cloned().unwrap_or_default();
+    rows.iter().filter_map(|row| row["uid"].as_str().map(str::to_string)).collect()
 }
 
-fn extension(store: &Store, line: &str, selected: &str, today: NaiveDate) -> Option<String> {
-    let choices = choices(store, line, today);
-    let picked = selected.strip_prefix(PUT).filter(|token| choices.iter().any(|choice| choice == token));
-    picked.map(str::to_string).or_else(|| choices.into_iter().next())
+fn time_at_the_end<'a>(store: &Store, line: &'a str) -> &'a str {
+    let words = timewords::parse(line, store.now).line;
+    line.trim().strip_prefix(words.as_str()).filter(|_| !words.is_empty()).unwrap_or_default()
+}
+
+fn extended_to(store: &Store, line: &str, uid: &str) -> Option<String> {
+    let timed = |text: &str| format!("{text}{}", time_at_the_end(store, line));
+    if let Some(token) = uid.strip_prefix(PUT) {
+        return Some(completed(line, token));
+    }
+    if let Some(logged) = uid.strip_prefix(RESUME) {
+        return Some(timed(logged));
+    }
+    store.items.iter().find(|item| item.id == uid).map(|item| timed(&item.text))
+}
+
+fn extended(store: &Store, line: &str, selected: &str, today: NaiveDate) -> Option<String> {
+    let listed = listed_uids(&search_ids(store, line, today));
+    let selected_first = listed.iter().filter(|uid| *uid == selected).chain(&listed);
+    selected_first.into_iter().find_map(|uid| extended_to(store, line, uid))
+}
+
+fn told(message: &str, line: Option<&str>) -> Value {
+    let mut ids = Ids::new();
+    ids.insert("notice".into(), status(message, QUIET));
+    ids.extend(line.map(|line| ("query".to_string(), json!({ "text": line }))));
+    json!({ "update": { "ids": ids } })
 }
 
 // ⇥ arrives as its own key, or as a tab the field let into the line: either way no tab stays there
 pub fn tab(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     let line = spot.typed.replace(['\n', '\t'], "");
-    let extended = if spot.view == SEARCH_VIEW { extension(store, &line, spot.selected, today) } else { None };
-    match extended {
-        Some(token) => Ok(search_view(store, &completed(&line, &token), today, None)),
-        None if spot.typed.contains('\t') => Ok(json!({ "update": { "ids": { "query": { "text": line } } } })),
-        None => Ok(nothing_to_do()),
+    let rewritten = spot.typed.contains('\t').then_some(line.as_str());
+    if spot.view != SEARCH_VIEW {
+        return Ok(rewritten.map_or_else(nothing_to_do, |line| told("", Some(line))));
+    }
+    match extended(store, &line, spot.selected, today) {
+        Some(longer) => Ok(search_view(store, &longer, today, None)),
+        None => Ok(told(&format!("Nothing to extend “{line}” to"), rewritten)),
     }
 }
 
@@ -2695,19 +2730,33 @@ mod tests {
         assert_eq!(text_of(&put, "query"), "task #home ", "↩ on an area row should complete it in the line and keep the rest");
     }
 
+    fn with_meetings(name: &str) -> Store {
+        let mut store = clocked(name, &[("09:00", line("standup #meeting")), ("10:00", Target::Stop)]);
+        store.items[3].areas = ["archive".to_string()].into();
+        store
+    }
+
     #[test]
-    fn tab_extends_the_last_word_to_a_choice() {
-        let store = store("tab");
+    fn tab_extends_the_line_to_the_selected_row_or_the_first_one_that_can_be_taken() {
+        let store = with_meetings("tab");
         let cases = [
             ("#w", "", "#work ", "⇥ should extend a begun area to the first one found"),
             ("#", "", "#admin ", "⇥ on a bare symbol should take the first choice"),
             ("#", "put:#home", "#home ", "⇥ should take the selected choice over the first one"),
-            ("#h", "put:#work", "#home ", "⇥ should ignore a selection that is not one of the choices"),
-            ("task #h", "tap", "task #home ", "⇥ should keep the rest of the line"),
+            ("#h", "put:#work", "#home ", "⇥ should ignore a selection that is not listed"),
+            ("task #h", "put:#home", "task #home ", "⇥ should keep the rest of the line"),
             ("#w\t", "", "#work ", "a tab the field let into the line should extend it too"),
+            ("#mee", "", "#meeting ", "⇥ should extend to an area used only on the clock"),
+            ("#arc", "", "#archive ", "⇥ should extend to an area that only finished items have"),
             ("!i", "", "!idea ", "⇥ should extend a kind"),
             ("+d", "", "+done ", "⇥ should extend a list"),
             ("remi", "", "reminders ", "⇥ should extend a begun word that has a choice"),
+            ("tap", "", "task tap", "⇥ should extend plain words to the first item found"),
+            ("task", "idea", "task idea", "⇥ should extend to the selected item"),
+            ("#h", "tap", "task tap", "⇥ should take a selected item over the first choice"),
+            ("tap -10m", "", "task tap -10m", "⇥ should keep a time at the end of the line"),
+            ("stand", "", "standup #meeting", "⇥ should extend to a line logged before"),
+            ("", "", "task picked", "⇥ on an empty line should take the first item listed"),
         ];
         for (line, selected, expected, why) in cases {
             let extended = tab(&store, &spot(line, selected, "", ""), day(TODAY)).unwrap();
@@ -2718,18 +2767,23 @@ mod tests {
     }
 
     #[test]
-    fn tab_leaves_alone_what_it_cannot_extend() {
+    fn areas_without_open_items_are_offered_after_the_open_ones() {
+        let store = with_meetings("quiet-areas");
+        let all = typed(&store, &spot("#", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(&uids(&all)[..5], ["put:#admin", "put:#home", "put:#work", "put:#archive", "put:#meeting"], "# should list the areas in use, then the others it knows");
+        assert_eq!(row(&all, "put:#meeting")["meta.text"], "nothing open", "an area with no open item should say so");
+    }
+
+    #[test]
+    fn tab_says_when_there_is_nothing_to_extend_to() {
         let store = store("tab-nothing");
-        let cases = [
-            ("#zzz", "", "an area nothing starts with should stay as typed"),
-            ("#home", "", "an area typed whole should stay as typed"),
-            ("tap", "", "a plain word should stay as typed"),
-            ("#w ", "", "a finished word should stay as typed"),
-            ("#w", "edit:tap", "⇥ should extend only in the list"),
-        ];
-        for (line, view, why) in cases {
-            assert_eq!(tab(&store, &spot(line, "", view, ""), day(TODAY)).unwrap(), json!({}), "{why}");
+        let cases = [("#zzz", "an area nothing starts with should be answered"), ("zzz", "words nothing holds should be answered")];
+        for (line, why) in cases {
+            let answer = tab(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
+            assert_eq!(text_of(&answer, "notice"), format!("Nothing to extend “{line}” to"), "{why}");
+            assert!(answer["update"]["ids"]["query"].is_null(), "the line should stay as typed");
         }
+        assert_eq!(tab(&store, &spot("#w", "", "edit:tap", ""), day(TODAY)).unwrap(), json!({}), "⇥ should extend only in the list");
     }
 
     #[test]
@@ -2737,7 +2791,7 @@ mod tests {
         let store = store("tab-typed");
         let cases = [
             ("#w\t", "", "#work ", "a typed tab should extend the line in the list"),
-            ("tap\t", "", "tap", "a tab with nothing to extend should be taken out of the line"),
+            ("zzz\t", "", "zzz", "a tab with nothing to extend should be taken out of the line"),
             ("#w\t", "edit:tap", "#w", "a tab outside the list should be taken out of the line"),
         ];
         for (line, view, expected, why) in cases {
