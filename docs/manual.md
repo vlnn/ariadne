@@ -59,7 +59,7 @@ The line only searches; it never changes anything until you press ↩. With noth
 | `#area` | items in every area that starts with it. `#w` matches `#work` and `#week`, and several `#` match any of them |
 | `!idea` `!project` `!task` | only that kind |
 | `^project` | that project and its tasks |
-| `+today` `+all` `+sug` `+done` | today's list with finished items · every open item · suggestions only · finished items, newest first |
+| `+today` `+all` `+sug` `+done` `+dropped` | today's list with finished items · every open item · suggestions only · finished items, newest first · dropped items |
 
 A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line. Areas with nothing open come after the ones in use: those only finished items have, and tags used only on the clock.
 
@@ -67,7 +67,7 @@ A bare symbol lists its choices: `#` shows the areas with their counts, `^` the 
 
 **Example:** `#home !idea paint` lists open ideas in `#home` whose text contains "paint". `+done #home` lists what you finished there.
 
-> Help: `Type to find items`, `#  ^  !  +`, `#area`, `!idea  !project  !task`, `^project`, `+today  +all  +sug  +done`
+> Help: `Type to find items`, `#  ^  !  +`, `#area`, `!idea  !project  !task`, `^project`, `+today  +all  +sug  +done  +dropped`
 
 ## 3. Capturing items
 
@@ -94,7 +94,7 @@ A line that starts with a time is read as a reminder (chapter 14), so it cannot 
 1. **Start the clock**, or **Stop the clock** if it is running (chapter 8)
 2. **Put on / Take off today's list**
 3. **Mark done**, or **Reopen** if it is finished
-4. **Drop**
+4. **Drop**, or **Restore** on a dropped item. A dropped item shows only under `+dropped`
 5. **Its tasks…** (projects only)
 6. **Edit…** (chapter 6)
 7. **Copy its text**
@@ -112,7 +112,7 @@ Three entries have a key of their own, which works on the selected item in the l
 
 ⇧↩ opens a menu for every item the search lists. In `stats`, `board` and `timeline` it takes every open item the view shows. On a line that lists no items, such as `budget` or `undo`, the bottom line says so. It has:
 
-- **bulk actions with counts:** put on or take off today's list, mark done, reopen, drop
+- **bulk actions with counts:** put on or take off today's list, mark done, reopen, drop, and restore for `+dropped`
 - **Edit all…** (chapter 6)
 - **Copy their text**
 - **exports:** PDF overview for the tablet, Markdown export, Org export

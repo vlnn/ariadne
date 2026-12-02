@@ -9,6 +9,7 @@ pub enum Flag {
     All,
     Suggested,
     Done,
+    Dropped,
 }
 
 #[derive(Debug, PartialEq)]
@@ -24,6 +25,7 @@ fn flag_of(word: &str) -> Option<Flag> {
         "+all" => Some(Flag::All),
         "+sug" | "+suggested" => Some(Flag::Suggested),
         "+done" => Some(Flag::Done),
+        "+dropped" => Some(Flag::Dropped),
         _ => None,
     }
 }
@@ -51,6 +53,10 @@ fn finished(items: &[Item]) -> Vec<Row<'_>> {
     done.into_iter().map(plain).collect()
 }
 
+fn dropped(items: &[Item]) -> Vec<Row<'_>> {
+    items.iter().rev().filter(|item| item.status == Status::Dropped).map(plain).collect()
+}
+
 fn scoped<'a>(items: &'a [Item], scope: Scope, search: &Search, today: NaiveDate) -> Vec<Row<'a>> {
     rows(items, &scope, &search.query, today)
 }
@@ -62,6 +68,7 @@ pub fn found<'a>(items: &'a [Item], search: &Search, today: NaiveDate) -> Vec<Ro
         Some(Flag::Today) => scoped(items, Scope::Today, search, today),
         Some(Flag::Suggested) => scoped(items, Scope::Suggested, search, today),
         Some(Flag::Done) => finished(items).into_iter().filter(|row| search.query.matches(row.item)).collect(),
+        Some(Flag::Dropped) => dropped(items).into_iter().filter(|row| search.query.matches(row.item)).collect(),
     }
 }
 
@@ -81,6 +88,7 @@ pub fn describe(search: &Search) -> String {
         Some(Flag::Today) => "Today",
         Some(Flag::Suggested) => "Suggested",
         Some(Flag::Done) => "Done",
+        Some(Flag::Dropped) => "Dropped",
     };
     if search.words.is_empty() {
         flag.to_string()

@@ -86,6 +86,10 @@ impl Item {
         self.status = Status::Dropped;
     }
 
+    pub fn restore(&mut self) {
+        (self.status, self.done) = (Status::Open, None);
+    }
+
     pub fn from_edn(form: &Edn) -> Result<Item, String> {
         let Edn::Map(entries) = form else {
             return Err(format!("expected an item map, found {form}"));
