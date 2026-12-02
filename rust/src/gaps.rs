@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 const FIRST_STEP_MINUTES: i64 = 15;
 const FRESH_SECONDS: u64 = 60;
 const DISPLAY_ON: &str = "Display is turned on";
+const REFRESH: &str = "pmset -g log | grep 'Display is turned on' | tail -n 50 > \"$1.$$\" && mv -f \"$1.$$\" \"$1\"";
 
 #[derive(Debug, PartialEq)]
 pub struct Part {
@@ -51,17 +52,32 @@ fn is_fresh(path: &Path) -> bool {
     age.is_some_and(|age| age.as_secs() < FRESH_SECONDS)
 }
 
-fn read_power_log() -> String {
-    let read = crate::system::run("/bin/sh", &["-c", "pmset -g log | grep 'Display is turned on' | tail -n 50"]);
-    read.map(|output| String::from_utf8_lossy(&output.stdout).to_string()).unwrap_or_default()
+fn kept_lines(kept: &Path) -> Vec<String> {
+    fs::read_to_string(kept).unwrap_or_default().lines().map(str::to_string).collect()
+}
+
+// rewriting the kept lines makes them fresh, so the keystrokes typed while pmset runs do not start it again
+fn claims_refresh(kept: &Path) -> bool {
+    !is_fresh(kept) && fs::write(kept, kept_lines(kept).join("\n")).is_ok()
+}
+
+// pmset reads the whole power log, which takes seconds: nothing waits for it, the next reading finds what it wrote
+fn refresh_behind(kept: &Path) {
+    if claims_refresh(kept) {
+        crate::system::start("/bin/sh", &["-c", REFRESH, "ariadne", &kept.to_string_lossy()]);
+    }
 }
 
 fn system_lines() -> Vec<String> {
     let kept = kept_log();
-    if !is_fresh(&kept) {
-        fs::write(&kept, read_power_log()).ok();
+    refresh_behind(&kept);
+    kept_lines(&kept)
+}
+
+pub fn warm(power: &Power) {
+    if *power == Power::System {
+        refresh_behind(&kept_log());
     }
-    fs::read_to_string(&kept).unwrap_or_default().lines().map(str::to_string).collect()
 }
 
 pub fn woke(power: &Power, since: NaiveDateTime, now: NaiveDateTime) -> Option<NaiveDateTime> {
@@ -136,6 +152,30 @@ mod tests {
         assert_eq!(woke(&Power::Unknown, moment("2026-11-29T10:30"), moment("2026-11-29T11:00")), None, "without a power log nothing should be claimed");
         assert_eq!(woke(&Power::Lines(log), moment("2026-11-29T10:30"), moment("2026-11-29T11:00")), Some(moment("2026-11-29T10:42")), "given lines should be read like the system's");
     }
+    fn kept_since(name: &str, age: u64) -> PathBuf {
+        let kept = std::env::temp_dir().join(format!("ariadne-test-kept-{name}-{}", crate::store::millis_now()));
+        fs::write(&kept, "2026-11-29 10:42:37 +0100 Notification        \tDisplay is turned on\n").unwrap();
+        let written = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+        fs::File::options().write(true).open(&kept).and_then(|file| file.set_modified(written)).unwrap();
+        kept
+    }
+
+    #[test]
+    fn stale_lines_are_still_read() {
+        let kept = kept_since("read", 600);
+        assert_eq!(kept_lines(&kept).len(), 1, "lines kept ten minutes ago should be read without waiting for new ones");
+    }
+
+    #[test]
+    fn only_stale_lines_are_refreshed_and_only_once() {
+        for (age, expected) in [(5, false), (600, true)] {
+            let kept = kept_since(&format!("claim-{age}"), age);
+            assert_eq!(claims_refresh(&kept), expected, "lines kept {age}s ago should be refreshed: {expected}");
+            assert!(!claims_refresh(&kept), "a refresh under way should not be started again");
+            assert_eq!(kept_lines(&kept).len(), 1, "claiming a refresh should keep the lines there are");
+        }
+    }
+
     use crate::days;
     use crate::journal::fixtures::{at, journal, line};
     use crate::journal::Target;

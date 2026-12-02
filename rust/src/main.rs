@@ -187,7 +187,10 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
     let today = store.today();
     let spot = Spot { typed: arg(args, 0), selected: arg(args, 1), view: arg(args, 2), back: arg(args, 3) };
     match verb {
-        "start" => Ok(panel::start(&store, spot.typed, today)),
+        "start" => {
+            gaps::warm(&store.power);
+            Ok(panel::start(&store, spot.typed, today))
+        }
         "opened" => Ok(panel::opened(&store, spot.typed, today)),
         "typed" => panel::typed(&store, &spot, today),
         "enter" => panel::enter(&mut store, &spot, today),
