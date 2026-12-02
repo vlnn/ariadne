@@ -196,6 +196,8 @@ When nothing has run for 15 minutes since a stop today, the list starts with "Un
 
 An edit that cannot be done shows one row that says why.
 
+With nothing typed, two more rows follow. **Start the clock on it again** resumes what a finished block logged, from now, and closes the panel. On a block logged on an item, **Its item…** opens the item's menu; leaving it or acting in it returns to the blocks.
+
 **Retag many blocks:** in `time` or the glance, ⇧↩, then `#area` adds it to the free lines listed and `-#area` removes it. Blocks logged on items are left alone.
 
 **Undo:** type `undo`, then ↩ takes back the last block edit, claim or retag. Ariadne keeps the last 30.

@@ -337,6 +337,7 @@ pub const TOPICS: [Topic; 28] = [
         note: "retag every block listed: #area adds it to their free lines, -#area removes it · so time yesterday, ⇧↩, #work tags a day, and time month coffee, ⇧↩ a task · undo takes it back",
         article: &[
             "The time view lists the clock's blocks, newest first. ↩ on a block edits it: `start 11:30` and `end 13:30` move its ends, `delete` makes it untracked, and any other text renames a free line. The row says what the edit will do, or why it cannot be done.",
+            "With nothing typed, a block that has ended also offers Start the clock on it again, which resumes its item or free line from now. A block logged on an item offers Its item…: the item's menu, to rename, finish or pick it, which returns to the blocks.",
             "⇧↩ retags every block listed, in the time view and in the glance alike: `#area` adds the area to their free lines and `-#area` removes it. Blocks logged on items are left alone, since an item's areas are changed by editing the item.",
             "Narrow first, then retag: the first word of the line picks the window and the rest filters. `undo` takes a retag back.",
         ],
@@ -345,6 +346,7 @@ pub const TOPICS: [Topic; 28] = [
             ("time month coffee ⇧↩ #break ↩", "puts this month's coffee into #break"),
             ("time week #misc ⇧↩ -#misc ↩", "takes the tag off again"),
             ("time ↩ end 13:30 ↩", "moves the end of the newest block"),
+            ("time yesterday ↩ ↓ ↓ ↓ ↩", "resumes what the newest block of yesterday logged"),
         ],
     },
     Topic {
