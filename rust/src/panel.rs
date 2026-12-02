@@ -30,6 +30,7 @@ const SEARCH_VIEW: &str = "";
 const ALL_VIEW: &str = "all";
 const ONE_VIEW: &str = "one:";
 const EDIT_VIEW: &str = "edit:";
+const ADD_VIEW: &str = "add:";
 const EDIT_ALL_VIEW: &str = "editall";
 const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
@@ -63,6 +64,7 @@ const NOTHING: &str = "none";
 const SEARCH_HINT: &str = "Search · #area ^project !idea +today +all +done · ? for help · or type a new item";
 const MENU_HINT: &str = "Pick what to do · type to narrow · ⌃[ back to the list";
 const EDIT_HINT: &str = "Change the line · ↩ saves · ⌃[ cancels";
+const ADD_HINT: &str = "Type the task, with #area, !kind, due:+3 if you like · ↩ adds it · ⌃[ cancels";
 const EDIT_ALL_HINT: &str = "#area adds · -#area removes · !idea !project !task · due:+3 · due:none · !today";
 const HELP_HINT: &str = "Type to narrow the help · ↩ opens a line's article · ⌃[ back to the list";
 const ARTICLE: &str = "article:";
@@ -690,6 +692,9 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
     if item.kind == Kind::Project {
         let note = project::progress(&store.items, item).unwrap_or_else(|| format!("none yet: add {} to a task", project::marker(item)));
         entries.push(entry("tasks", "list.bullet", "Its tasks…", &note));
+    }
+    if item.kind == Kind::Project && item.status != Status::Dropped {
+        entries.push(entry("add", "plus.circle", "Add a task…", &format!("a new item inside {}", project::marker(item))));
     }
     entries.push(own("edit", "pencil", "Edit…"));
     entries.push(own("copy", "doc.on.doc", "Copy its text"));
@@ -1405,6 +1410,47 @@ fn edit_ids(store: &Store, line: &str, today: NaiveDate) -> Ids {
     ids
 }
 
+// the line of a new task with its project's marker, unless the line names a project itself
+fn line_in_project(project: &Item, line: &str, today: NaiveDate) -> String {
+    match capture::parse(line, today).project {
+        Some(_) => line.to_string(),
+        None => format!("{} {}", line.trim(), project::marker(project)),
+    }
+}
+
+fn add_row(store: &Store, project: &Item, line: &str, today: NaiveDate) -> Value {
+    let draft = capture::parse(&line_in_project(project, line, today), today);
+    if draft.text.is_empty() {
+        return unsaveable("Type the task", &format!("it becomes a new item inside {}", project.text));
+    }
+    match draft_line(store, &draft) {
+        Ok(note) => save_row(&format!("Add to {}: {}", project.text, draft.text), &note),
+        Err(problem) => unsaveable("Cannot add this yet", &problem),
+    }
+}
+
+fn add_ids(store: &Store, view: &str, line: &str, today: NaiveDate) -> Result<Ids, String> {
+    let project = item_of(store, &view[ADD_VIEW.len()..])?;
+    let mut ids = list_ids(vec![add_row(store, project, line, today)], "");
+    ids.insert("status".into(), status(&format!("Adding a task to: {}", project.text), QUIET));
+    Ok(ids)
+}
+
+fn add_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
+    let view = format!("{ADD_VIEW}{id}");
+    let mut ids = add_ids(store, &view, "", today)?;
+    ids.insert("query".into(), json!({ "text": "", "placeholder": ADD_HINT }));
+    ids.insert("notice".into(), status("", "labelColor"));
+    Ok(action(&view, back, ids))
+}
+
+fn added(store: &mut Store, view: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let project = item_of(store, &view[ADD_VIEW.len()..])?;
+    let (line, marker) = (line_in_project(project, &spot.typed.replace('\n', ""), today), project::marker(project));
+    let message = capture::record(store, &line, today)?;
+    Ok(search_view(store, &marker, today, Some(&message)))
+}
+
 fn edit_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
     let line = edit::line_of(item_of(store, id)?, &store.items, today);
     let mut ids = edit_ids(store, &line, today);
@@ -1448,6 +1494,7 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
         SEARCH_VIEW => Ok(search_ids(store, text, today)),
         EDIT_ALL_VIEW => Ok(edit_all_ids(store, spot.back, text, today)),
         view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(store, text, today)),
+        view if view.starts_with(ADD_VIEW) => add_ids(store, view, text, today),
         view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
         view if view.starts_with(reminders::EDIT_VIEW) => Ok(reminders::edit_ids(store, text)),
         RETAG_VIEW => Ok(retag_ids(store, spot.back, text)),
@@ -1727,6 +1774,7 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
         "every" => menu_view(store, ALL_VIEW, &everything_behind(store, spot.back), today),
         "copy" => copied(store, id, spot.back, today),
         "edit" => edit_view(store, id, spot.back, today),
+        "add" => add_view(store, id, spot.back, today),
         "tasks" => Ok(search_view(store, &project::marker(item_of(store, id)?), today, None)),
         "start" | "claim" | "claim-awake" => {
             startable_item(store, id)?;
@@ -1955,6 +2003,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         view if view.starts_with(reminders::EDIT_VIEW) && spot.selected == SAVE => reminders::replaced(store, &view[reminders::EDIT_VIEW.len()..], spot, today),
         EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
         view if view.starts_with(EDIT_VIEW) && spot.selected == SAVE => saved(store, &view[EDIT_VIEW.len()..], spot, today),
+        view if view.starts_with(ADD_VIEW) && spot.selected == SAVE => added(store, view, spot, today),
         view if view.starts_with(ONE_VIEW) && !spot.selected.is_empty() => pick_for_one(store, &view[ONE_VIEW.len()..], spot, today),
         _ => Ok(settled()),
     }
@@ -3186,6 +3235,34 @@ mod tests {
         assert_eq!(row(&menu, "tasks")["meta.text"], "1 of 2 done", "a project's menu should offer its tasks with progress");
         let listed = enter(&mut store, &spot("", "tasks", "one:shed", ""), day(TODAY)).unwrap();
         assert_eq!((text_of(&listed, "query"), uids(&listed)[..2].to_vec()), ("^rebuild-shed", vec!["shed".to_string(), "tap".to_string()]), "Its tasks… should search for the project's marker");
+    }
+
+    #[test]
+    fn a_projects_menu_adds_a_task_to_it() {
+        let mut store = with_project("add-task");
+        let menu = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&menu, "add")["title.text"], "Add a task…", "a project's menu should offer to add a task");
+        assert!(!uids(&enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap()).contains(&"add".to_string()), "an item that is no project should not offer it");
+        let adding = enter(&mut store, &spot("", "add", "one:shed", "shed"), day(TODAY)).unwrap();
+        assert_eq!(adding["variables"], json!({ "view": "add:shed", "back": "shed" }), "Add a task… should open a line for the task");
+        assert_eq!((text_of(&adding, "query"), text_of(&adding, "status"), uids(&adding)), ("", "Adding a task to: Rebuild shed", vec![NOTHING.to_string()]), "the line should start empty and wait for text");
+        let drafted = typed(&store, &spot("buy paint #home due:+2", "", "add:shed", "shed"), day(TODAY)).unwrap();
+        assert_eq!((uids(&drafted), row(&drafted, SAVE)["title.text"].as_str()), (vec![SAVE.to_string()], Some("Add to Rebuild shed: buy paint")), "typing should show the task that will be added");
+        let added = enter(&mut store, &spot("buy paint #home due:+2", SAVE, "add:shed", "shed"), day(TODAY)).unwrap();
+        let task = store.items.last().unwrap();
+        assert_eq!((task.text.as_str(), task.project.as_deref(), task.areas.iter().cloned().collect::<Vec<_>>()), ("buy paint", Some("shed"), vec!["home".to_string()]), "↩ should capture the task inside the project");
+        assert_eq!((text_of(&added, "query"), uids(&added).contains(&task.id)), ("^rebuild-shed", true), "the project's tasks should follow, with the new one");
+        assert!(text_of(&added, "notice").contains("buy paint"), "the notice should name the new task");
+    }
+
+    #[test]
+    fn adding_a_task_refuses_an_empty_line_and_leaves_without_adding() {
+        let mut store = with_project("add-nothing");
+        let count = store.items.len();
+        let refused = enter(&mut store, &spot("  ", NOTHING, "add:shed", "shed"), day(TODAY)).unwrap();
+        assert_eq!((refused, store.items.len()), (settled(), count), "↩ on an empty line should add nothing");
+        let left = leave(&store, &spot("buy paint", "", "add:shed", "shed"), day(TODAY));
+        assert_eq!((text_of(&left, "query"), store.items.len()), ("shed", count), "⌃[ should return to the list without adding");
     }
 
     #[test]

@@ -92,7 +92,7 @@ pub const TOPICS: [Topic; 28] = [
         article: &[
             "A project is an item of its own, made with `!project`. Other items point to it, so a project can be renamed without losing its tasks.",
             "`^` and any part of the name puts a new item into the project. A task with no `#area` takes the project's areas. A `^` that matches no project is refused, so a typing mistake cannot start a second project.",
-            "In a search, `^shed` lists the project and its open tasks, and the project's own menu has Its tasks…. To move a task, change the `^` word in Edit…; for many at once use Edit all… with `^shed` or `^none`.",
+            "In a search, `^shed` lists the project and its open tasks, and the project's own menu has Its tasks… and Add a task…, which opens an empty line for a new task inside the project. To move a task, change the `^` word in Edit…; for many at once use Edit all… with `^shed` or `^none`.",
         ],
         examples: &[
             ("Rebuild shed !project #home", "makes the project"),
@@ -138,7 +138,7 @@ pub const TOPICS: [Topic; 28] = [
         title: "↩ on an item",
         note: "a menu of what can be done with it: start the clock, today, done, drop, edit, copy",
         article: &[
-            "↩ on an item opens its menu: Start the clock (or Stop the clock while it runs), Put on or Take off today's list, Mark done (or Reopen), Drop, Its tasks… for a project, Edit…, Copy its text, and Everything listed…. A dropped item, found with `+dropped`, offers Restore.",
+            "↩ on an item opens its menu: Start the clock (or Stop the clock while it runs), Put on or Take off today's list, Mark done (or Reopen), Drop, Its tasks… and Add a task… for a project, Edit…, Copy its text, and Everything listed…. A dropped item, found with `+dropped`, offers Restore.",
             "The first entry is the usual choice, so ↩ ↩ starts the clock. Typing in the menu narrows its entries, and ⌃[ goes back to the list with the line as it was.",
             "While the menu is open, the pane on the right shows the item's time today, this week and in all, and its last seven days. For a project it adds the time on each of its tasks.",
         ],

@@ -95,7 +95,7 @@ A line that starts with a time is read as a reminder (chapter 14), so it cannot 
 2. **Put on / Take off today's list**
 3. **Mark done**, or **Reopen** if it is finished
 4. **Drop**, or **Restore** on a dropped item. A dropped item shows only under `+dropped`
-5. **Its tasks…** (projects only)
+5. **Its tasks…** and **Add a task…** (projects only). Add a task… opens an empty line: type the task, ↩ adds it inside the project and lists the project's tasks
 6. **Edit…** (chapter 6)
 7. **Copy its text**
 8. **Everything listed…**, which opens the ⇧↩ menu
@@ -151,6 +151,7 @@ An **area** is a tag that never finishes, and everything is grouped by area. A *
 - **Make one:** `Rebuild shed !project #home`
 - **Add to it:** `Buy timber ^shed`. A task with no `#area` takes the project's areas. A `^` that matches no project is refused.
 - **See it:** `^shed` lists the project and its open tasks. `^shed +done` lists the finished ones. The project's own menu has **Its tasks…**.
+- **Add to it from its menu:** ↩ on the project, **Add a task…**, type the task, ↩. Areas, a kind and a due date can be typed as in any new item; with no area the task takes the project's.
 - **Move a task:** Edit…, then change the `^` word. For many tasks, use Edit all… with `^shed` or `^none`.
 
 **Example:** after `Rebuild shed !project #home` and `Buy timber ^shed`, the search `!project` shows "Rebuild shed · 0 of 1 done".
