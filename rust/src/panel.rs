@@ -48,7 +48,8 @@ const PUT: &str = "put:";
 const PUT_KEYS: &str = "↩ or ⇥ put it in the line\n⎋ close";
 const NOTHING_OPEN: &str = "nothing open";
 const KINDS: [(&str, Kind); 3] = [("!task", Kind::Task), ("!idea", Kind::Idea), ("!project", Kind::Project)];
-const FLAGS: [(&str, &str); 4] = [("+today", "everything picked for today, finished ones included"), ("+all", "every open item"), ("+sug", "suggestions only"), ("+done", "finished items, newest first")];
+const FLAGS: [(&str, &str); 5] = [("+today", "everything picked for today, finished ones included"), ("+all", "every open item"), ("+sug", "suggestions only"), ("+done", "finished items, newest first"), ("+dropped", "dropped items, to restore them")];
+const DROPPED_HINT: &str = "+dropped lists it";
 const DAYS_SHOWN: i64 = 7;
 const CLAIM_LINE: &str = "claim-line";
 const CLAIM_AWAKE_LINE: &str = "claim-awake-line";
@@ -683,6 +684,8 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
     if item.status != Status::Dropped {
         entries.push(own("done", "checkmark.circle", if item.is_open() { "Mark done" } else { "Reopen" }));
         entries.push(own("drop", "xmark.circle", "Drop"));
+    } else {
+        entries.push(own("restore", "arrow.uturn.backward.circle", "Restore"));
     }
     if item.kind == Kind::Project {
         let note = project::progress(&store.items, item).unwrap_or_else(|| format!("none yet: add {} to a task", project::marker(item)));
@@ -712,6 +715,7 @@ fn batch_entries(found: &[Row], described: &str, today: NaiveDate) -> Vec<Entry>
         ("all-done", "checkmark.circle", "Mark done", tally(|item, _| item.is_open())),
         ("all-reopen", "arrow.uturn.backward.circle", "Reopen", tally(|item, _| item.status == Status::Done)),
         ("all-drop", "xmark.circle", "Drop", tally(|item, _| item.is_open())),
+        ("all-restore", "arrow.uturn.backward.circle", "Restore", tally(|item, _| item.status == Status::Dropped)),
     ];
     let note = |number: usize| format!("{number} of the {} found  ·  {described}", found.len());
     let fitting = batch.into_iter().filter(|(.., number)| *number > 0);
@@ -1622,9 +1626,13 @@ fn change_one(store: &mut Store, id: &str, key: &str, today: NaiveDate) -> Resul
             item.drop_it();
             "Dropped"
         }
+        "restore" => {
+            item.restore();
+            "Restored"
+        }
         other => return Err(format!("unknown action {other:?}")),
     };
-    let message = format!("{message}: {}", item.text);
+    let message = joined([Some(format!("{message}: {}", item.text)), (key == "drop").then(|| DROPPED_HINT.to_string())]);
     store.save()?;
     settle_clock(store).map(|_| message)
 }
@@ -1635,6 +1643,7 @@ fn applies(key: &str, item: &Item, today: NaiveDate) -> bool {
         "all-untoday" => item.is_open() && item.is_picked_for(today),
         "all-done" | "all-drop" => item.is_open(),
         "all-reopen" => item.status == Status::Done,
+        "all-restore" => item.status == Status::Dropped,
         _ => false,
     }
 }
@@ -1643,6 +1652,7 @@ fn change(key: &str, item: &mut Item, today: NaiveDate) {
     match key {
         "all-today" | "all-untoday" => item.toggle_today(today),
         "all-done" | "all-reopen" => item.toggle_done(today),
+        "all-restore" => item.restore(),
         _ => item.drop_it(),
     }
 }
@@ -1658,6 +1668,7 @@ fn change_found(store: &mut Store, back: &str, key: &'static str, today: NaiveDa
         "all-untoday" => "Took off today's list",
         "all-done" => "Marked done",
         "all-reopen" => "Reopened",
+        "all-restore" => "Restored",
         _ => "Dropped",
     };
     store.save()?;
@@ -1746,7 +1757,7 @@ fn pick_for_found(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Va
         "edit-all" => Ok(edit_all_view(store, spot.back, today)),
         "copy-all" => Ok(copied_found(store, spot.back, today)),
         selected => {
-            let keys = ["all-today", "all-untoday", "all-done", "all-reopen", "all-drop"];
+            let keys = ["all-today", "all-untoday", "all-done", "all-reopen", "all-drop", "all-restore"];
             let key = keys.into_iter().find(|key| *key == selected).ok_or_else(|| format!("unknown action {selected:?}"))?;
             let message = change_found(store, spot.back, key, today)?;
             Ok(returned(store, spot.back, today, Some(&message)))
@@ -2069,6 +2080,45 @@ mod tests {
         assert_eq!(uids(&finished), ["done", "drop", "edit", "copy", "every"], "a finished item should not offer today");
         let titles: Vec<&str> = finished["update"]["ids"]["items"]["data"]["src"].as_array().unwrap().iter().map(|row| row["title.text"].as_str().unwrap()).collect();
         assert_eq!(titles[0], "Reopen", "a finished item should offer Reopen");
+    }
+
+    #[test]
+    fn a_dropped_item_is_listed_under_its_own_flag_and_restored_from_its_menu() {
+        let mut store = store("restore");
+        store.items[4].drop_it();
+        let listed = typed(&store, &spot("+dropped", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!((uids(&listed), text_of(&listed, "status")), (vec!["tap".to_string()], "1 found  ·  Dropped"), "+dropped should list what was dropped");
+        let menu = enter(&mut store, &spot("+dropped", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&menu), ["restore", "edit", "copy", "every"], "a dropped item should offer Restore first");
+        let restored = enter(&mut store, &spot("", "restore", "one:tap", "+dropped"), day(TODAY)).unwrap();
+        assert_eq!((text_of(&restored, "notice"), store.items[4].status, uids(&restored).len()), ("Restored: task tap", Status::Open, 0), "Restore should reopen the item and take it off the dropped list");
+    }
+
+    #[test]
+    fn everything_dropped_can_be_restored_at_once() {
+        let mut store = store("restoreall");
+        store.items[3].drop_it();
+        store.items[4].drop_it();
+        let menu = all(&store, &spot("+dropped #home", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(row(&menu, "all-restore")["title.text"], "Restore: 2 items", "⇧↩ on dropped items should offer to restore them");
+        assert!(!uids(&menu).iter().any(|uid| ["all-done", "all-drop", "all-today"].contains(&uid.as_str())), "what is only for open items should not be offered");
+        let restored = enter(&mut store, &spot("", "all-restore", "all", "+dropped #home"), day(TODAY)).unwrap();
+        assert_eq!((text_of(&restored, "notice"), store.items[3].done, store.items[4].is_open()), ("Restored: 2 items", None, true), "the batch should reopen every dropped item listed");
+    }
+
+    #[test]
+    fn the_dropped_list_is_offered_with_the_other_lists() {
+        let store = store("droppedflag");
+        let flags = typed(&store, &spot("+", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&flags)[4], "put:+dropped", "+ should offer the dropped list after the others");
+        let said = enter(&mut store_with_a_dropped_tap(), &spot("", "drop", "one:picked", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&said, "notice"), "Dropped: task picked  ·  +dropped lists it", "dropping should say where the item went");
+    }
+
+    fn store_with_a_dropped_tap() -> Store {
+        let mut store = store("droppedtap");
+        store.items[4].drop_it();
+        store
     }
 
     #[test]

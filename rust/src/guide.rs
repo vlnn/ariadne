@@ -43,7 +43,7 @@ pub const TOPICS: [Topic; 28] = [
         note: "type the bare symbol to see every area, project, kind or list as rows, with what they hold under them; ↩ on a row puts it in the line, ⇥ or ⌃I extends what you typed to the first one, or to the first item found",
         article: &[
             "A symbol with nothing after it asks what there is to choose from. The choices come first as rows, and the items they hold follow.",
-            "`#` lists the areas with their counts, `^` the projects with their progress, `!` the three kinds and `+` the four lists. Letters after the symbol narrow the choices. ↩ on a choice completes it in the line, so you never have to remember how an area or a project is spelled.",
+            "`#` lists the areas with their counts, `^` the projects with their progress, `!` the three kinds and `+` the five lists. Letters after the symbol narrow the choices. ↩ on a choice completes it in the line, so you never have to remember how an area or a project is spelled.",
             "⇥ does the same without leaving the line, and ⌃I is the same key: it extends the line to the selected row, or to the first row that can be taken. On a choice that completes the last word, so `#w` ⇥ becomes `#work`. On an item, or a line logged on the clock, the line becomes its text, with a time at the end kept.",
             "Areas with nothing open are offered too, after the ones in use: areas that only finished items have, and tags used only on the clock.",
             "This works on the last word of the line in the list, so it also completes a new item. In Edit… and Edit all… the line is typed out in full.",
@@ -103,10 +103,11 @@ pub const TOPICS: [Topic; 28] = [
         ],
     },
     Topic {
-        title: "+today  +all  +sug  +done",
-        note: "today's list with finished ones · every open item · suggestions only · finished, newest first",
+        title: "+today  +all  +sug  +done  +dropped",
+        note: "today's list with finished ones · every open item · suggestions only · finished, newest first · dropped, to restore",
         article: &[
-            "The four lists. `+today` is everything picked for today, finished ones included, so it shows what the day was meant to hold and how far it got. `+all` is every open item, `+sug` only the suggestions, `+done` what is finished, newest first.",
+            "The five lists. `+today` is everything picked for today, finished ones included, so it shows what the day was meant to hold and how far it got. `+all` is every open item, `+sug` only the suggestions, `+done` what is finished, newest first.",
+            "`+dropped` is what was dropped. A dropped item shows in no other list. Its menu starts with Restore, which opens it again, and ⇧↩ restores everything listed.",
             "A pick belongs to the day it was made. An item picked yesterday and not finished is not on today's `+today`: it leads the suggestions as “carried over from …” until you put it on the list again with ⌘T, `!today` or by starting its clock.",
             "A list combines with words, areas and kinds.",
         ],
@@ -115,6 +116,7 @@ pub const TOPICS: [Topic; 28] = [
             ("+sug", "carried over, then due, then the oldest of each uncovered area"),
             ("+done #work", "what was finished in #work"),
             ("+all tax", "every open item about tax, whether picked or not"),
+            ("+dropped ↩ ↩", "restores the first dropped item listed"),
         ],
     },
     Topic {
@@ -136,7 +138,7 @@ pub const TOPICS: [Topic; 28] = [
         title: "↩ on an item",
         note: "a menu of what can be done with it: start the clock, today, done, drop, edit, copy",
         article: &[
-            "↩ on an item opens its menu: Start the clock (or Stop the clock while it runs), Put on or Take off today's list, Mark done (or Reopen), Drop, Its tasks… for a project, Edit…, Copy its text, and Everything listed….",
+            "↩ on an item opens its menu: Start the clock (or Stop the clock while it runs), Put on or Take off today's list, Mark done (or Reopen), Drop, Its tasks… for a project, Edit…, Copy its text, and Everything listed…. A dropped item, found with `+dropped`, offers Restore.",
             "The first entry is the usual choice, so ↩ ↩ starts the clock. Typing in the menu narrows its entries, and ⌃[ goes back to the list with the line as it was.",
             "While the menu is open, the pane on the right shows the item's time today, this week and in all, and its last seven days. For a project it adds the time on each of its tasks.",
         ],
@@ -309,7 +311,7 @@ pub const TOPICS: [Topic; 28] = [
         note: "type it and ↩ takes back the last edit of a block or the last claim",
         article: &[
             "`undo` takes back the last change made to logged time: a block edit, a claim of unclaimed time, a split or a retag. Its row says what would be taken back before you press ↩.",
-            "The last 30 changes are kept, so `undo` again goes one further back. Changes to items are not undone this way: reopen, re-edit or take the item off today's list.",
+            "The last 30 changes are kept, so `undo` again goes one further back. Changes to items are not undone this way: reopen, re-edit, take the item off today's list, or restore a dropped one from `+dropped`.",
         ],
         examples: &[
             ("undo ↩", "takes back the last time edit"),

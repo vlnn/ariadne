@@ -56,7 +56,7 @@ const USAGE: &str = "usage:
   ariadne import-tally <path/to/tally.db>
   ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
   ariadne bar <plugin>|install     the SwiftBar menu; or write the plugin into SwiftBar's folder
-search: words, #area, !idea, !project, +today, +all, +sug, +done; empty lists today and suggestions";
+search: words, #area, !idea, !project, +today, +all, +sug, +done, +dropped; empty lists today and suggestions";
 
 fn pinned_now() -> Option<NaiveDateTime> {
     let moment = env::var("ARIADNE_NOW").ok().and_then(|text| journal::parse_moment(&text));
