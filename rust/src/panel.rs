@@ -85,6 +85,10 @@ const LINES_BACK_DAYS: i64 = 30;
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
 const NOTHING_SELECTED: &str = "Nothing is selected";
 const FROM_STATS: &str = "from:stats ";
+const FROM_BLOCKS: &str = "from:time ";
+const BLOCK_RESUME: &str = "block-resume";
+const BLOCK_ITEM: &str = "block-item";
+const RESUME_KEYS: &str = "↩ start the clock, and the panel closes\n⌃[ back to the blocks";
 const NOT_A_LIST: &str = "⇧↩ acts on the items listed, and this line lists none";
 const VIEW_ROW_KEYS: &str = "↩ open it\n⎋ close";
 const STATS_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘E edit\n⇧↩ actions for everything listed\n⌃[ back to the list";
@@ -503,7 +507,7 @@ fn everything_behind(store: &Store, back: &str) -> String {
 }
 
 fn clock_line(back: &str) -> &str {
-    if back.starts_with(FROM_STATS) {
+    if back.starts_with(FROM_STATS) || back.starts_with(FROM_BLOCKS) {
         ""
     } else {
         back
@@ -669,7 +673,9 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
     }
     entries.push(own("edit", "pencil", "Edit…"));
     entries.push(own("copy", "doc.on.doc", "Copy its text"));
-    entries.push(entry("every", "square.stack", "Everything listed…", "the same for all items of the search  ·  ⇧↩"));
+    if !back.starts_with(FROM_BLOCKS) {
+        entries.push(entry("every", "square.stack", "Everything listed…", "the same for all items of the search  ·  ⇧↩"));
+    }
     entries
 }
 
@@ -992,13 +998,58 @@ fn hint_rows(store: &Store, view: &str) -> Vec<Value> {
     };
     let (start, end) = (clock::clock_time(block.start), clock::clock_time(block.end.unwrap_or(store.now)));
     let ends = if block.end.is_some() { format!("it ends at {end} now: earlier leaves the time untracked, later takes from what follows") } else { "it is still running: an end stops it there".to_string() };
-    let rename = entry_row(&entry(&format!("{NOTHING}:rename"), "pencil", "any other text", "renames a free line; an item is renamed by editing the item"));
-    vec![
+    let changes = [
         starter_row(&format!("start {start}"), &format!("it starts at {start} now: earlier takes from what was before, later leaves the time untracked")),
         starter_row(&format!("end {end}"), &ends),
         starter_row("delete", "this block becomes untracked time"),
-        rename,
-    ]
+    ];
+    changes.into_iter().chain(resume_block_row(store, &block)).chain([naming_row(store, &block)]).collect()
+}
+
+fn item_behind<'a>(store: &'a Store, block: &Block) -> Option<&'a Item> {
+    match &block.target {
+        Target::Item(id) => store.items.iter().find(|item| item.id == *id),
+        _ => None,
+    }
+}
+
+fn resumable(store: &Store, block: &Block) -> bool {
+    let startable = match &block.target {
+        Target::Item(_) => item_behind(store, block).is_some_and(Item::is_open),
+        Target::Line(_) => true,
+        Target::Stop => false,
+    };
+    startable && block.end.is_some()
+}
+
+fn resume_block_row(store: &Store, block: &Block) -> Option<Value> {
+    let note = clock::effect(&store.journal, &block.target, None, store.now, &store.items);
+    let mut row = acting_row(BLOCK_RESUME, "play.circle", &format!("Start the clock on it again: {}", clock::name(&block.target, &store.items)), &note);
+    row["d_keys"] = json!(RESUME_KEYS);
+    resumable(store, block).then_some(row)
+}
+
+// a free line is renamed right here; an item's block leads to the item, whose menu renames, finishes and picks it
+fn naming_row(store: &Store, block: &Block) -> Value {
+    match item_behind(store, block) {
+        Some(item) => entry_row(&entry(BLOCK_ITEM, "arrow.turn.down.right", "Its item…", &format!("the menu of: {}  ·  rename it with Edit…  ·  then back to the blocks", item.text))),
+        None => entry_row(&entry(&format!("{NOTHING}:rename"), "pencil", "any other text", "renames a free line")),
+    }
+}
+
+fn resumed_block(store: &mut Store, view: &str, today: NaiveDate) -> Result<Value, String> {
+    let block = edited_block(store, view).filter(|block| resumable(store, block)).ok_or("That block cannot be resumed")?;
+    let started = match &block.target {
+        Target::Item(id) => start_item(store, id, None, today)?,
+        target => clock::start(&mut store.journal, target.clone(), None, store.now, &store.items)?,
+    };
+    Ok(closing(&started))
+}
+
+fn item_of_block(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    let block = edited_block(store, spot.view).ok_or("That block is not in the journal any more")?;
+    let item = item_behind(store, &block).ok_or(GONE)?;
+    menu_view(store, &format!("{ONE_VIEW}{}", item.id), &format!("{FROM_BLOCKS}{}", spot.back), today)
 }
 
 fn block_title(store: &Store, view: &str) -> String {
@@ -1432,6 +1483,14 @@ fn not_a_list(spot: &Spot, typed: &str) -> Value {
     told(NOT_A_LIST, spot.typed.contains('\n').then_some(typed))
 }
 
+fn without_the_line_break(spot: &Spot, typed: &str) -> Value {
+    if spot.typed.contains('\n') {
+        json!({ "update": { "ids": { "query": { "text": typed } } } })
+    } else {
+        nothing_to_do()
+    }
+}
+
 fn lists_reminders(spot: &Spot, typed: &str) -> Option<String> {
     let line = if spot.view == SEARCH_VIEW { typed } else { spot.back };
     let asked = spot.view == SEARCH_VIEW || reminders::is_menu(spot.view);
@@ -1448,6 +1507,7 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
         SEARCH_VIEW => menu_view(store, ALL_VIEW, &listed_line(store, &typed), today),
         view if takes_a_window(view) => Ok(retag_view(store, &time_back(spot, &typed))),
         view if takes_everything(view) => menu_view(store, ALL_VIEW, &every_open_item(store, &typed), today),
+        view if is_menu(view) && spot.back.starts_with(FROM_BLOCKS) => Ok(without_the_line_break(spot, &typed)),
         view if is_menu(view) => menu_view(store, ALL_VIEW, &everything_behind(store, spot.back), today),
         _ => Ok(nothing_to_do()),
     }
@@ -1716,8 +1776,17 @@ fn back_in_stats(store: &Store, filter: &str, today: NaiveDate, message: Option<
     Ok(opened)
 }
 
+fn back_in_blocks(store: &Store, back: &str, today: NaiveDate, message: Option<&str>) -> Result<Value, String> {
+    let mut opened = back_in_time(store, back, today)?;
+    opened["update"]["ids"]["notice"] = status(message.unwrap_or_default(), "labelColor");
+    Ok(opened)
+}
+
 // where a menu or an edit was opened from: stats with its filter, or the list with the line as it was typed
 fn returned(store: &Store, back: &str, today: NaiveDate, message: Option<&str>) -> Value {
+    if let Some(blocks) = back.strip_prefix(FROM_BLOCKS) {
+        return back_in_blocks(store, blocks, today, message).unwrap_or_else(|problem| failure(&problem));
+    }
     match back.strip_prefix(FROM_STATS) {
         Some(filter) => back_in_stats(store, filter, today, message).unwrap_or_else(|problem| failure(&problem)),
         None => search_view(store, &unscoped(store, back), today, message),
@@ -1843,6 +1912,8 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         STATS_VIEW if !spot.selected.is_empty() => menu_view(store, &format!("{ONE_VIEW}{}", spot.selected), &format!("{FROM_STATS}{typed}"), today),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &time_back(spot, &typed))),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
+        view if view.starts_with(BLOCK_VIEW) && spot.selected == BLOCK_RESUME => resumed_block(store, view, today),
+        view if view.starts_with(BLOCK_VIEW) && spot.selected == BLOCK_ITEM => item_of_block(store, spot, today),
         view if view.starts_with(BLOCK_VIEW) && spot.selected.starts_with(budgets::PUT_LINE) => Ok(json!({ "update": { "ids": { "query": { "text": &spot.selected[budgets::PUT_LINE.len()..] } } } })),
         ALL_VIEW => pick_for_found(store, spot, today),
         RETAG_VIEW if spot.selected == SAVE => retagged(store, spot, today),
@@ -2685,6 +2756,50 @@ mod tests {
     }
 
     #[test]
+    fn a_block_offers_to_resume_it_and_leads_to_its_item() {
+        let mut store = day_of_work("blockrows");
+        let of_item = enter(&mut store, &spot("today", "block:2026-11-29T10:00", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&of_item), ["set:start 10:00", "set:end 11:00", "set:delete", BLOCK_RESUME, BLOCK_ITEM], "a block of an item should offer to resume it and to open the item");
+        let of_line = enter(&mut store, &spot("today", "block:2026-11-29T09:00", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&of_line), ["set:start 09:00", "set:end 10:00", "set:delete", BLOCK_RESUME, "none:rename"], "a block of a free line should offer to resume it and say how to rename it");
+        store.items[4].toggle_done(day(TODAY));
+        let finished = enter(&mut store, &spot("today", "block:2026-11-29T10:00", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&finished)[3..], [BLOCK_ITEM], "a finished item cannot be resumed, but its menu can be opened");
+    }
+
+    #[test]
+    fn a_running_block_is_not_offered_again() {
+        let mut store = clocked("blockrunning", &[("14:00", line("mail #work"))]);
+        let running = enter(&mut store, &spot("today", "block:2026-11-29T14:00", TIME_VIEW, ""), day(TODAY)).unwrap();
+        assert!(!uids(&running).contains(&BLOCK_RESUME.to_string()), "what is running should not be offered to resume");
+    }
+
+    #[test]
+    fn resuming_a_block_starts_the_clock_on_what_it_logged() {
+        for (block, told, target) in [("block:2026-11-29T10:00", "task tap from 15:00", item("tap")), ("block:2026-11-29T09:00", "mail #work from 15:00", line("mail #work"))] {
+            let mut store = day_of_work("blockresume");
+            let resumed = enter(&mut store, &spot("", BLOCK_RESUME, block, "today"), day(TODAY)).unwrap();
+            assert_eq!(resumed, json!({ "finish": { "args": [told] } }), "resuming {block} should start the clock and close the panel");
+            assert_eq!(store.journal.running(store.now).map(|running| running.target), Some(target), "the clock should run on what the block logged");
+        }
+    }
+
+    #[test]
+    fn the_item_of_a_block_opens_its_menu_and_returns_to_the_blocks() {
+        let mut store = day_of_work("blockitem");
+        let menu = enter(&mut store, &spot("", BLOCK_ITEM, "block:2026-11-29T10:00", "from:glance today"), day(TODAY)).unwrap();
+        assert_eq!(menu["variables"], json!({ "view": "one:tap", "back": "from:time from:glance today" }), "the item's menu should remember the blocks it came from");
+        assert_eq!(uids(&menu), ["start", "claim", "today", "done", "drop", "edit", "copy"], "the menu should not offer Everything listed…, as blocks are listed");
+        assert_eq!(all(&store, &spot("", "", "one:tap", "from:time today"), day(TODAY)).unwrap(), json!({}), "⇧↩ in that menu should do nothing");
+        let left = leave(&store, &spot("", "", "one:tap", "from:time from:glance today"), day(TODAY));
+        let done = enter(&mut store, &spot("", "done", "one:tap", "from:time from:glance today"), day(TODAY)).unwrap();
+        for back in [&left, &done] {
+            assert_eq!((back["variables"].clone(), text_of(back, "query")), (json!({ "view": "time", "back": "from:glance" }), "today"), "leaving the menu or acting in it should return to the blocks, one step from the glance");
+        }
+        assert_eq!(text_of(&done, "notice"), "Done: task tap", "the notice should say what was done");
+    }
+
+    #[test]
     fn the_time_view_takes_a_window_word_and_a_filter() {
         let store = day_of_work("window");
         let week = typed(&store, &spot("week #work", "", TIME_VIEW, ""), day(TODAY)).unwrap();
@@ -2704,7 +2819,7 @@ mod tests {
         let before = store.journal.transitions.clone();
         let opened = enter(&mut store, &spot("", "block:2026-11-29T10:00", TIME_VIEW, ""), day(TODAY)).unwrap();
         assert_eq!(opened["variables"], json!({ "view": "block:2026-11-29T10:00", "back": "" }), "↩ on a block should open its edit list");
-        assert_eq!(uids(&opened), ["set:start 10:00", "set:end 11:00", "set:delete", "none:rename"], "with nothing typed the edit list should offer the block's own start and end");
+        assert_eq!(uids(&opened), ["set:start 10:00", "set:end 11:00", "set:delete", BLOCK_RESUME, BLOCK_ITEM], "with nothing typed the edit list should offer the block's own start and end");
         assert_eq!(text_of(&opened, "status"), "Editing  ·  task tap  ·  10:00–11:00  ·  1:00", "the status should name the block being edited");
         let put = enter(&mut store, &spot("", "set:end 11:00", "block:2026-11-29T10:00", ""), day(TODAY)).unwrap();
         assert_eq!(put["update"]["ids"]["query"]["text"], "end 11:00", "↩ on a time should put it in the line to change");
