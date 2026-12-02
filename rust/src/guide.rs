@@ -322,7 +322,7 @@ pub const TOPICS: [Topic; 28] = [
         article: &[
             "A budget is time you mean to give something every day, week or month. Write the length last; without a period the budget is weekly.",
             "The target is an area, matched by prefix, a `^project` with its tasks, or plain words, which count every block whose text holds them all. A new budget with the same period and target replaces the old one, and a length of `0` removes it.",
-            "`budget` alone lists every budget with the time logged so far, and ↩ on one puts its line back for changing. The glance shows budgets as meters above the timeline. Time is counted when it is shown, so a budget added on Friday already counts Monday's work.",
+            "`budget` alone lists every budget with the time logged so far, and ↩ on one opens its menu: Change its length…, which puts its line back for a new length, and Remove it. The first letters of `budget` offer the word, as they do for `undo`, `nudges` and `bar`. The glance shows budgets as meters above the timeline. Time is counted when it is shown, so a budget added on Friday already counts Monday's work.",
         ],
         examples: &[
             ("budget week #lexer 10h", "ten hours a week for the area"),
@@ -330,6 +330,7 @@ pub const TOPICS: [Topic; 28] = [
             ("budget month deep work 20h", "blocks whose text holds both words"),
             ("budget #lexer 8h", "weekly; its row then reads “h:mm of 8:00 this week · N%”"),
             ("budget week #lexer 0", "removes it"),
+            ("budget ↩ rem ↩", "removes the first budget listed, through its menu"),
         ],
     },
     Topic {

@@ -1,4 +1,4 @@
-use super::{acting_row, entry, entry_row, wants, NOTHING};
+use super::{acting_row, entry, entry_row, search_view, wants, Entry, Spot, NOTHING};
 use crate::budget::{self, Asked, Budget, Period};
 use crate::clock::hm;
 use crate::days::Window;
@@ -12,7 +12,9 @@ pub const SET: &str = "budget";
 pub const PUT_LINE: &str = "set:";
 pub const LIST: &str = "budget";
 const GLYPH: &str = "gauge";
-const ROW_KEYS: &str = "↩ bring it into the line: a new length replaces it, 0 removes it\n⎋ close";
+pub const ONE: &str = "bud:";
+const ROW_KEYS: &str = "↩ change or remove it\n⎋ close";
+const NOT_SET: &str = "That budget is not set any more";
 
 pub fn spent(store: &Store, period: Period, what: &str, day: NaiveDate) -> Duration {
     let window = period.window(day, store.starts);
@@ -82,6 +84,47 @@ pub fn rows(store: &Store, typed: &str) -> Option<(Vec<Value>, String)> {
     budget::parse(typed).ok().map(|asked| (vec![set_row(store, &asked)], String::new()))
 }
 
+pub fn is_menu(view: &str) -> bool {
+    view.starts_with(ONE)
+}
+
+fn line_behind(view: &str) -> &str {
+    view.strip_prefix(ONE).unwrap_or(view)
+}
+
+fn asked_in(store: &Store, view: &str) -> Result<(Asked, Budget), String> {
+    let asked = budget::parse(line_behind(view)).map_err(|_| NOT_SET.to_string())?;
+    let found = budget::existing(&store.budgets, &asked).cloned().ok_or(NOT_SET)?;
+    Ok((asked, found))
+}
+
+pub fn entries_of(store: &Store, view: &str) -> Result<(Vec<Entry>, String), String> {
+    let (asked, found) = asked_in(store, view)?;
+    let named = format!("{} a {}", asked.what, asked.period.name());
+    let told = progress(spent(store, found.period, &found.what, store.today()), &found);
+    let change = entry("bud-change", "pencil", "Change its length…", &format!("comes back into the line: {}  ·  a new length replaces it", line_behind(view)));
+    let remove = entry("bud-remove", "xmark.circle", "Remove it", &format!("no more budget on {named}  ·  the time logged stays"));
+    Ok((vec![change, remove], format!("Budget  ·  {named}  ·  {told}")))
+}
+
+fn removed(store: &mut Store, view: &str) -> Result<String, String> {
+    let (asked, _) = asked_in(store, view)?;
+    let message = budget::set(&mut store.budgets, &Asked { target: None, ..asked })?;
+    budget::save(&store.dir, &store.budgets)?;
+    Ok(message)
+}
+
+pub fn pick(store: &mut Store, view: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    match spot.selected {
+        "bud-change" => Ok(search_view(store, line_behind(view), today, None)),
+        "bud-remove" => {
+            let message = removed(store, view)?;
+            Ok(search_view(store, LIST, today, Some(&message)))
+        }
+        other => Err(format!("unknown action {other:?}")),
+    }
+}
+
 pub fn hint_rows(typed: &str) -> Vec<Value> {
     match budget::parse(typed) {
         Err(problem) if budget::is_asked(typed) && !only_the_word(typed) => vec![entry_row(&entry(&format!("{NOTHING}:budget"), GLYPH, "A budget is not complete yet", &problem))],
@@ -113,7 +156,7 @@ pub fn meters(store: &Store, window: Window) -> Vec<Meter> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{enter, start, Spot};
+    use super::super::{all, enter, leave, start, typed, Spot};
     use super::*;
     use crate::journal::fixtures::{at, journal, line};
     use crate::journal::Target;
@@ -161,12 +204,10 @@ mod tests {
     }
 
     #[test]
-    fn enter_on_a_budget_brings_its_line_back_and_zero_removes_it() {
+    fn a_budget_says_when_it_is_met_and_zero_removes_it() {
         let mut store = store("remove", &["budget day #lexer 2h"]);
         let listing = start(&store, "budget", today());
         assert_eq!(listed(&listing)[0].2, "2:30 of 2:00 today  ·  125%  ·  met", "a budget that is reached should say so");
-        let back = enter(&mut store, &Spot { typed: "budget", selected: "set:budget day #lexer 2h", view: "", back: "" }, today()).unwrap();
-        assert_eq!(back["update"]["ids"]["query"]["text"], "budget day #lexer 2h", "↩ on a budget should put its line into the search");
         let removal = start(&store, "budget day #lexer 0", today());
         assert_eq!(listed(&removal)[0].1, "Remove the budget on #lexer a day", "a zero length should offer to remove it");
         enter(&mut store, &Spot { typed: "budget day #lexer 0", selected: "budget", view: "", back: "" }, today()).unwrap();
@@ -187,5 +228,38 @@ mod tests {
         let named = |window: Window| meters(&store, window).iter().map(|meter| (meter.what.clone(), meter.period, meter.spent.num_minutes())).collect::<Vec<_>>();
         assert_eq!(named(Period::Day.window(today(), Duration::zero())), [("mail".to_string(), "day", 30), ("#lexer".to_string(), "week", 150), ("#lexer".to_string(), "month", 150)], "a day should show its day, week and month budgets, nearest first");
         assert_eq!(named(Period::Month.window(today(), Duration::zero())), [("#lexer".to_string(), "month", 150)], "a month should show month budgets only");
+    }
+
+    #[test]
+    fn enter_on_a_budget_opens_its_menu() {
+        let mut store = store("menu", &["budget day #lexer 2h"]);
+        let menu = enter(&mut store, &Spot { typed: "budget", selected: "set:budget day #lexer 2h", view: "", back: "" }, today()).unwrap();
+        assert_eq!(menu["variables"], json!({ "view": "bud:budget day #lexer 2h", "back": "budget" }), "↩ on a budget should open its menu and remember the list");
+        assert_eq!(listed(&menu).iter().map(|row| (row.0.as_str(), row.1.as_str())).collect::<Vec<_>>(), [("bud-change", "Change its length…"), ("bud-remove", "Remove it")], "the menu should offer to change or remove the budget");
+        assert_eq!(menu["update"]["ids"]["status"]["text"], "Budget  ·  #lexer a day  ·  2:30 of 2:00 today  ·  125%  ·  met", "the heading should name the budget and its progress");
+    }
+
+    #[test]
+    fn a_budget_menu_changes_or_removes_the_budget() {
+        let mut store = store("menuacts", &["budget day #lexer 2h", "budget week mail 1h"]);
+        let change = enter(&mut store, &Spot { typed: "", selected: "bud-change", view: "bud:budget day #lexer 2h", back: "budget" }, today()).unwrap();
+        assert_eq!((change["variables"]["view"].as_str(), change["update"]["ids"]["query"]["text"].as_str()), (Some(""), Some("budget day #lexer 2h")), "Change should bring the budget's line into the list to retype its length");
+        let removed = enter(&mut store, &Spot { typed: "", selected: "bud-remove", view: "bud:budget day #lexer 2h", back: "budget" }, today()).unwrap();
+        assert_eq!(removed["update"]["ids"]["notice"]["text"], "Removed the budget on #lexer a day", "Remove should say what it removed");
+        assert_eq!(listed(&removed).iter().map(|row| row.1.as_str()).collect::<Vec<_>>(), ["mail · a week"], "the list of budgets should follow, without the one removed");
+        assert!(!std::fs::read_to_string(store.dir.join("budgets.edn")).unwrap().contains("#lexer"), "the removal should be saved");
+        let gone = enter(&mut store, &Spot { typed: "", selected: "bud-remove", view: "bud:budget day #lexer 2h", back: "budget" }, today());
+        assert_eq!(gone, Err("That budget is not set any more".to_string()), "a budget removed meanwhile should be refused");
+    }
+
+    #[test]
+    fn a_budget_menu_narrows_goes_back_and_has_no_menu_for_all() {
+        let store = store("menukeys", &["budget day #lexer 2h"]);
+        let narrowed = typed(&store, &Spot { typed: "rem", selected: "", view: "bud:budget day #lexer 2h", back: "budget" }, today()).unwrap();
+        assert_eq!(listed(&narrowed).iter().map(|row| row.0.as_str()).collect::<Vec<_>>(), ["bud-remove"], "typing in the menu should narrow it");
+        let back = leave(&store, &Spot { typed: "", selected: "", view: "bud:budget day #lexer 2h", back: "budget" }, today());
+        assert_eq!(back["update"]["ids"]["query"]["text"], "budget", "⌃[ should return to the list of budgets");
+        let every = all(&store, &Spot { typed: "", selected: "", view: "bud:budget day #lexer 2h", back: "budget" }, today()).unwrap();
+        assert!(every.get("variables").is_none(), "⇧↩ in a budget's menu should not open the menu for items");
     }
 }

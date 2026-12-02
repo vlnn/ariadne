@@ -210,6 +210,8 @@ With nothing typed, two more rows follow. **Start the clock on it again** resume
 
 Type a view's name and it shows up as a row; ↩ opens it. Inside a view, the line filters what it shows. ⌃[ returns to the list and keeps that filter.
 
+The command words are offered the same way from their first two letters: `bu` offers `budget`, `un` `undo`, `nu` `nudges` and `ba` `bar`, and ↩ or ⇥ on the offer completes the word.
+
 The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as **Time: yesterday**, and ↩ opens the view already filtered. This works from Alfred's own line too: `ari glance week` ↩ opens the panel on that row. `help word` is the exception, since it explains the word in the list.
 
 A new item or a free line whose first word is a view's name, such as `board meeting notes`, therefore has the view as its first row. Capture and Start are still the last rows, and ⌘↩ or ⌥↩ reach them directly.
@@ -261,7 +263,7 @@ budget month deep work 20h    blocks whose text holds every word
 budget week #lexer 0          remove the budget
 ```
 
-`budget` alone lists every budget with the time logged so far; ↩ on one puts its line back for changing. The glance shows budgets as meters above the timeline. Time is counted when it is shown, so a budget added on Friday already counts Monday's work.
+`budget` alone lists every budget with the time logged so far; ↩ on one opens its menu: **Change its length…** puts its line back for a new length, and **Remove it** removes it. The glance shows budgets as meters above the timeline. Time is counted when it is shown, so a budget added on Friday already counts Monday's work.
 
 **Example:** `budget #lexer 8h` ↩. The row then reads "h:mm of 8:00 this week · N%".
 
