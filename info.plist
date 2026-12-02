@@ -1080,7 +1080,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.12.8</string>
+	<string>0.12.9</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>
