@@ -84,6 +84,12 @@ const RESUME: &str = "line:";
 const LINES_BACK_DAYS: i64 = 30;
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
 const NOTHING_SELECTED: &str = "Nothing is selected";
+const COMMANDS: [(&str, &str, &str); 4] = [
+    ("budget", "gauge", "the budgets with the time logged so far · or set one: budget week #area 10h"),
+    ("undo", "arrow.uturn.backward", "take back the last edit of a block or the last claim"),
+    ("nudges", "bell", "turn on or off a notification saying what the clock thinks you are doing"),
+    ("bar", "menubar.rectangle", "install the SwiftBar plugin that shows the clock in the menu bar"),
+];
 const FROM_STATS: &str = "from:stats ";
 const FROM_BLOCKS: &str = "from:time ";
 const BLOCK_RESUME: &str = "block-resume";
@@ -337,6 +343,16 @@ fn special_rows(store: &Store, typed: &str) -> Option<Vec<Value>> {
     gaps::split(typed).map(|parts| vec![split_row(store, &parts)])
 }
 
+fn begins(word: &str, typed: &str) -> bool {
+    let begun = typed.trim().to_lowercase();
+    begun.chars().count() >= 2 && word.starts_with(&begun) && word != begun
+}
+
+// a command is a word typed alone: its first letters offer it, as a view's name and reminders are offered
+fn command_puts(typed: &str) -> Vec<Value> {
+    COMMANDS.iter().filter(|(word, ..)| begins(word, typed)).map(|(word, glyph, note)| put_row(word, glyph, note)).collect()
+}
+
 fn timed(store: &Store, raw: &str) -> Typed {
     let typed = timewords::parse(raw, store.now);
     if typed.line.is_empty() {
@@ -564,6 +580,7 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
     rows.extend(reminders::put_rows(typed));
+    rows.extend(command_puts(typed));
     let has_words = !unscoped.query.words.is_empty();
     let free_text = search::draft(&search::parse(typed_within, &store.items), today).filter(|_| guide::exact(typed).is_none() && has_words);
     rows.extend(free_text.iter().flat_map(|draft| new_line_rows(store, draft, &clocked)));
@@ -743,6 +760,9 @@ fn item_of<'a>(store: &'a Store, id: &str) -> Result<&'a Item, String> {
 fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<(Vec<Entry>, String), String> {
     if reminders::is_menu(view) {
         return reminders::entries_of(store, view, back);
+    }
+    if budgets::is_menu(view) {
+        return budgets::entries_of(store, view);
     }
     if let Some(id) = view.strip_prefix(ONE_VIEW) {
         let item = item_of(store, id)?;
@@ -1416,7 +1436,7 @@ fn edit_all_view(store: &Store, back: &str, today: NaiveDate) -> Value {
 }
 
 fn is_menu(view: &str) -> bool {
-    view == ALL_VIEW || view.starts_with(ONE_VIEW) || reminders::is_menu(view)
+    view == ALL_VIEW || view.starts_with(ONE_VIEW) || reminders::is_menu(view) || budgets::is_menu(view)
 }
 
 fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<Ids, String> {
@@ -1505,6 +1525,7 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
     match spot.view {
         SEARCH_VIEW if command_rows(store, &typed).is_some() => Ok(not_a_list(spot, &typed)),
         SEARCH_VIEW => menu_view(store, ALL_VIEW, &listed_line(store, &typed), today),
+        view if budgets::is_menu(view) => Ok(not_a_list(spot, &typed)),
         view if takes_a_window(view) => Ok(retag_view(store, &time_back(spot, &typed))),
         view if takes_everything(view) => menu_view(store, ALL_VIEW, &every_open_item(store, &typed), today),
         view if is_menu(view) && spot.back.starts_with(FROM_BLOCKS) => Ok(without_the_line_break(spot, &typed)),
@@ -1820,7 +1841,7 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
             let message = budgets::set(store, typed)?;
             return Ok(search_view(store, budgets::LIST, today, Some(&message)));
         }
-        line if line.starts_with(budgets::PUT_LINE) => return Ok(search_view(store, &line[budgets::PUT_LINE.len()..], today, None)),
+        line if line.starts_with(budgets::PUT_LINE) => return menu_view(store, &format!("{}{}", budgets::ONE, &line[budgets::PUT_LINE.len()..]), typed, today),
         reminder if reminder.starts_with(reminders::ONE) => return menu_view(store, reminder, typed, today),
         UNDO => undo::undo(&mut store.journal)?,
         NUDGES_ON => crate::nudge::turn_on(&crate::nudge::from_env())?,
@@ -1918,6 +1939,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         ALL_VIEW => pick_for_found(store, spot, today),
         RETAG_VIEW if spot.selected == SAVE => retagged(store, spot, today),
         reminders::ALL_VIEW => reminders::pick_all(store, spot, today),
+        view if budgets::is_menu(view) && !spot.selected.is_empty() => budgets::pick(store, view, spot, today),
         view if view.starts_with(reminders::ONE) && !spot.selected.is_empty() => reminders::pick(store, &view[reminders::ONE.len()..], spot, today),
         view if view.starts_with(reminders::EDIT_VIEW) && spot.selected == SAVE => reminders::replaced(store, &view[reminders::EDIT_VIEW.len()..], spot, today),
         EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
@@ -2341,6 +2363,25 @@ mod tests {
         let action = typed(&store, &spot("task tap\n #home", "save", "edit:tap", "task"), day(TODAY)).unwrap();
         assert_eq!(text_of(&action, "query"), "task tap #home", "a line break typed while editing should be taken out");
         assert!(action.get("variables").is_none(), "a line break typed while editing should not leave the edit");
+    }
+
+    #[test]
+    fn a_begun_command_word_is_offered_to_complete() {
+        let mut fresh = store("commandput");
+        let store = store("commandwords");
+        for (line, word) in [("bu", "budget"), ("budg", "budget"), ("un", "undo"), ("nu", "nudges"), ("nudg", "nudges"), ("ba", "bar")] {
+            let rows = typed(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
+            assert!(uids(&rows).contains(&format!("put:{word}")), "{line:?} should offer {word}, got {:?}", uids(&rows));
+            assert!(uids(&rows).contains(&CAPTURE.to_string()), "{line:?} should stay capturable as an item");
+        }
+        for line in ["b", "budget", "bar", "bark", "bu now", "undo"] {
+            let rows = typed(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
+            assert!(!uids(&rows).iter().any(|uid| COMMANDS.iter().any(|(word, ..)| *uid == format!("put:{word}"))), "{line:?} should offer no command word, got {:?}", uids(&rows));
+        }
+        let completed = enter(&mut fresh, &spot("bu", "put:budget", "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&completed, "query"), "budget ", "↩ on the offer should complete the word");
+        let extended = tab(&store, &spot("un", "put:undo", "", ""), day(TODAY)).unwrap();
+        assert_eq!((text_of(&extended, "query"), uids(&extended)), ("undo ", vec![NOTHING.to_string()]), "⇥ should complete it too, and the command's own row should follow");
     }
 
     #[test]
