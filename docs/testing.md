@@ -38,7 +38,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 10a. ↩ on an item that has time logged, from the list or from `stats`: the right pane switches to TIME ON IT (today, this week, in all) and LAST 7 DAYS; for a project it adds TIME ON ITS TASKS. ⌃[ brings the overview back.
 11. `ari`, type `try`, ↩ on the item. The list becomes its actions: Start the clock, Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
-12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⎋ closes the panel from anywhere, here too.
+12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⎋ does the same as ⌃[ here; ⌘W closes the panel from anywhere.
 13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
 14. ↩, ↓ ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
 15. ↩, Copy its text, then paste somewhere: the item's text.

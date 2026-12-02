@@ -46,7 +46,7 @@ pub const TOPICS: [Topic; 28] = [
             "`#` lists the areas with their counts, `^` the projects with their progress, `!` the three kinds and `+` the four lists. Letters after the symbol narrow the choices. ↩ on a choice completes it in the line, so you never have to remember how an area or a project is spelled.",
             "⇥ does the same without leaving the line, and ⌃I is the same key: it extends the line to the selected row, or to the first row that can be taken. On a choice that completes the last word, so `#w` ⇥ becomes `#work`. On an item, or a line logged on the clock, the line becomes its text, with a time at the end kept.",
             "Areas with nothing open are offered too, after the ones in use: areas that only finished items have, and tags used only on the clock.",
-            "This works on the last word of any line, so it also completes a new item or an edit.",
+            "This works on the last word of the line in the list, so it also completes a new item. In Edit… and Edit all… the line is typed out in full.",
         ],
         examples: &[
             ("#", "every area as “N open · N today”, then every open item"),
@@ -164,7 +164,7 @@ pub const TOPICS: [Topic; 28] = [
         title: "⇧↩ or ⌘⇧↩",
         note: "the same menu for everything listed, plus exports and the stats, board, timeline, glance and time of just those",
         article: &[
-            "⇧↩ opens a menu for every item the search lists. Its bulk actions carry counts: put on or take off today's list, mark done, reopen, drop. Then come Edit all…, Copy their text, the exports, and the views of exactly these items.",
+            "⇧↩ opens a menu for every item the search lists, inside the second hotkey's filter when the panel was opened with it. In stats, the board and the timeline it takes every open item the view shows. Its bulk actions carry counts: put on or take off today's list, mark done, reopen, drop. Then come Edit all…, Copy their text, the exports, and the views of exactly these items.",
             "The exports are a PDF overview for the tablet, Markdown and Org, grouped by area and saved in the export folder inside the data folder. With a PDF send command set, the PDF is handed to that command and not opened.",
             "Search first, then act: the menu's heading says what is listed, and each row says how many items it would change before you press ↩.",
         ],
@@ -295,7 +295,7 @@ pub const TOPICS: [Topic; 28] = [
         note: "every reminder waiting, next first; words after it narrow · ↩ on one: edit, cancel or skip the next, stop, show now · ⇧↩ stops all listed",
         article: &[
             "`reminders`, or `rem`, lists every reminder waiting, the next one first. Words after it narrow the list.",
-            "↩ on a reminder opens its menu: Edit…, Cancel it for a single one, Skip the next one or Stop it for a repeat, Stop all with this text, and Show it now. ⇧↩ stops everything listed.",
+            "↩ on a reminder opens its menu: Edit…, Cancel it for a single one, Skip the next one or Stop it for a repeat, Stop all with this text, and Show it now. A skipped repeat offers Do not skip the next one. ⇧↩ stops everything listed, from the list and from a reminder's menu.",
             "With nothing typed, reminders that are due soon show among the first rows of the list.",
         ],
         examples: &[
@@ -337,7 +337,7 @@ pub const TOPICS: [Topic; 28] = [
         note: "retag every block listed: #area adds it to their free lines, -#area removes it · so time yesterday, ⇧↩, #work tags a day, and time month coffee, ⇧↩ a task · undo takes it back",
         article: &[
             "The time view lists the clock's blocks, newest first. ↩ on a block edits it: `start 11:30` and `end 13:30` move its ends, `delete` makes it untracked, and any other text renames a free line. The row says what the edit will do, or why it cannot be done.",
-            "⇧↩ retags every block listed: `#area` adds the area to their free lines and `-#area` removes it. Blocks logged on items are left alone, since an item's areas are changed by editing the item.",
+            "⇧↩ retags every block listed, in the time view and in the glance alike: `#area` adds the area to their free lines and `-#area` removes it. Blocks logged on items are left alone, since an item's areas are changed by editing the item.",
             "Narrow first, then retag: the first word of the line picks the window and the rest filters. `undo` takes a retag back.",
         ],
         examples: &[
@@ -389,17 +389,17 @@ pub const TOPICS: [Topic; 28] = [
         title: "⌘W",
         note: "close the panel from anywhere",
         article: &[
-            "⌘W closes the panel from any view, menu or edit, without stepping back first. ⎋ closes it too. Nothing is lost: the line only searches, and an edit that was not saved with ↩ changes nothing.",
+            "⌘W closes the panel from any view, menu or edit, without stepping back first. ⎋ closes it from the list, and steps back anywhere else. Nothing is lost: the line only searches, and an edit that was not saved with ↩ changes nothing.",
             "The panel also closes by itself once the clock is started or stopped.",
         ],
         examples: &[],
     },
     Topic {
         title: "⌃[",
-        note: "one step back to the list from a menu, an edit, the help or a view · ⎋ always closes the panel",
+        note: "one step back to the list from a menu, an edit, the help or a view · ⎋ does the same, and closes the panel from the list",
         article: &[
-            "⌃[ goes one step back and ⌘. does the same: from a menu or an edit to the list with the line as it was, from a view to the list with the view's filter kept in the line, and from a help article to the help.",
-            "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit returns to the time view.",
+            "⌃[ goes one step back, and ⌘. and ⎋ do the same: from a menu or an edit to where it was opened, the list or stats, with the line as it was, from a view to the list with the view's filter kept in the line, and from a help article to the help.",
+            "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit or a retag returns to the time view. In the list itself ⎋ closes the panel.",
         ],
         examples: &[
             ("board ↩ #w ⌃[", "back in the list, with `#w` still in the line"),

@@ -41,6 +41,14 @@ fn does(uid: &str, typed: &str) -> Does {
     Does::StartsItem
 }
 
+// an item whose clock cannot start from here opens in the panel, where its menu says what can be done
+fn what_enter_does(store: &Store, uid: &str, typed: &str) -> Does {
+    match does(uid, typed) {
+        Does::StartsItem if !panel::starts_from_the_line(store, uid, typed) => Does::OpensPanel(typed.to_string()),
+        other => other,
+    }
+}
+
 fn opening(line: &str) -> Value {
     json!({ "arg": line, "variables": { "action": PANEL } })
 }
@@ -71,7 +79,7 @@ fn item_of(store: &Store, row: &Value, typed: &str) -> Value {
     let text = |key: &str| row[key].as_str().unwrap_or_default();
     let (uid, title, meta) = (text("uid"), text("title.text"), text("meta.text"));
     let shown = |subtitle: &str| json!({ "title": title, "subtitle": subtitle, "valid": true, "mods": { "cmd": with(opening(typed), json!({ "subtitle": "Open the panel with this line" })) } });
-    match does(uid, typed) {
+    match what_enter_does(store, uid, typed) {
         Does::Nothing => json!({ "title": title, "subtitle": meta, "valid": false }),
         Does::Completes(line) => json!({ "title": title, "subtitle": meta, "valid": false, "autocomplete": line }),
         Does::OpensPanel(line) => with(shown(&joined([meta, "↩ in the panel"])), opening(&line)),
@@ -171,5 +179,17 @@ mod tests {
         assert_eq!(acted(&mut store, "pass\ttask pass -10m", today()), Ok("task pass from 14:50".to_string()), "an item should start ten minutes back");
         assert_eq!(acted(&mut store, "remind\t+15 tea", today()), Ok("Reminder set for 15:15: tea".to_string()), "a time first should set a reminder");
         assert!(acted(&mut store, "put:#admin\t#", today()).is_err() && acted(&mut store, "capture", today()).is_err(), "what cannot be acted on should be refused");
+    }
+
+    #[test]
+    fn an_item_whose_clock_cannot_start_opens_the_panel() {
+        let mut store = store("unstartable");
+        store.items[0].toggle_done(today());
+        let finished = titled(&listed(&store, "+done pass", today()), "task pass");
+        assert_eq!((finished["variables"]["action"].as_str(), finished["arg"].as_str()), (Some("panel"), Some("+done pass")), "a finished item should open in the panel, where its menu offers Reopen");
+        assert!(acted(&mut store, "pass\t+done pass", today()).is_err() && store.journal.running(store.now).is_none(), "its clock should not start");
+        store.items[0].toggle_done(today());
+        let later = titled(&listed(&store, "task pass 23:00", today()), "task pass");
+        assert_eq!(later["variables"]["action"], "panel", "a time that has not happened yet should not be offered as a start");
     }
 }

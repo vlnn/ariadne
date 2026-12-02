@@ -37,7 +37,7 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | ⇧↩ or ⌘⇧↩ | menu for everything listed |
 | ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to the list |
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
-| ⎋ | close the panel |
+| ⎋ | in the list: close the panel; anywhere else: one step back, like ⌃[ |
 
 In a menu the first entry is the usual choice, so ↩ ↩ does the common thing. Typing in a menu narrows its entries. The line's placeholder says what typing does where you are, and the bottom line says what just happened.
 
@@ -110,7 +110,7 @@ Three entries have a key of their own, which works on the selected item in the l
 
 ## 5. Acting on everything listed
 
-⇧↩ opens a menu for every item the search lists. It has:
+⇧↩ opens a menu for every item the search lists. In `stats`, `board` and `timeline` it takes every open item the view shows. On a line that lists no items, such as `budget` or `undo`, the bottom line says so. It has:
 
 - **bulk actions with counts:** put on or take off today's list, mark done, reopen, drop
 - **Edit all…** (chapter 6)
@@ -196,7 +196,7 @@ When nothing has run for 15 minutes since a stop today, the list starts with "Un
 
 An edit that cannot be done shows one row that says why.
 
-**Retag many blocks:** in `time`, ⇧↩, then `#area` adds it to the free lines listed and `-#area` removes it. Blocks logged on items are left alone.
+**Retag many blocks:** in `time` or the glance, ⇧↩, then `#area` adds it to the free lines listed and `-#area` removes it. Blocks logged on items are left alone.
 
 **Undo:** type `undo`, then ↩ takes back the last block edit, claim or retag. Ariadne keeps the last 30.
 
@@ -215,7 +215,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | View | Shows |
 |---|---|
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
-| `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week |
+| `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E return here, not to the list |
 | `board` | one column per area with its open items; today's picks and overdue items are marked |
 | `timeline` | weeks across, areas down: what was done and what is due when |
 | `glance` | where the time went, drawn (chapter 12) |
@@ -242,7 +242,7 @@ The pages:
 - **The glance:** a day is a timeline to the minute with bars by area, project and task. A week has one lane per day. A month is a calendar shaded by hours. Each area keeps the same colour on every page.
 - **The time view:** the blocks, newest first, with totals in the pane.
 
-↩ in the glance lists the same blocks in `time` so you can edit them. ⌥↑ and ⌥↓ step back and forward, but never past today.
+↩ in the glance lists the same blocks in `time` so you can edit them, and ⇧↩ retags them. ⌃[ from those blocks, or from a block's edit, leads back to the glance. ⌥↑ and ⌥↓ step back and forward, but never past today.
 
 **Example:** `glance` ↩, then `week #work` shows this week's `#work` time. ⌥↑ moves to `lastweek`.
 
@@ -276,7 +276,7 @@ daily 9:00 standup                also weekdays, weekends, mon,thu
 every 45m drink water until 18:00 until a time, a day (fri) or a date
 ```
 
-`rem` or `reminders` lists everything waiting, next first; words after it narrow the list. ↩ on a reminder opens a menu: Edit…, Cancel it / Skip the next one / Stop it, Stop all N with this text, and Show it now. ⇧↩ stops everything listed.
+`rem` or `reminders` lists everything waiting, next first; words after it narrow the list. ↩ on a reminder opens a menu: Edit…, Cancel it / Skip the next one / Stop it, Stop all N with this text, and Show it now. A repeat whose next firing is skipped offers **Do not skip the next one**. ⇧↩ stops everything listed.
 
 A time at the **end** of a line still sets a past start for the clock, so `standup 9:30` is not a reminder.
 
@@ -303,7 +303,8 @@ Notifications come from Alfred, so only Alfred needs permission under System Set
 | Row | ↩ |
 |---|---|
 | Capture, Start the clock, claims, Remind, Budget, Stop, undo | does it |
-| an existing item | starts the clock on it, from the time in the line if there is one |
+| an existing open item | starts the clock on it, from the time in the line if there is one |
+| a finished item, or an item with a time that has not happened yet | opens the panel with the line |
 | a `#`, `^` or budget choice | completes the line |
 | a view, a reminder, Open Ariadne | opens the panel there |
 

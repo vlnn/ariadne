@@ -13,6 +13,7 @@ const SHORT_WORD: &str = "rem";
 const GLYPH: &str = "alarm";
 const REPEAT_GLYPH: &str = "repeat";
 const ROW_KEYS: &str = "↩ what to do with it\n⇧↩ actions for every reminder listed\n⎋ close";
+const HOME_KEYS: &str = "↩ what to do with it\n⎋ close";
 const EDIT_HINT: &str = "Change the reminder · ↩ replaces it · ⌃[ cancels";
 const HOW: &str = "a time first sets one: +15m tea · 21:00 stand up · daily 9:00 standup · every 45m water until 18:00";
 const NEEDS_TEXT: &str = "type what to remind you of after the time · words before a time start the clock back then instead";
@@ -83,8 +84,14 @@ pub fn rows(store: &Store, typed: &str) -> Option<(Vec<Value>, String)> {
     listing(typed).map(|words| listed_rows(store, &words))
 }
 
+fn soon_row(store: &Store, reminder: &Reminder) -> Value {
+    let mut row = reminder_row(store, reminder);
+    row["d_keys"] = json!(HOME_KEYS);
+    row
+}
+
 pub fn soon_rows(store: &Store) -> Vec<Value> {
-    store.reminders.soon(store.now).iter().map(|reminder| reminder_row(store, reminder)).collect()
+    store.reminders.soon(store.now).iter().map(|reminder| soon_row(store, reminder)).collect()
 }
 
 pub fn put_rows(typed: &str) -> Vec<Value> {
@@ -109,9 +116,11 @@ fn ending_entries(store: &Store, reminder: &Reminder) -> Vec<Entry> {
     if !reminder.rule.repeats() {
         return vec![entry("rem-cancel", "xmark.circle", "Cancel it", "it will not be shown")];
     }
-    let skip = entry("rem-skip", "forward.end", "Skip the next one", &format!("stays quiet at {}, then carries on", remind::spoken(reminder.at, store.now)));
+    let next = remind::spoken(reminder.at, store.now);
+    let skip = entry("rem-skip", "forward.end", "Skip the next one", &format!("stays quiet at {next}, then carries on"));
+    let unskip = entry("rem-unskip", "backward.end", "Do not skip the next one", &format!("shows at {next} after all"));
     let stop = entry("rem-stop", "xmark.circle", "Stop it", &format!("no more of: {}", remind::said(reminder, store.now)));
-    std::iter::once(skip).filter(|_| !reminder.skip).chain([stop]).collect()
+    vec![if reminder.skip { unskip } else { skip }, stop]
 }
 
 fn one_entries(store: &Store, reminder: &Reminder) -> Vec<Entry> {
@@ -178,6 +187,7 @@ fn acted(store: &mut Store, id: &str, key: &str) -> Result<String, String> {
     match key {
         "rem-cancel" => remind::cancel(&mut store.reminders, id, now),
         "rem-skip" => remind::skip_next(&mut store.reminders, id, now),
+        "rem-unskip" => remind::keep_next(&mut store.reminders, id, now),
         "rem-stop" => remind::stop_all(&mut store.reminders, &[id.to_string()]),
         "rem-every" => {
             let alike = store.reminders.same_text(&found(store, id)?.text);
@@ -371,5 +381,34 @@ mod tests {
         let stopped = enter(&mut store, &spot("", "rem-stop-all", "remall", "rem stand"), today()).unwrap();
         assert_eq!(stopped["update"]["ids"]["notice"]["text"], "Stopped 2 reminders", "the listed reminders should be stopped");
         assert_eq!(texts(&store), ["drink water"], "what was not listed should stay");
+    }
+
+    #[test]
+    fn a_skipped_repeat_can_be_shown_after_all() {
+        let mut store = store("unskip", &["daily 9:00 standup"]);
+        enter(&mut store, &spot("", "rem-skip", "rem:r1", "reminders"), today()).unwrap();
+        let menu = enter(&mut store, &spot("reminders", "rem:r1", "", ""), today()).unwrap();
+        assert_eq!(uids(&menu), ["rem-edit", "rem-unskip", "rem-stop", "rem-show"], "a skipped repeat should offer to take the skip back");
+        let kept = enter(&mut store, &spot("", "rem-unskip", "rem:r1", "reminders"), today()).unwrap();
+        assert_eq!(kept["update"]["ids"]["notice"]["text"], "Not skipping tomorrow 09:00: standup", "taking the skip back should name the firing");
+        assert!(store.reminders.find("r1").is_some_and(|reminder| !reminder.skip), "the repeat should fire next time again");
+    }
+
+    #[test]
+    fn shift_enter_in_a_reminder_menu_stays_with_the_reminders_listed() {
+        let store = store("menuall", &["21:00 stand up", "every 45m drink water"]);
+        for view in ["rem:r1", ALL_VIEW] {
+            let menu = all(&store, &spot("", "", view, "rem stand"), today()).unwrap();
+            assert_eq!((menu["variables"]["view"].as_str(), listed(&menu)), (Some("remall"), vec![("rem-stop-all".to_string(), "Stop this reminder".to_string())]), "⇧↩ in {view:?} should offer the reminders listed, not items");
+        }
+    }
+
+    #[test]
+    fn a_reminder_on_the_home_list_does_not_promise_actions_for_all() {
+        let store = store("homekeys", &["+15 tea"]);
+        let home = start(&store, "", today());
+        let listing = start(&store, "rem", today());
+        let keys = |action: &Value| action["update"]["ids"]["items"]["data"]["src"][0]["d_keys"].as_str().unwrap_or_default().to_string();
+        assert_eq!((keys(&home), keys(&listing)), (HOME_KEYS.to_string(), ROW_KEYS.to_string()), "⇧↩ should be offered only where it acts on reminders");
     }
 }
