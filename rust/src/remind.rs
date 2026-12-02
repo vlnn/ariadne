@@ -360,12 +360,20 @@ pub fn cancel(reminders: &mut Reminders, id: &str, now: NaiveDateTime) -> Result
     Ok(format!("Cancelled {}", said(&gone, now)))
 }
 
-pub fn skip_next(reminders: &mut Reminders, id: &str, now: NaiveDateTime) -> Result<String, String> {
+fn skipping(reminders: &mut Reminders, id: &str, skip: bool, verb: &str, now: NaiveDateTime) -> Result<String, String> {
     let found = reminders.pending.iter_mut().find(|reminder| reminder.id == id).ok_or_else(|| missing(id))?;
-    found.skip = true;
-    let told = format!("Skipping {}: {}", spoken(found.at, now), found.text);
+    found.skip = skip;
+    let told = format!("{verb} {}: {}", spoken(found.at, now), found.text);
     reminders.save()?;
     Ok(told)
+}
+
+pub fn skip_next(reminders: &mut Reminders, id: &str, now: NaiveDateTime) -> Result<String, String> {
+    skipping(reminders, id, true, "Skipping", now)
+}
+
+pub fn keep_next(reminders: &mut Reminders, id: &str, now: NaiveDateTime) -> Result<String, String> {
+    skipping(reminders, id, false, "Not skipping", now)
 }
 
 fn counted(number: usize) -> String {
