@@ -97,6 +97,7 @@ const COMMANDS: [(&str, &str, &str); 4] = [
     ("bar", "menubar.rectangle", "install the SwiftBar plugin that shows the clock in the menu bar"),
 ];
 const FROM_STATS: &str = "from:stats ";
+const FROM_MENU: &str = "menu:";
 const FROM_TASKS: &str = "tasks:";
 const FROM_BLOCKS: &str = "from:time ";
 const BLOCK_RESUME: &str = "block-resume";
@@ -1680,15 +1681,38 @@ fn tasks_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<V
     Ok(listed)
 }
 
+fn menu_behind<'a>(store: &'a Store, way_back: &'a str, came_from: &str) -> Option<(&'a Item, &'a str)> {
+    let (id, back) = way_back.strip_prefix(came_from)?.split_once(' ')?;
+    Some((item_of(store, id).ok()?, back))
+}
+
+fn menu_of(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Option<Value> {
+    menu_view(store, &format!("{ONE_VIEW}{}", item.id), back, today).ok()
+}
+
 // the way back holds only while the line still lists the project's tasks
 fn menu_its_tasks_came_from(store: &Store, spot: &Spot, today: NaiveDate) -> Option<Value> {
-    let (id, back) = spot.back.strip_prefix(FROM_TASKS)?.split_once(' ')?;
-    let project = item_of(store, id).ok()?;
+    let (project, back) = menu_behind(store, spot.back, FROM_TASKS)?;
     let untouched = spot.typed.trim() == project::marker(project);
-    untouched.then(|| menu_view(store, &format!("{ONE_VIEW}{id}"), back, today).ok()).flatten()
+    untouched.then(|| menu_of(store, project, back, today)).flatten()
+}
+
+fn menu_a_view_came_from(store: &Store, spot: &Spot, today: NaiveDate) -> Option<Value> {
+    let (item, back) = menu_behind(store, spot.back, FROM_MENU)?;
+    menu_of(store, item, back, today)
+}
+
+fn opened_from(spot: &Spot, mut opened: Value) -> Value {
+    if let Some(id) = spot.view.strip_prefix(ONE_VIEW) {
+        opened["variables"]["back"] = json!(format!("{FROM_MENU}{id} {}", spot.back));
+    }
+    opened
 }
 
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
+    if let Some(menu) = menu_a_view_came_from(store, spot, today) {
+        return menu;
+    }
     match spot.view {
         SEARCH_VIEW => menu_its_tasks_came_from(store, spot, today).unwrap_or_else(|| json!({ "finish": {} })),
         TIME_VIEW if spot.back == FROM_GLANCE => open_view(store, GLANCE_VIEW, spot.typed, today).unwrap_or_else(|problem| failure(&problem)),
@@ -2096,7 +2120,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         GLANCE_VIEW => blocks_of_the_glance(store, &typed, today),
         view if view != ALL_VIEW && spot.selected.starts_with(OPEN_VIEW) => {
             let (name, filter) = view_and_filter(&spot.selected[OPEN_VIEW.len()..]);
-            open_view(store, name, filter, today)
+            open_view(store, name, filter, today).map(|opened| opened_from(spot, opened))
         }
         SEARCH_VIEW if spot.selected.starts_with(ARTICLE) => article_view(spot.selected, ""),
         HELP_VIEW if spot.selected.starts_with(ARTICLE) => article_view(spot.selected, FROM_HELP),
@@ -3420,6 +3444,21 @@ mod tests {
         }
         let plain = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
         assert!(!uids(&plain).iter().any(|uid| uid.starts_with("view:")), "an item that is no project should not offer them");
+    }
+
+    #[test]
+    fn a_view_of_a_projects_tasks_leads_back_to_its_menu() {
+        let mut store = with_project("views-back");
+        for view in ["stats", "board", "timeline", "glance", "time"] {
+            let opened = enter(&mut store, &spot("", &format!("view:{view} ^rebuild-shed"), "one:shed", "task"), day(TODAY)).unwrap();
+            assert_eq!(opened["variables"]["back"], "menu:shed task", "the {view} of its tasks should remember the project's menu");
+            let back = leave(&store, &spot("^rebuild-shed", "", view, "menu:shed task"), day(TODAY));
+            assert_eq!(back["variables"], json!({ "view": "one:shed", "back": "task" }), "one step back from the {view} should be the project's menu, not the list");
+        }
+        let from_the_list = enter(&mut store, &spot("board #home", "view:board #home", "", ""), day(TODAY)).unwrap();
+        assert_eq!(from_the_list["variables"]["back"], "", "a view opened from the list should lead back to the list");
+        let gone = leave(&store, &spot("^rebuild-shed", "", "board", "menu:gone task"), day(TODAY));
+        assert_eq!((gone["variables"].clone(), text_of(&gone, "query")), (json!({ "view": "", "back": "" }), "^rebuild-shed"), "a menu whose item is gone should fall back to the list");
     }
 
     #[test]
