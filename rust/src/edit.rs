@@ -187,6 +187,9 @@ mod tests {
         assert_eq!(patch, expected, "parse_patch should read adds, removes, kind, due, today and note the rest");
         assert_eq!(parse_patch("due:none", day(TODAY)).due, Some(None), "due:none should clear the due date");
         assert!(parse_patch("just words", day(TODAY)).is_empty(), "plain words should change nothing");
+        for (line, kind) in [("!i", Kind::Idea), ("!t", Kind::Task), ("!p #deep", Kind::Project)] {
+            assert_eq!(parse_patch(line, day(TODAY)).kind, Some(kind), "{line:?} should make the items {kind:?}");
+        }
     }
 
     #[test]

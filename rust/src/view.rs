@@ -258,6 +258,10 @@ mod tests {
             ("task missing", false),
             ("!task", true),
             ("!idea", false),
+            ("!t", true),
+            ("!i", false),
+            ("!p", false),
+            ("!t #home", true),
         ] {
             assert_eq!(Query::parse(text).matches(&item), expected, "query {text:?} should match: {expected}");
         }
