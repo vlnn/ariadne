@@ -30,12 +30,13 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | Key | Does |
 |---|---|
 | ↑ ↓ | move through the list; ↑ on the first row goes to the last |
-| ↩ | menu for the selected row |
+| ↩ or → | menu for the selected row; in a menu, do the selected entry |
 | ⌘↩ | capture the line as a new item, whatever row is selected |
 | ⌥↩ | start the clock on the line, whatever row is selected |
 | ⌘D ⌘T ⌘E | on an item: mark done or reopen, put on or take off today's list, edit |
 | ⌘⇧↩ | menu for everything listed |
-| ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to the list |
+| ← | one step back, like ⌃[; in the list it does nothing. ← and → do not move the cursor in the line |
+| ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to where it was opened |
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
 | ⎋ | close the panel from anywhere. ⌃[ goes one step back |
 

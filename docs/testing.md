@@ -146,5 +146,6 @@ R12. `? rem` shows the help line on reminders above the list.
 
 35. Open `items.edn`: one map per line. Add `:note "hand edit"` to an item and change another's `:today` to yesterday. Reopen the panel: the second item leads the suggestions with "carried over from …". After any action the `:note` is still in the file.
 36. Remove the closing `]` from `items.edn` and reopen: a red line names the file and nothing is overwritten. Restore it.
+37a. → on a row opens its menu and → on an entry does it; ← steps back, also with words typed in the line, and does nothing in the list. `^project`, →, Board of its tasks, →, then ←: the project's menu is back; ← again: the list.
 37. ⌃[ in the search closes the panel; in a menu it only goes back. ⎋ closes the panel in both. In a project's menu, Its tasks…, then ⌃[: the project's menu is back. A project's menu lists Stats, Board, Timeline, Glance and Time of its tasks, and ↩ on one opens that view for the project.
 38. Terminal: `cd rust && cargo test` passes; `cargo run -- list "#home"` prints the same items as step 16.

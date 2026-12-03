@@ -11,8 +11,12 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 fn leave(dir: &PathBuf, view: &str, back: &str, typed: &str) -> serde_json::Value {
+    stepped(dir, "leave", view, back, typed)
+}
+
+fn stepped(dir: &PathBuf, verb: &str, view: &str, back: &str, typed: &str) -> serde_json::Value {
     let output = Command::new(env!("CARGO_BIN_EXE_ariadne"))
-        .args(["ui", "leave", view, back, typed])
+        .args(["ui", verb, view, back, typed])
         .env("ariadne_dir", dir)
         .env("ariadne_system", "off")
         .env("alfred_workflow_cache", dir)
@@ -56,4 +60,14 @@ fn the_echo_of_a_step_back_from_a_projects_tasks_does_not_step_twice() {
     assert_eq!(menu["variables"], serde_json::json!({ "view": "one:shed", "back": "#home" }), "⌃[ in a project's tasks should return to its menu");
     let echo = leave(&dir, "one:shed", "#home", "");
     assert_eq!(echo, serde_json::json!({}), "a second ⌃[ arriving at once should not leave the menu too");
+}
+
+#[test]
+fn the_left_arrow_steps_back_but_never_closes_the_panel() {
+    let dir = scratch("arrow");
+    let back = stepped(&dir, "arrow-back", "one:tap", "#home", "");
+    assert_eq!(back["update"]["ids"]["query"]["text"], "#home", "← in a menu should return to the list with its search");
+    sleep(Duration::from_millis(450));
+    let in_list = stepped(&dir, "arrow-back", "", "", "#home");
+    assert_eq!(in_list, serde_json::json!({}), "← in the list should do nothing");
 }

@@ -80,3 +80,10 @@ def test_the_menu_for_everything_opens_with_a_command_key(bundle):
 
 def test_control_i_still_extends_the_line(bundle):
     assert shortcuts(bundle)["⌃I"]["args"] == ["ui", "tab", *SPOT], "⌃I should run tab with the line, the row, the view and the way back"
+
+
+
+def test_the_arrows_step_back_and_enter(bundle):
+    keys = shortcuts(bundle)
+    assert keys["←"] == {"type": "script", "src": "scripts/ariadne", "args": ["ui", "arrow-back", "{var:view}", "{var:back}", "{value:query.text}"], "async": True}, "← should step back with the view, the way back and the line"
+    assert keys["→"] == "{file:actions/enter.json}", "→ should enter like ↩"
