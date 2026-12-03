@@ -16,7 +16,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 4. **Default list:** with nothing typed, today's open picks come first, then suggestions with their reason ("carried over from …", "due in 2 d", "oldest in #home"). The bottom right says "N found · Today and suggested".
 5. **Filtering:** each keystroke narrows the list.
    - `#home` shows open items in that area; `#home #work` shows either.
-   - `#w` shows items of every area starting with w (`#work`, `#week`, …); a ⇧↩ export of that list has one section per such area.
+   - `#w` shows items of every area starting with w (`#work`, `#week`, …); a ⌘⇧↩ export of that list has one section per such area.
    - `!idea` and `!project` show only that kind. `!i`, `!p` and `!t` do the same; `Loose thought !i` offers to capture a "new idea".
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+dropped` dropped items, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".
@@ -29,7 +29,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 8. Type `Try the panel #test due:+2 !today`. The last row reads "Capture: Try the panel" with "new task in #test · due … · on today's list".
 9. ↓ to that row, ↩. The line clears, the bottom left says "Captured task “Try the panel” in #test", and `#test` appears among the areas on the right.
-9a. **Line keys:** type a word that some items share, then more words, and press ⌘↩ with an item selected: the line is captured, not the item's menu opened. Type `coffee -20m`: the first row is "Start the clock: coffee" with "from HH:MM" and there is no Capture row. Type `tea` and press ⌥↩ with any row selected: the panel closes and the notification says "tea from HH:MM". If ⌥↩ puts a line break in the field or opens the ⇧↩ menu instead, note it. ⌥↩ on an empty line shows a red "Type what you were doing before the time". In an item's menu both keys do nothing.
+9a. **Line keys:** type a word that some items share, then more words, and press ⌘↩ with an item selected: the line is captured, not the item's menu opened. Type `coffee -20m`: the first row is "Start the clock: coffee" with "from HH:MM" and there is no Capture row. Type `tea` and press ⌥↩ with any row selected: the panel closes and the notification says "tea from HH:MM". If ⌥↩ puts a line break in the field or opens the ⌘⇧↩ menu instead, note it. ⌥↩ on an empty line shows a red "Type what you were doing before the time". In an item's menu both keys do nothing.
 10. From Alfred's normal line type `ari Loose thought`: Alfred's own list shows "Capture: Loose thought", "Start the clock: Loose thought" and, last, "Open Ariadne". ↩ on Capture: Alfred closes and a notification says "Captured task …"; `ari #inbox` then shows it.
 10b. `ari` and a word from an existing item, then `-10m`: the item's row says "↩ start the clock from HH:MM"; ↩ starts it and the notification says so. `ari #` lists the areas and ↩ (or Tab) on one completes the line. `ari glance` ↩ opens the panel on the glance row. ⌘↩ on any row opens the panel with the line as typed.
 10c. `ari` and ↩ with nothing typed opens the panel; the suggestions listed under "Open Ariadne" match the panel's own list.
@@ -38,19 +38,19 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 10a. ↩ on an item that has time logged, from the list or from `stats`: the right pane switches to TIME ON IT (today, this week, in all) and LAST 7 DAYS; for a project it adds TIME ON ITS TASKS. ⌃[ brings the overview back.
 11. `ari`, type `try`, ↩ on the item. The list becomes its actions: Start the clock, Take off today's list, Mark done, Drop, Edit…, Copy its text, Everything listed…. The line is empty, its placeholder says "Pick what to do…", and the bottom right says "Actions for: Try the panel".
-12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⎋ does the same as ⌃[ here; ⌘W closes the panel from anywhere.
+12. Type `dr`: only Drop remains. ⌃[: back to the list with `try` in the line again. ⌘. does the same as ⌃[ here; ⎋ and ⌘W close the panel from anywhere.
 13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
 14. ↩, ↓ ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
 15. ↩, Copy its text, then paste somewhere: the item's text.
 15a. **Item keys:** with the item selected in the list, ⌘T: "On today's list: Try the panel", and the line still holds `try`. ⌘T again takes it off. ⌘E: the item is in the line to edit; ⌃[ cancels. ⌘D: "Done: Try the panel"; on `+done`, ⌘D on it says "Reopened: …". ↩ on the item, then ⌘D inside its menu marks it done too; reopen it. Type new words so that Capture is selected and press ⌘D: a red "Select an item first…" and nothing is captured. If any of the three keys does something else in the field (⌘E and ⌘T have meanings in macOS text fields), note which.
 
-## Menu for everything listed (⇧↩)
+## Menu for everything listed (⌘⇧↩)
 
-16. Type `#home`, ⇧↩. Entries carry counts: "Put on today's list: N items", "Mark done: N items", "Drop: N items", then Edit all…, Copy their text, PDF, Markdown, Org, and Board / Timeline / Stats of these. If ⇧↩ opens one item's menu, try ⌘⇧↩ and note it.
+16. Type `#home`, ⌘⇧↩. Entries carry counts: "Put on today's list: N items", "Mark done: N items", "Drop: N items", then Edit all…, Copy their text, PDF, Markdown, Org, and Board / Timeline / Stats of these. If ⌘⇧↩ opens one item's menu, try ⌘⇧↩ and note it.
 17. ↩ on "Put on today's list". Bottom left reports the count; every `#home` row shows "today"; the right pane's "on today's list" number and the `#home` line follow.
-18. ⇧↩, "Take off today's list": back to before.
-19. ⇧↩, "PDF overview for the tablet": a PDF opens with only the `home` section, a box per task, a triangle per project, a dash per idea. It is in `<data folder>/export/`.
-20. ⇧↩, Markdown, then Org: each opens a file of the same items.
+18. ⌘⇧↩, "Take off today's list": back to before.
+19. ⌘⇧↩, "PDF overview for the tablet": a PDF opens with only the `home` section, a box per task, a triangle per project, a dash per idea. It is in `<data folder>/export/`.
+20. ⌘⇧↩, Markdown, then Org: each opens a file of the same items.
 21. With "PDF send command" set in the configuration, the PDF entry runs it and the bottom left says "Sent …" without opening the file.
 
 ## Editing
@@ -58,8 +58,8 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 22. ↩ on an item, Edit…. The line holds the item, e.g. `Try the panel #test due:2026-12-01`; the only row reads "Save: Try the panel".
 23. Change the text, add `#extra`, delete the `due:` word. The row previews "task in #extra #test". ↩: bottom left says "Saved: …", and the list shows the new text, both areas, no due date. ⌃[ instead of ↩ changes nothing.
 24. Delete all the text in an edit: the row says "Nothing to save yet" and ↩ does nothing.
-25. `!idea`, ⇧↩, Edit all…. The row asks what to change. Type `#someday -#inbox due:none`: it reads "Change N items" with "add #someday · remove #inbox · clear the due date". ↩, then check `#someday` lists them and `items.edn` shows the new areas.
-26. ⇧↩, Copy their text, paste somewhere: one line per listed item.
+25. `!idea`, ⌘⇧↩, Edit all…. The row asks what to change. Type `#someday -#inbox due:none`: it reads "Change N items" with "add #someday · remove #inbox · clear the due date". ↩, then check `#someday` lists them and `items.edn` shows the new areas.
+26. ⌘⇧↩, Copy their text, paste somewhere: one line per listed item.
 
 ## Help and views
 
@@ -69,8 +69,8 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 28. Type `sta`: Stats is offered after any matching items. Type `stats`: it is the first row. ↩: the list shows every open item and the right pane fills with OPEN BY AREA, OPEN BY KIND, OPEN BY DUE DATE, DONE PER WEEK, OLDEST OPEN. Type `#home`: list and bars narrow together. ↩ on an item still opens its menu.
 29. Type `board`, ↩: the list is replaced by one column per area with its open items; overdue dates are red, today's picks have a sun. Type `#w`: only the areas starting with w remain. ⌃[: back to the list, with `#w` still in the line.
 29a. **A view and its filter in one line:** type `time yesterday`: the first row is "Time: yesterday" and it is selected. ↩: the time view opens with `yesterday` in the line and yesterday's blocks listed. ⌃[, then `glance week #work` ↩: the glance draws the week for `#work`, and ⌥↑ steps to last week. From Alfred's own line, `ari glance week` shows "Glance: week" first; ↩ opens the panel on that row and a second ↩ opens the glance.
-30. Type `timeline`, ↩: weeks across, each headed with its first and last day ("Nov 23–29"), this week tinted and headed "This week", areas down, finished items ticked in green, overdue in red, "N undated" beside an area. ⇧↩ there opens the menu for those items.
-31. `#home`, ⇧↩, "Board of these": the board opens already filtered to `#home`.
+30. Type `timeline`, ↩: weeks across, each headed with its first and last day ("Nov 23–29"), this week tinted and headed "This week", areas down, finished items ticked in green, overdue in red, "N undated" beside an area. ⌘⇧↩ there opens the menu for those items.
+31. `#home`, ⌘⇧↩, "Board of these": the board opens already filtered to `#home`.
 32. Things to judge by eye: the web view's background against Alfred's theme, whether the list shows through or flickers when a view opens or closes, and whether heading rows in the stats pane look like headings.
 
 ## Projects
@@ -79,7 +79,7 @@ P1. Capture `Rebuild shed !project #home`. Then type `Buy timber ^shed`: the cap
 P2. Type `Buy sail ^yacht`: the row says no project matches, and ↩ does nothing.
 P3. `^shed`: the project first with "0 of 1 done", then its task with "^Rebuild shed". `!project` lists only projects.
 P4. ↩ on the project, "Its tasks…": the line becomes `^rebuild-shed` and lists the same. A row "Add a task to Rebuild shed…" sits under the project; ↩ on it opens the same empty line. ↩ on the project again: "Add a task…" is the first entry, above Start the clock. ↩ on it: the line empties and one row waits for text. Type `buy paint`: the row reads "Add to Rebuild shed: buy paint". ↩: the project's tasks are listed with the new one, and ⌃[ from the empty line adds nothing.
-P5. ↩ on the task, Edit…: the line ends with `^rebuild-shed`. Delete that word, ↩: the task no longer shows the project. Put it back with ⇧↩ on a search that lists it, Edit all…, `^shed`.
+P5. ↩ on the task, Edit…: the line ends with `^rebuild-shed`. Delete that word, ↩: the task no longer shows the project. Put it back with ⌘⇧↩ on a search that lists it, Edit all…, `^shed`.
 P6. Mark the task done: the project row reads "1 of 1 done". With time logged on the task, the project's details in the right pane end with "h:mm on its tasks".
 P7. `items.edn`: the task has `:project "<the project's id>"`.
 
@@ -101,7 +101,7 @@ C14. ⌃[ to the list, type `undo`: "Undo: Delete …". ↩ brings the block bac
 C15. Stop the clock and wait 15 minutes (or set the last `:stop` in `journal.edn` back by 20 minutes). `ari`: the first row reads "Unclaimed 0:20 since HH:MM". ↩ on an item: under "Start the clock" there is "Start the clock since HH:MM · the whole gap". Free text shows the same as a second start row.
 C16. With a gap again, type `lunch 10, chat 5, review`: one row "Claim since HH:MM" laying out the three parts. ↩ logs them, and review keeps running. `undo` takes the whole claim back. With something running, the same line says there is no unclaimed time to split.
 C17. Leave the panel open for a minute with the clock running: the right pane's first line advances.
-C18. ⇧↩ → PDF: the last section is "Time this week" with a line per area.
+C18. ⌘⇧↩ → PDF: the last section is "Time this week" with a line per area.
 C19. `glance`, ↩ (`ribbon` still offers it): the total logged today in large figures, tiles for untracked time and what is running, one timeline from 06 to 22 with blocks at their minutes and a mark at now, bars by area, project and task, then the blocks. Does the page sit on your Alfred theme's background, in the right light or dark? Point at a block: a tooltip names it. Leave it open over a minute boundary with the clock running: the total and the now mark advance without the page jumping.
 C0. Start the clock from an item's menu, on a free line, and with a claim; stop it from the running row and from a menu: each time the panel closes and a notification says what happened. Capturing, marking done and editing leave it open.
 C19c. In the glance press ↩: the same window's blocks are listed; ↩ on one: the status names the block and its times, and the first rows are its own `start HH:MM` and `end HH:MM`; ↩ on one of them puts it in the line, change the time, ↩ applies it. Without editing, ⌃[ returns to the glance.
@@ -119,7 +119,7 @@ B1. Type `budget week #work 10h` (an area you log time on): one row "Budget #wor
 B2. `budget` alone lists them. ↩ on one opens its menu: Change its length… puts its line back; change the length, ↩: it replaces. Remove it removes it and returns to the list. Type `bu`: a `budget` row is offered, and ⇥ completes it. `budget week #work 0`, ↩ removes it. `budget review for the board` shows a row saying a length is missing, and can still be captured as an item.
 B3. Set a day, a week and a month budget, then open `glance`: a "Budgets" section above the timeline with a meter each, in the area's colour, ticked when met. `week` shows the week and month ones, `month` the month ones. Step back with ⌥↑: the meters show that day's or week's time.
 B3a. **Work and other:** with time logged today on `#work` and on something else, open `glance`: under the total a bar headed "Work and other" has two parts as wide as their time, work in `#work`'s colour and the rest in grey, with "Work h:mm N%" and "Other h:mm N%" under it. `week` and `month` have the same bar for their window; `glance #home` shows it all as Other. `board` and `timeline` lead with two such bars, Today and This week. Set **Work areas** to `#home`: the parts swap. Does the bar read well on your theme, in the board's blue too?
-B4. `time`, ↩, type `today`, then ⇧↩: the line empties and the row explains retagging. Type `#test`: "Retag N blocks: +#test", with a note on blocks that belong to items. ↩: back in the time view the free lines carry `#test`. `undo` in the list takes it back. Retag with `-#test` works the same.
+B4. `time`, ↩, type `today`, then ⌘⇧↩: the line empties and the row explains retagging. Type `#test`: "Retag N blocks: +#test", with a note on blocks that belong to items. ↩: back in the time view the free lines carry `#test`. `undo` in the list takes it back. Retag with `-#test` works the same.
 B5. Stop the clock, lock the screen for 20 minutes, unlock, wait a little, then type some words: between "Start the clock: … from now" and "… since HH:MM · the whole gap" there is a row "since the display came on". The first time it may take a second: `pmset -g log` is slow. If the row never appears, run `pmset -g log | grep 'Display is turned on' | tail -3` in a terminal and tell me what the lines look like.
 
 ## Reminders
@@ -131,7 +131,7 @@ R4. Type `21:00` alone: the row asks for the text and ↩ does nothing. `daily s
 R5. Type `daily 9:00 standup`, ↩, then `every 45m drink water until 18:00`, ↩. Type `reminders`: all waiting, next first; repeats carry a repeat symbol and say "next …". `rem water` narrows to one. `remi` offers a row that completes the word.
 R6. ↩ on the standup row: Edit…, Skip the next one, Stop it, Show it now. "Show it now" puts `standup` in Large Type at once and nothing else changes. "Skip the next one": the row now says "that one is skipped". ⌃[ goes back to the `reminders` list.
 R7. ↩ on a reminder, Edit…: the line holds what you typed. Change the time; the row says "Replace with …"; ↩ replaces it, and `ls ~/Library/LaunchAgents | grep ariadne.remind` shows one agent per reminder waiting, with a new id for the replaced one.
-R8. On a one-shot: Cancel it. On `rem water` press ⇧↩: "Stop this reminder"; ↩ stops it, and its agent is gone from LaunchAgents.
+R8. On a one-shot: Cancel it. On `rem water` press ⌘⇧↩: "Stop this reminder"; ↩ stops it, and its agent is gone from LaunchAgents.
 R9. Set two reminders with the same text (`+50 tea`, `+55 tea`): the menu of either offers "Stop all 2 with this text".
 R10. With the SwiftBar plugin installed (run `bar` again after this update): the menu has "Reminders · N" with a submenu; choosing an entry opens Ariadne on `reminders <its text>`.
 R11. Alfred: `ari +1 quick check` ↩ answers "Reminder set for …" without opening the panel. Terminal: `ariadne remind` lists what waits.
@@ -146,5 +146,5 @@ R12. `? rem` shows the help line on reminders above the list.
 
 35. Open `items.edn`: one map per line. Add `:note "hand edit"` to an item and change another's `:today` to yesterday. Reopen the panel: the second item leads the suggestions with "carried over from …". After any action the `:note` is still in the file.
 36. Remove the closing `]` from `items.edn` and reopen: a red line names the file and nothing is overwritten. Restore it.
-37. ⎋ in the search closes the panel; in a menu it only goes back.
+37. ⌃[ in the search closes the panel; in a menu it only goes back. ⎋ closes the panel in both. In a project's menu, Its tasks…, then ⌃[: the project's menu is back. A project's menu lists Stats, Board, Timeline, Glance and Time of its tasks, and ↩ on one opens that view for the project.
 38. Terminal: `cd rust && cargo test` passes; `cargo run -- list "#home"` prints the same items as step 16.

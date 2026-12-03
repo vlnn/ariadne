@@ -59,7 +59,7 @@ const CLAIM_LINE: &str = "claim-line";
 const CLAIM_AWAKE_LINE: &str = "claim-awake-line";
 const BLOCK_HINT: &str = "start HH:MM · end HH:MM · delete · or new text for a free line · ⌃[ back";
 const TIME_HINT: &str = "today yesterday week lastweek month lastmonth or a date · ⌥↑ ⌥↓ earlier, later · then words, #area · ⌃[ back";
-const BLOCK_KEYS: &str = "↩ edit this block\n⇧↩ retag every block listed\n⌃[ back to the list";
+const BLOCK_KEYS: &str = "↩ edit this block\n⌘⇧↩ retag every block listed\n⌃[ back to the list";
 const TASKS_SHOWN: usize = 8;
 const OPEN_VIEW: &str = "view:";
 const SAVE: &str = "save";
@@ -75,11 +75,11 @@ const FROM_HELP: &str = "from:help";
 const ARTICLE_HINT: &str = "Type to search the help again · ⌃[ back";
 const HELP_KEYS: &str = "↩ read more, with examples\ntype to narrow\n⌃[ back to the list";
 const ARTICLE_KEYS: &str = "type to search the help again\n⌃[ back";
-const VIEW_HINT: &str = "Filter with words, #area, !kind · ⇧↩ actions for these · ⌃[ back to the list";
+const VIEW_HINT: &str = "Filter with words, #area, !kind · ⌘⇧↩ actions for these · ⌃[ back to the list";
 const SAVE_KEYS: &str = "↩ save\n⌃[ cancel";
 const GONE: &str = "That item is not in the file any more";
 const QUIET: &str = "secondaryLabelColor";
-const SEARCH_KEYS: &str = "↩ menu · ⇥ into the line · ⌘D done · ⌘T today · ⌘E edit\n⇧↩ actions for everything listed\n⎋ close";
+const SEARCH_KEYS: &str = "↩ menu · ⇥ into the line · ⌘D done · ⌘T today · ⌘E edit\n⌘⇧↩ actions for everything listed\n⎋ close";
 const ACT_KEYS: &str = "↩ do it\n⎋ close";
 const CLOCK: &str = "clock";
 const START_LINE: &str = "start-line";
@@ -97,13 +97,14 @@ const COMMANDS: [(&str, &str, &str); 4] = [
     ("bar", "menubar.rectangle", "install the SwiftBar plugin that shows the clock in the menu bar"),
 ];
 const FROM_STATS: &str = "from:stats ";
+const FROM_TASKS: &str = "tasks:";
 const FROM_BLOCKS: &str = "from:time ";
 const BLOCK_RESUME: &str = "block-resume";
 const BLOCK_ITEM: &str = "block-item";
 const RESUME_KEYS: &str = "↩ start the clock, and the panel closes\n⌃[ back to the blocks";
-const NOT_A_LIST: &str = "⇧↩ acts on the items listed, and this line lists none";
+const NOT_A_LIST: &str = "⌘⇧↩ acts on the items listed, and this line lists none";
 const VIEW_ROW_KEYS: &str = "↩ open it\n⎋ close";
-const STATS_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘E edit\n⇧↩ actions for everything listed\n⌃[ back to the list";
+const STATS_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘E edit\n⌘⇧↩ actions for everything listed\n⌃[ back to the list";
 
 #[derive(Clone, Copy)]
 pub struct Spot<'a> {
@@ -727,6 +728,7 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
     if item.kind == Kind::Project {
         let note = project::progress(&store.items, item).unwrap_or_else(|| format!("none yet: add {} to a task", project::marker(item)));
         entries.push(entry("tasks", "list.bullet", "Its tasks…", &note));
+        entries.extend(views_of_its_tasks(item));
     }
     if item.kind == Kind::Project && item.status != Status::Dropped {
         let add = entry("add", "plus.circle", "Add a task…", &format!("a new item inside {}  ·  clock the task, not the whole project", project::marker(item)));
@@ -735,9 +737,15 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
     entries.push(own("edit", "pencil", "Edit…"));
     entries.push(own("copy", "doc.on.doc", "Copy its text"));
     if !back.starts_with(FROM_BLOCKS) {
-        entries.push(entry("every", "square.stack", "Everything listed…", "the same for all items of the search  ·  ⇧↩"));
+        entries.push(entry("every", "square.stack", "Everything listed…", "the same for all items of the search  ·  ⌘⇧↩"));
     }
     entries
+}
+
+fn views_of_its_tasks(project: &Item) -> impl Iterator<Item = Entry> {
+    let marker = project::marker(project);
+    let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW);
+    views.map(move |view| entry(&format!("{OPEN_VIEW}{} {marker}", view.name), view.glyph, &format!("{} of its tasks", view.title), &format!("the project and its tasks  ·  {marker}")))
 }
 
 fn counted(number: usize) -> String {
@@ -953,7 +961,7 @@ fn glance_page(store: &Store, filter: &str) -> (String, String) {
     let search = search::parse(&rest, &store.items);
     let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
     let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
-    let told = format!("Glance  ·  {label}  ·  {}  ·  ↩ edit its blocks  ·  ⇧↩ retag them  ·  ⌥↑ ⌥↓ earlier, later", clock::hm(journal::spent(&blocks, store.now)));
+    let told = format!("Glance  ·  {label}  ·  {}  ·  ↩ edit its blocks  ·  ⌘⇧↩ retag them  ·  ⌥↑ ⌥↓ earlier, later", clock::hm(journal::spent(&blocks, store.now)));
     let drawing = glance::Drawing { meters: budgets::meters(store, window), ..drawing(store) };
     (glance::drawn(window, &label, &blocks, &drawing), told)
 }
@@ -1666,9 +1674,23 @@ fn blocks_of_the_glance(store: &Store, line: &str, today: NaiveDate) -> Result<V
     back_in_time(store, &format!("{FROM_GLANCE} {line}"), today)
 }
 
+fn tasks_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
+    let mut listed = search_view(store, &project::marker(item_of(store, id)?), today, None);
+    listed["variables"]["back"] = json!(format!("{FROM_TASKS}{id} {back}"));
+    Ok(listed)
+}
+
+// the way back holds only while the line still lists the project's tasks
+fn menu_its_tasks_came_from(store: &Store, spot: &Spot, today: NaiveDate) -> Option<Value> {
+    let (id, back) = spot.back.strip_prefix(FROM_TASKS)?.split_once(' ')?;
+    let project = item_of(store, id).ok()?;
+    let untouched = spot.typed.trim() == project::marker(project);
+    untouched.then(|| menu_view(store, &format!("{ONE_VIEW}{id}"), back, today).ok()).flatten()
+}
+
 pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
     match spot.view {
-        SEARCH_VIEW => json!({ "finish": {} }),
+        SEARCH_VIEW => menu_its_tasks_came_from(store, spot, today).unwrap_or_else(|| json!({ "finish": {} })),
         TIME_VIEW if spot.back == FROM_GLANCE => open_view(store, GLANCE_VIEW, spot.typed, today).unwrap_or_else(|problem| failure(&problem)),
         view if view.starts_with(BLOCK_VIEW) || view == RETAG_VIEW => back_in_time(store, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
         view if view.starts_with(ARTICLE) => left_article(store, spot, today),
@@ -1837,7 +1859,7 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
         "copy" => copied(store, id, spot.back, today),
         "edit" => edit_view(store, id, spot.back, today),
         "add" => add_view(store, id, spot.back, today),
-        "tasks" => Ok(search_view(store, &project::marker(item_of(store, id)?), today, None)),
+        "tasks" => tasks_view(store, id, spot.back, today),
         "start" | "claim" | "claim-awake" => {
             startable_item(store, id)?;
             let at = match spot.selected {
@@ -2243,7 +2265,7 @@ mod tests {
         store.items[3].drop_it();
         store.items[4].drop_it();
         let menu = all(&store, &spot("+dropped #home", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(row(&menu, "all-restore")["title.text"], "Restore: 2 items", "⇧↩ on dropped items should offer to restore them");
+        assert_eq!(row(&menu, "all-restore")["title.text"], "Restore: 2 items", "⌘⇧↩ on dropped items should offer to restore them");
         assert!(!uids(&menu).iter().any(|uid| ["all-done", "all-drop", "all-today"].contains(&uid.as_str())), "what is only for open items should not be offered");
         let restored = enter(&mut store, &spot("", "all-restore", "all", "+dropped #home"), day(TODAY)).unwrap();
         assert_eq!((text_of(&restored, "notice"), store.items[3].done, store.items[4].is_open()), ("Restored: 2 items", None, true), "the batch should reopen every dropped item listed");
@@ -2288,9 +2310,9 @@ mod tests {
         let store = store("shift");
         for action in [all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
             let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:glance", "view:time"];
-            assert_eq!(uids(&action), expected, "⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
-            assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⇧↩ should remember the search without the line break");
-            assert_eq!(text_of(&action, "query"), "", "⇧↩ should clear the field, line break included");
+            assert_eq!(uids(&action), expected, "⌘⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
+            assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⌘⇧↩ should remember the search without the line break");
+            assert_eq!(text_of(&action, "query"), "", "⌘⇧↩ should clear the field, line break included");
         }
         let titles = all(&store, &spot("task", "", "", ""), day(TODAY)).unwrap();
         let first = &titles["update"]["ids"]["items"]["data"]["src"][0];
@@ -2412,7 +2434,7 @@ mod tests {
     fn typing_over_an_article_searches_again_where_it_was_opened() {
         let store = store("article-typed");
         let in_help = typed(&store, &spot("retag", "", "article:3", "from:help"), day(TODAY)).unwrap();
-        assert_eq!((in_help["variables"].clone(), uids(&in_help)), (json!({ "view": "help", "back": "" }), vec![format!("article:{}", topic_number("⇧↩ in time"))]), "typing over an article opened in the help should narrow the help again");
+        assert_eq!((in_help["variables"].clone(), uids(&in_help)), (json!({ "view": "help", "back": "" }), vec![format!("article:{}", topic_number("⌘⇧↩ in time"))]), "typing over an article opened in the help should narrow the help again");
         assert_eq!(in_help["update"]["ids"]["query"], json!({ "placeholder": HELP_HINT }), "the field should get the help's hint back and keep its text");
         let in_list = typed(&store, &spot("task", "", "article:3", ""), day(TODAY)).unwrap();
         assert_eq!((in_list["variables"].clone(), in_list["update"]["ids"]["canvas"]["opacity"].clone()), (json!({ "view": "", "back": "" }), json!(0.0)), "typing over an article opened from the list should search the items again");
@@ -2423,7 +2445,7 @@ mod tests {
     fn an_article_ignores_enter_the_menu_for_all_and_unknown_numbers() {
         let mut store = store("article-inert");
         assert_eq!(enter(&mut store, &spot("undo", "", "article:3", "from:help"), day(TODAY)).unwrap(), settled(), "↩ inside an article should do nothing");
-        assert_eq!(all(&store, &spot("undo", "", "article:3", "from:help"), day(TODAY)).unwrap(), json!({}), "⇧↩ inside an article should do nothing");
+        assert_eq!(all(&store, &spot("undo", "", "article:3", "from:help"), day(TODAY)).unwrap(), json!({}), "⌘⇧↩ inside an article should do nothing");
         assert!(enter(&mut store, &spot("", "article:999", "help", ""), day(TODAY)).is_err(), "an article that does not exist should be refused");
         let menu = enter(&mut store, &spot("", "article:3", "all", ""), day(TODAY));
         assert!(menu.map(|action| action["update"]["ids"]["canvas"]["text"].is_null()).unwrap_or(true), "only the list and the help should open articles");
@@ -2500,7 +2522,7 @@ mod tests {
         let action = enter(&mut store, &spot("", "view:board", "all", "#home"), day(TODAY)).unwrap();
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "board", "back": "" }), "#home"), "Board of these should open the board with the search as its filter");
         let batch = all(&store, &spot("#home", "", "board", ""), day(TODAY)).unwrap();
-        assert_eq!(batch["variables"], json!({ "view": "all", "back": "#home +all" }), "⇧↩ in a view should open the batch menu for every open item of its filter");
+        assert_eq!(batch["variables"], json!({ "view": "all", "back": "#home +all" }), "⌘⇧↩ in a view should open the batch menu for every open item of its filter");
     }
 
     #[test]
@@ -2949,7 +2971,7 @@ mod tests {
         let drawn = open_view(&store, GLANCE_VIEW, "", day(TODAY)).unwrap();
         let page = drawn["update"]["ids"]["canvas"]["text"].as_str().unwrap();
         assert!(page.contains("<div class=\"hero\">3:00<small>logged today · Sun 29 Nov</small>") && page.contains("<span>#work</span>"), "the glance should draw today with its total and bars");
-        assert_eq!(text_of(&drawn, "status"), "Glance  ·  today  ·  3:00  ·  ↩ edit its blocks  ·  ⇧↩ retag them  ·  ⌥↑ ⌥↓ earlier, later", "the status should total the window and name the stepping keys");
+        assert_eq!(text_of(&drawn, "status"), "Glance  ·  today  ·  3:00  ·  ↩ edit its blocks  ·  ⌘⇧↩ retag them  ·  ⌥↑ ⌥↓ earlier, later", "the status should total the window and name the stepping keys");
         let week = typed(&store, &spot("week #home", "", GLANCE_VIEW, ""), day(TODAY)).unwrap();
         let page = week["update"]["ids"]["canvas"]["text"].as_str().unwrap();
         assert!(page.contains("<div class=\"hero\">1:00<small>logged this week · 23–29 Nov</small>") && !page.contains("#work"), "a window word and a filter should narrow the glance");
@@ -3028,7 +3050,7 @@ mod tests {
     fn shift_enter_in_the_time_view_retags_the_blocks_listed() {
         let mut store = day_of_work("retag");
         let opened = all(&store, &spot("today #work", "", TIME_VIEW, ""), day(TODAY)).unwrap();
-        assert_eq!((opened["variables"]["view"].as_str(), opened["variables"]["back"].as_str()), (Some("retag"), Some("today #work")), "⇧↩ in the time view should open the retagging and remember the window and filter");
+        assert_eq!((opened["variables"]["view"].as_str(), opened["variables"]["back"].as_str()), (Some("retag"), Some("today #work")), "⌘⇧↩ in the time view should open the retagging and remember the window and filter");
         assert_eq!(uids(&opened), [NOTHING], "nothing typed should only explain");
         let asked = typed(&store, &spot("#deep -#work", "", RETAG_VIEW, "today #work"), day(TODAY)).unwrap();
         assert_eq!(row(&asked, SAVE)["title.text"], "Retag 2 blocks: +#deep -#work", "the row should say what will change before ↩");
@@ -3079,7 +3101,7 @@ mod tests {
         let menu = enter(&mut store, &spot("", BLOCK_ITEM, "block:2026-11-29T10:00", "from:glance today"), day(TODAY)).unwrap();
         assert_eq!(menu["variables"], json!({ "view": "one:tap", "back": "from:time from:glance today" }), "the item's menu should remember the blocks it came from");
         assert_eq!(uids(&menu), ["start", "claim", "today", "done", "drop", "edit", "copy"], "the menu should not offer Everything listed…, as blocks are listed");
-        assert_eq!(all(&store, &spot("", "", "one:tap", "from:time today"), day(TODAY)).unwrap(), json!({}), "⇧↩ in that menu should do nothing");
+        assert_eq!(all(&store, &spot("", "", "one:tap", "from:time today"), day(TODAY)).unwrap(), json!({}), "⌘⇧↩ in that menu should do nothing");
         let left = leave(&store, &spot("", "", "one:tap", "from:time from:glance today"), day(TODAY));
         let done = enter(&mut store, &spot("", "done", "one:tap", "from:time from:glance today"), day(TODAY)).unwrap();
         for back in [&left, &done] {
@@ -3387,6 +3409,33 @@ mod tests {
     }
 
     #[test]
+    fn a_projects_menu_opens_the_views_of_its_tasks() {
+        let mut store = with_project("its-views");
+        let menu = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
+        for (view, title) in [("stats", "Stats of its tasks"), ("board", "Board of its tasks"), ("timeline", "Timeline of its tasks"), ("glance", "Glance of its tasks"), ("time", "Time of its tasks")] {
+            let uid = format!("view:{view} ^rebuild-shed");
+            assert_eq!(row(&menu, &uid)["title.text"], title, "a project's menu should offer the {view} of its tasks");
+            let opened = enter(&mut store, &spot("", &uid, "one:shed", "task"), day(TODAY)).unwrap();
+            assert_eq!((opened["variables"]["view"].as_str(), text_of(&opened, "query")), (Some(view), "^rebuild-shed"), "↩ on it should open the {view} filtered to the project");
+        }
+        let plain = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
+        assert!(!uids(&plain).iter().any(|uid| uid.starts_with("view:")), "an item that is no project should not offer them");
+    }
+
+    #[test]
+    fn its_tasks_lead_back_to_the_projects_menu() {
+        let mut store = with_project("tasks-back");
+        let listed = enter(&mut store, &spot("", "tasks", "one:shed", "task"), day(TODAY)).unwrap();
+        assert_eq!(listed["variables"], json!({ "view": "", "back": "tasks:shed task" }), "Its tasks… should remember the menu it came from");
+        let back = leave(&store, &spot("^rebuild-shed", "", "", "tasks:shed task"), day(TODAY));
+        assert_eq!((back["variables"].clone(), uids(&back).contains(&"tasks".to_string())), (json!({ "view": "one:shed", "back": "task" }), true), "⌃[ in its tasks should return to the project's menu");
+        let cases = [("roof", "tasks:shed task", "a line typed over should close the panel"), ("^rebuild-shed", "tasks:gone task", "a project that is gone should close the panel")];
+        for (line, way_back, why) in cases {
+            assert_eq!(leave(&store, &spot(line, "", "", way_back), day(TODAY)), json!({ "finish": {} }), "{why}");
+        }
+    }
+
+    #[test]
     fn a_projects_menu_adds_a_task_to_it() {
         let mut store = with_project("add-task");
         let menu = enter(&mut store, &spot("", "shed", "", ""), day(TODAY)).unwrap();
@@ -3486,7 +3535,7 @@ mod tests {
         let mut store = store("scopedall");
         store.scope = "#home".into();
         let menu = all(&store, &spot("", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(heading(&menu), ("all", "#home", "Actions for all 2 listed  ·  Open · #home"), "⇧↩ should act on the items the filter lists");
+        assert_eq!(heading(&menu), ("all", "#home", "Actions for all 2 listed  ·  Open · #home"), "⌘⇧↩ should act on the items the filter lists");
         let done = enter(&mut store, &spot("", "all-done", "all", "#home"), day(TODAY)).unwrap();
         assert_eq!((text_of(&done, "notice"), text_of(&done, "query")), ("Marked done: 2 items", ""), "the batch should stay inside the filter and leave the line as it was typed");
         assert!(store.items[0].is_open() && store.items[1].is_open(), "items outside the filter should stay open");
@@ -3496,7 +3545,7 @@ mod tests {
     fn shift_enter_leaves_a_time_at_the_end_out_of_the_search() {
         let store = store("timedall");
         let menu = all(&store, &spot("task 14:30", "", "", ""), day(TODAY)).unwrap();
-        assert_eq!(heading(&menu), ("all", "task", "Actions for all 4 listed  ·  Open · task"), "⇧↩ should list what the line lists, without its time");
+        assert_eq!(heading(&menu), ("all", "task", "Actions for all 4 listed  ·  Open · task"), "⌘⇧↩ should list what the line lists, without its time");
     }
 
     #[test]
@@ -3509,7 +3558,7 @@ mod tests {
             ("board", "+done", "+done", "Actions for all 1 listed  ·  Done"),
         ] {
             let menu = all(&store, &spot(filter, "", view, ""), day(TODAY)).unwrap();
-            assert_eq!(heading(&menu), ("all", back, told), "⇧↩ in {view} with {filter:?} should act on what the view shows");
+            assert_eq!(heading(&menu), ("all", back, told), "⌘⇧↩ in {view} with {filter:?} should act on what the view shows");
         }
     }
 
@@ -3518,8 +3567,8 @@ mod tests {
         let store = store("commandall");
         for line in ["budget", "budget week #lexer 10h", "undo", "nudges", "bar", "+15m tea", "lunch 30, mail"] {
             let pressed = all(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
-            assert!(pressed.get("variables").is_none(), "⇧↩ on {line:?} should not open the menu for items");
-            assert_eq!(text_of(&pressed, "notice"), NOT_A_LIST, "⇧↩ on {line:?} should say that no items are listed");
+            assert!(pressed.get("variables").is_none(), "⌘⇧↩ on {line:?} should not open the menu for items");
+            assert_eq!(text_of(&pressed, "notice"), NOT_A_LIST, "⌘⇧↩ on {line:?} should say that no items are listed");
         }
     }
 
@@ -3535,7 +3584,7 @@ mod tests {
     fn shift_enter_in_the_glance_retags_its_blocks_and_the_way_back_is_kept() {
         let mut store = day_of_work("glanceretag");
         let opened = all(&store, &spot("today #work", "", GLANCE_VIEW, ""), day(TODAY)).unwrap();
-        assert_eq!(heading(&opened), ("retag", "from:glance today #work", "Retagging 2 blocks  ·  today"), "⇧↩ in the glance should retag the blocks it draws");
+        assert_eq!(heading(&opened), ("retag", "from:glance today #work", "Retagging 2 blocks  ·  today"), "⌘⇧↩ in the glance should retag the blocks it draws");
         let done = enter(&mut store, &spot("#deep", SAVE, RETAG_VIEW, "from:glance today #work"), day(TODAY)).unwrap();
         assert_eq!((heading(&done).0, heading(&done).1, text_of(&done, "query")), ("time", FROM_GLANCE, "today #work"), "retagging should show the blocks, one step from the glance");
     }

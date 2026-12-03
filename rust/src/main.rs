@@ -174,13 +174,14 @@ fn overview<'a>(store: &'a Store, typed: &str, today: NaiveDate) -> Overview<'a>
 
 fn left(store: &Store, args: &[String]) -> Value {
     let spot = Spot { view: arg(args, 0), back: arg(args, 1), typed: arg(args, 2), selected: "" };
-    if spot.view.is_empty() && recent::is_echo(recent::now(), recent::last_back()) {
+    if recent::is_echo(recent::now(), recent::last_back()) {
         return serde_json::json!({});
     }
-    if !spot.view.is_empty() {
+    let answer = panel::leave(store, &spot, store.today());
+    if answer.get("finish").is_none() {
         recent::note_back();
     }
-    panel::leave(store, &spot, store.today())
+    answer
 }
 
 fn typed_line(args: &[String]) -> Option<&str> {
