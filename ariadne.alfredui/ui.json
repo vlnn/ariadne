@@ -159,10 +159,6 @@
           }
         },
         {
-          "shortcut": "⇧↩",
-          "action": "{file:actions/all.json}"
-        },
-        {
           "shortcut": "⌘⇧↩",
           "action": "{file:actions/all.json}"
         },
