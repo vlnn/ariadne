@@ -10,8 +10,6 @@ SELECTED_BACKGROUND, SELECTED_TEXT = "alfredSelectedResultBackgroundColor", "alf
 SETTING = {"src": "variable", "scriptenv": True}
 LINE_KEYS = {"⌘↩": "capture", "⌥↩": "start-line"}
 ITEM_KEYS = {"⌘D": "done", "⌘T": "today", "⌘E": "edit"}
-# Alfred matches ⌃I but not the ⇥ glyph, so the key is also spelled as the character it sends
-TAB_KEYS = ("\t", "⇥", "⌃I")
 
 
 def dump(path, value):
@@ -52,19 +50,20 @@ def actions():
 
 
 def header():
-    field = {
-        "constraints": {"region": "centre", "position": "centre", "stretch": "horizontal"},
-        "id": "query", "type": "textfield", "text": "", "focus": True,
-        "placeholder": "Search · #area ^project !idea +today +all +done · ? for help · or type a new item",
-        "bordered": False, "focusring": False, "background": None,
-        "font": {"size": 22, "weight": "light"}, "textinsets": {"horizontal": 0, "vertical": 0},
-        "multiline": True, "linebreak": "scroll",
-        "accessibility": {"label": "Search", "help": "Type words to filter the items, or a new item to capture."},
-        "events": [
-            {"triggers": ["changed"], "action": "{file:actions/typed.json}"},
-            {"triggers": ["actioned"], "action": "{file:actions/enter.json}"},
-        ],
+    font = {"size": 22, "weight": "light"}
+    hint = {
+        "id": "hint", "type": "label", "colour": "tertiaryLabelColor", "font": font, "linebreak": "truncatetail",
+        "text": "Search · #area ^project !idea +today +all +done · ? for help · or type a new item",
     }
+    # a text field hands ⇥ to the focus ring; a text area takes it as a character, which reaches the helper as an edit
+    field = {
+        "constraints": {"size": {"height": 30}},
+        "id": "query", "type": "textarea", "text": "", "focus": True, "background": "#00000000", "font": font,
+        "textinsets": {"horizontal": 0, "vertical": 0}, "disableallsubstitutions": True, "behaviour": {"mode": "replace", "scroll": "end"},
+        "accessibility": {"label": "Search", "help": "Type words to filter the items, or a new item to capture."},
+        "events": [{"triggers": ["changed"], "action": "{file:actions/typed.json}"}],
+    }
+    line = {"constraints": {"region": "centre", "position": "centre", "stretch": "horizontal"}, "type": "view", "layout": "stack", "components": [hint, field]}
     glyph = {
         "constraints": {"region": "left", "position": "centre", "size": {"width": 24, "height": 24}},
         "type": "imageview", "contenttintcolour": "secondaryLabelColor",
@@ -76,7 +75,7 @@ def header():
         "id": "scope", "type": "label", "text": "{var:scope}", "colour": "secondaryLabelColor", "font": {"size": 15, "weight": "medium"},
         "accessibility": {"label": "Filter the panel was opened with"},
     }
-    dump("components/header.json", {"constraints": {"region": "top"}, "type": "view", "layout": "border", "padding": 12, "spacing": 10, "components": [glyph, field, scope]})
+    dump("components/header.json", {"constraints": {"region": "top"}, "type": "view", "layout": "border", "padding": 12, "spacing": 10, "components": [glyph, line, scope]})
 
 
 def items():
@@ -162,7 +161,8 @@ def window():
             {"shortcut": "↑", "action": {"type": "function", "src": "items", "args": "selectprevious"}},
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},
             {"shortcut": "⌘⇧↩", "action": "{file:actions/all.json}"},
-            *({"shortcut": key, "action": script("tab")} for key in TAB_KEYS),
+            {"shortcut": "↩", "action": "{file:actions/enter.json}"},
+            {"shortcut": "⌃I", "action": script("tab")},
             *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in {**LINE_KEYS, **ITEM_KEYS}.items()),
             *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),
             {"shortcut": "⌘W", "action": {"type": "json", "src": {"finish": {}}}},

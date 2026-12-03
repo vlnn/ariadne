@@ -1891,6 +1891,33 @@ fn nothing_to_do() -> Value {
     json!({})
 }
 
+fn is_typed(line: &str) -> bool {
+    !line.replace(['\n', '\t'], "").is_empty()
+}
+
+fn hint_of(ids: &mut Ids, typed: Option<&str>) -> Map<String, Value> {
+    let placeholder = ids.get_mut("query").and_then(Value::as_object_mut).and_then(|query| query.remove("placeholder"));
+    let line = ids.get("query").and_then(|query| query["text"].as_str()).or(typed);
+    let text = placeholder.map(|text| ("text".to_string(), text));
+    let hidden = line.map(|line| ("hidden".to_string(), json!(is_typed(line))));
+    text.into_iter().chain(hidden).collect()
+}
+
+// the line is a text area, which has no placeholder of its own: a label behind it stands in
+pub fn with_hint(mut answer: Value, typed: Option<&str>) -> Value {
+    let Some(ids) = answer.pointer_mut("/update/ids").and_then(Value::as_object_mut) else {
+        return answer;
+    };
+    let hint = hint_of(ids, typed);
+    if ids.get("query").and_then(Value::as_object).is_some_and(Map::is_empty) {
+        ids.remove("query");
+    }
+    if !hint.is_empty() {
+        ids.insert("hint".into(), Value::Object(hint));
+    }
+    answer
+}
+
 // ↩ and the item keys write "Working…" before the helper answers: when there is nothing to do, that is taken off again
 fn settled() -> Value {
     json!({ "update": { "ids": { "notice": status("", QUIET) } } })
@@ -2528,6 +2555,24 @@ mod tests {
         assert_eq!(text_of(&completed, "query"), "budget ", "↩ on the offer should complete the word");
         let extended = tab(&store, &spot("un", "put:undo", "", ""), day(TODAY)).unwrap();
         assert_eq!((text_of(&extended, "query"), uids(&extended)), ("undo ", vec![NOTHING.to_string()]), "⇥ should complete it too, and the command's own row should follow");
+    }
+
+    #[test]
+    fn the_hint_shows_only_over_an_empty_line() {
+        let update = |ids: Value| json!({ "update": { "ids": ids } });
+        let cases = [
+            (update(json!({ "query": { "text": "", "placeholder": "Search" } })), Some("old"), json!({ "query": { "text": "" }, "hint": { "text": "Search", "hidden": false } }), "a view's placeholder should become the hint, shown over the line it empties"),
+            (update(json!({ "query": { "text": "#work ", "placeholder": "Search" } })), Some(""), json!({ "query": { "text": "#work " }, "hint": { "text": "Search", "hidden": true } }), "the hint should hide under a line the answer fills"),
+            (update(json!({ "query": { "placeholder": "Read" } })), Some("tap"), json!({ "hint": { "text": "Read", "hidden": true } }), "a placeholder alone should leave the line untouched"),
+            (update(json!({ "notice": { "text": "" } })), Some(""), json!({ "notice": { "text": "" }, "hint": { "hidden": false } }), "the hint should come back when the line is emptied by hand"),
+            (update(json!({ "notice": { "text": "" } })), Some("t\n"), json!({ "notice": { "text": "" }, "hint": { "hidden": true } }), "the hint should hide under what is typed"),
+            (update(json!({ "notice": { "text": "" } })), Some("\t"), json!({ "notice": { "text": "" }, "hint": { "hidden": false } }), "a lone tab or line break should not count as a typed line"),
+            (update(json!({ "status": { "text": "9:00" } })), None, json!({ "status": { "text": "9:00" } }), "an answer that knows nothing of the line should leave the hint alone"),
+        ];
+        for (answer, typed, expected, why) in cases {
+            assert_eq!(with_hint(answer, typed)["update"]["ids"], expected, "{why}");
+        }
+        assert_eq!(with_hint(json!({ "finish": {} }), Some("")), json!({ "finish": {} }), "an answer that updates nothing should stay as it is");
     }
 
     #[test]
