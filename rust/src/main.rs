@@ -183,6 +183,14 @@ fn left(store: &Store, args: &[String]) -> Value {
     panel::leave(store, &spot, store.today())
 }
 
+fn typed_line(args: &[String]) -> Option<&str> {
+    match arg(args, 1) {
+        "tick" => None,
+        "leave" => args.get(4).map(String::as_str),
+        _ => args.get(2).map(String::as_str),
+    }
+}
+
 fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
     let mut store = opened()?;
     store.scope = env::var("scope").unwrap_or_default().trim().to_string();
@@ -232,7 +240,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     if arg(&args, 0) == "ui" {
         let action = panel_action(arg(&args, 1), args.get(2..).unwrap_or_default());
-        println!("{}", action.unwrap_or_else(|message| panel::failure(&message)));
+        let answer = action.unwrap_or_else(|message| panel::failure(&message));
+        println!("{}", panel::with_hint(answer, typed_line(&args)));
         return ExitCode::SUCCESS;
     }
     match cli(&args) {

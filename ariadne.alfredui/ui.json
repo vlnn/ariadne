@@ -163,34 +163,8 @@
           "action": "{file:actions/all.json}"
         },
         {
-          "shortcut": "\t",
-          "action": {
-            "type": "script",
-            "src": "scripts/ariadne",
-            "args": [
-              "ui",
-              "tab",
-              "{value:query.text}",
-              "{value:items.selected.uid}",
-              "{var:view}",
-              "{var:back}"
-            ]
-          }
-        },
-        {
-          "shortcut": "⇥",
-          "action": {
-            "type": "script",
-            "src": "scripts/ariadne",
-            "args": [
-              "ui",
-              "tab",
-              "{value:query.text}",
-              "{value:items.selected.uid}",
-              "{var:view}",
-              "{var:back}"
-            ]
-          }
+          "shortcut": "↩",
+          "action": "{file:actions/enter.json}"
         },
         {
           "shortcut": "⌃I",

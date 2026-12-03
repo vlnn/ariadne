@@ -35,40 +35,56 @@
         "position": "centre",
         "stretch": "horizontal"
       },
-      "id": "query",
-      "type": "textfield",
-      "text": "",
-      "focus": true,
-      "placeholder": "Search · #area ^project !idea +today +all +done · ? for help · or type a new item",
-      "bordered": false,
-      "focusring": false,
-      "background": null,
-      "font": {
-        "size": 22,
-        "weight": "light"
-      },
-      "textinsets": {
-        "horizontal": 0,
-        "vertical": 0
-      },
-      "multiline": true,
-      "linebreak": "scroll",
-      "accessibility": {
-        "label": "Search",
-        "help": "Type words to filter the items, or a new item to capture."
-      },
-      "events": [
+      "type": "view",
+      "layout": "stack",
+      "components": [
         {
-          "triggers": [
-            "changed"
-          ],
-          "action": "{file:actions/typed.json}"
+          "id": "hint",
+          "type": "label",
+          "colour": "tertiaryLabelColor",
+          "font": {
+            "size": 22,
+            "weight": "light"
+          },
+          "linebreak": "truncatetail",
+          "text": "Search · #area ^project !idea +today +all +done · ? for help · or type a new item"
         },
         {
-          "triggers": [
-            "actioned"
-          ],
-          "action": "{file:actions/enter.json}"
+          "constraints": {
+            "size": {
+              "height": 30
+            }
+          },
+          "id": "query",
+          "type": "textarea",
+          "text": "",
+          "focus": true,
+          "background": "#00000000",
+          "font": {
+            "size": 22,
+            "weight": "light"
+          },
+          "textinsets": {
+            "horizontal": 0,
+            "vertical": 0
+          },
+          "disableallsubstitutions": true,
+          "behaviour": {
+            "mode": "replace",
+            "scroll": "end"
+          },
+          "accessibility": {
+            "label": "Search",
+            "help": "Type words to filter the items, or a new item to capture."
+          },
+          "events": [
+            {
+              "triggers": [
+                "changed"
+              ],
+              "action": "{file:actions/typed.json}"
+            }
+          ]
         }
       ]
     },

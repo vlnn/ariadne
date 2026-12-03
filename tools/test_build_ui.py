@@ -47,6 +47,30 @@ def test_a_key_acts_without_a_menu(bundle, key, verb):
     assert script["async"] is True, f"{key} should not block the panel"
 
 
-@pytest.mark.parametrize(("key", "name"), [("\t", "the tab character"), ("⇥", "the tab glyph"), ("⌃I", "⌃I")])
-def test_tab_extends_the_line_under_every_spelling_of_the_key(bundle, key, name):
-    assert shortcuts(bundle).get(key, {}).get("args") == ["ui", "tab", *SPOT], f"{name} should run tab with the line, the row, the view and the way back"
+
+def header_parts(bundle):
+    line = read(bundle, "components/header.json")["components"][1]
+    return {part["id"]: part for part in line["components"]}, line
+
+
+def test_the_line_is_a_text_area_so_tab_reaches_it(bundle):
+    parts, _ = header_parts(bundle)
+    query = parts["query"]
+    assert query["type"] == "textarea", "a text field gives ⇥ to the focus ring; a text area takes it as a character"
+    assert query["focus"] is True, "the line should have the keyboard when the panel opens"
+    assert query["events"] == [{"triggers": ["changed"], "action": "{file:actions/typed.json}"}], "every edit, a tab included, should reach the helper"
+
+
+def test_the_hint_lies_behind_the_line(bundle):
+    parts, line = header_parts(bundle)
+    assert (line["layout"], list(parts)) == ("stack", ["hint", "query"]), "the hint should be drawn first, under the line"
+    assert parts["query"]["background"] == "#00000000", "the line should be see-through so the hint shows"
+    assert parts["hint"]["font"] == parts["query"]["font"], "the hint should be set like the line it stands in for"
+
+
+def test_return_enters_the_line(bundle):
+    assert shortcuts(bundle)["↩"] == "{file:actions/enter.json}", "a text area has no ↩ of its own, so the window should enter the line"
+
+
+def test_control_i_still_extends_the_line(bundle):
+    assert shortcuts(bundle)["⌃I"]["args"] == ["ui", "tab", *SPOT], "⌃I should run tab with the line, the row, the view and the way back"
