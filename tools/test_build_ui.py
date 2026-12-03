@@ -45,3 +45,8 @@ def test_a_key_acts_without_a_menu(bundle, key, verb):
     assert working["src"]["update"]["ids"]["notice"]["text"] == "Working…", f"{key} should say it is working first"
     assert script["args"] == ["ui", verb, *SPOT], f"{key} should run {verb} with the line, the row, the view and the way back"
     assert script["async"] is True, f"{key} should not block the panel"
+
+
+@pytest.mark.parametrize(("key", "name"), [("\t", "the tab character"), ("⇥", "the tab glyph"), ("⌃I", "⌃I")])
+def test_tab_extends_the_line_under_every_spelling_of_the_key(bundle, key, name):
+    assert shortcuts(bundle).get(key, {}).get("args") == ["ui", "tab", *SPOT], f"{name} should run tab with the line, the row, the view and the way back"
