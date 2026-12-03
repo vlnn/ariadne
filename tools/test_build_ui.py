@@ -68,8 +68,13 @@ def test_the_hint_lies_behind_the_line(bundle):
     assert parts["hint"]["font"] == parts["query"]["font"], "the hint should be set like the line it stands in for"
 
 
-def test_return_enters_the_line(bundle):
-    assert shortcuts(bundle)["↩"] == "{file:actions/enter.json}", "a text area has no ↩ of its own, so the window should enter the line"
+def test_return_is_left_to_the_line(bundle):
+    assert "↩" not in shortcuts(bundle), "a text area types ↩ as a line break, which the helper takes as ↩: a shortcut too would enter twice"
+
+
+@pytest.mark.parametrize("key", ["⇧↩", "⌘⇧↩"])
+def test_the_menu_for_everything_has_its_own_keys(bundle, key):
+    assert shortcuts(bundle)[key] == "{file:actions/all.json}", f"{key} should open the menu for everything listed without typing a line break"
 
 
 def test_control_i_still_extends_the_line(bundle):

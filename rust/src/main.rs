@@ -202,7 +202,7 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
             Ok(panel::start(&store, spot.typed, today))
         }
         "opened" => Ok(panel::opened(&store, spot.typed, today)),
-        "typed" => panel::typed(&store, &spot, today),
+        "typed" => panel::edited(&mut store, &spot, today),
         "enter" => panel::enter(&mut store, &spot, today),
         "tab" => panel::tab(&store, &spot, today),
         key if panel::is_key(key) => panel::shortcut(&mut store, key, &spot, today),
