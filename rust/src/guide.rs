@@ -84,7 +84,7 @@ pub const TOPICS: [Topic; 29] = [
             ("!idea", "every open idea"),
             ("!project", "the projects with their progress, such as “Rebuild shed · 0 of 1 done”"),
             ("Paint the fence green !idea #home", "captures an idea in #home"),
-            ("!idea ⇧↩ Edit all… !task", "turns every idea listed into a task"),
+            ("!idea ⌘⇧↩ Edit all… !task", "turns every idea listed into a task"),
             ("!i", "every open idea, the short way"),
             ("Rebuild shed !p #home", "captures a project in #home"),
         ],
@@ -102,7 +102,7 @@ pub const TOPICS: [Topic; 29] = [
             ("Buy timber ^shed", "a new task in it, in #home without typing the area"),
             ("^shed", "the project and its open tasks"),
             ("^shed +done", "the tasks already finished"),
-            ("#home ⇧↩ Edit all… ^none", "takes every #home item listed out of its project"),
+            ("#home ⌘⇧↩ Edit all… ^none", "takes every #home item listed out of its project"),
         ],
     },
     Topic {
@@ -110,7 +110,7 @@ pub const TOPICS: [Topic; 29] = [
         note: "today's list with finished ones · every open item · suggestions only · finished, newest first · dropped, to restore",
         article: &[
             "The five lists. `+today` is everything picked for today, finished ones included, so it shows what the day was meant to hold and how far it got. `+all` is every open item, `+sug` only the suggestions, `+done` what is finished, newest first.",
-            "`+dropped` is what was dropped. A dropped item shows in no other list. Its menu starts with Restore, which opens it again, and ⇧↩ restores everything listed.",
+            "`+dropped` is what was dropped. A dropped item shows in no other list. Its menu starts with Restore, which opens it again, and ⌘⇧↩ restores everything listed.",
             "A pick belongs to the day it was made. An item picked yesterday and not finished is not on today's `+today`: it leads the suggestions as “carried over from …” until you put it on the list again with ⌘T, `!today` or by starting its clock.",
             "A list combines with words, areas and kinds.",
         ],
@@ -166,18 +166,18 @@ pub const TOPICS: [Topic; 29] = [
         ],
     },
     Topic {
-        title: "⇧↩ or ⌘⇧↩",
+        title: "⌘⇧↩",
         note: "the same menu for everything listed, plus exports and the stats, board, timeline, glance and time of just those",
         article: &[
-            "⇧↩ opens a menu for every item the search lists, inside the second hotkey's filter when the panel was opened with it. In stats, the board and the timeline it takes every open item the view shows. Its bulk actions carry counts: put on or take off today's list, mark done, reopen, drop. Then come Edit all…, Copy their text, the exports, and the views of exactly these items.",
+            "⌘⇧↩ opens a menu for every item the search lists, inside the second hotkey's filter when the panel was opened with it. In stats, the board and the timeline it takes every open item the view shows. Its bulk actions carry counts: put on or take off today's list, mark done, reopen, drop. Then come Edit all…, Copy their text, the exports, and the views of exactly these items.",
             "The exports are a PDF overview for the tablet, Markdown and Org, grouped by area and saved in the export folder inside the data folder. With a PDF send command set, the PDF is handed to that command and not opened.",
             "Search first, then act: the menu's heading says what is listed, and each row says how many items it would change before you press ↩.",
         ],
         examples: &[
-            ("#home ⇧↩ ↩", "“Put on today's list: 4 items” picks every open #home item"),
-            ("#home ⇧↩ pdf ↩", "writes a printable list of #home"),
-            ("^shed ⇧↩ board ↩", "the board of just that project's items"),
-            ("+done #work ⇧↩ copy ↩", "copies what was finished in #work, one line each"),
+            ("#home ⌘⇧↩ ↩", "“Put on today's list: 4 items” picks every open #home item"),
+            ("#home ⌘⇧↩ pdf ↩", "writes a printable list of #home"),
+            ("^shed ⌘⇧↩ board ↩", "the board of just that project's items"),
+            ("+done #work ⌘⇧↩ copy ↩", "copies what was finished in #work, one line each"),
         ],
     },
     Topic {
@@ -185,13 +185,13 @@ pub const TOPICS: [Topic; 29] = [
         note: "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none",
         article: &[
             "Edit… puts the item into the line in capture syntax. Change it, then ↩ saves and ⌃[ cancels. The line is the whole item: an area or a due date removed from the line is removed from the item.",
-            "Edit all…, in the ⇧↩ menu, takes a change and applies it to everything listed. `#area` adds an area and `-#area` removes one, `!idea` `!project` `!task` set the kind, `due:+3` or a date sets the due date and `due:none` clears it, `!today` puts the items on today's list, `^shed` moves them into a project and `^none` out of one.",
+            "Edit all…, in the ⌘⇧↩ menu, takes a change and applies it to everything listed. `#area` adds an area and `-#area` removes one, `!idea` `!project` `!task` set the kind, `due:+3` or a date sets the due date and `due:none` clears it, `!today` puts the items on today's list, `^shed` moves them into a project and `^none` out of one.",
             "The row says what will change, and on how many items, before you press ↩. Words that mean nothing here are named as ignored.",
         ],
         examples: &[
             ("passport ⌘E", "the line becomes `Renew passport #admin due:2026-12-15`, ready to change"),
-            ("!idea ⇧↩ Edit all… #someday -#inbox", "“Change 5 items · add #someday · remove #inbox”"),
-            ("#home ⇧↩ Edit all… due:none", "clears the due date of every #home item listed"),
+            ("!idea ⌘⇧↩ Edit all… #someday -#inbox", "“Change 5 items · add #someday · remove #inbox”"),
+            ("#home ⌘⇧↩ Edit all… due:none", "clears the due date of every #home item listed"),
         ],
     },
     Topic {
@@ -297,15 +297,15 @@ pub const TOPICS: [Topic; 29] = [
     },
     Topic {
         title: "reminders or rem",
-        note: "every reminder waiting, next first; words after it narrow · ↩ on one: edit, cancel or skip the next, stop, show now · ⇧↩ stops all listed",
+        note: "every reminder waiting, next first; words after it narrow · ↩ on one: edit, cancel or skip the next, stop, show now · ⌘⇧↩ stops all listed",
         article: &[
             "`reminders`, or `rem`, lists every reminder waiting, the next one first. Words after it narrow the list.",
-            "↩ on a reminder opens its menu: Edit…, Cancel it for a single one, Skip the next one or Stop it for a repeat, Stop all with this text, and Show it now. A skipped repeat offers Do not skip the next one. ⇧↩ stops everything listed, from the list and from a reminder's menu.",
+            "↩ on a reminder opens its menu: Edit…, Cancel it for a single one, Skip the next one or Stop it for a repeat, Stop all with this text, and Show it now. A skipped repeat offers Do not skip the next one. ⌘⇧↩ stops everything listed, from the list and from a reminder's menu.",
             "With nothing typed, reminders that are due soon show among the first rows of the list.",
         ],
         examples: &[
             ("rem", "everything waiting"),
-            ("rem water ⇧↩ ↩", "stops every “water” reminder"),
+            ("rem water ⌘⇧↩ ↩", "stops every “water” reminder"),
             ("rem standup ↩ skip ↩", "skips the next standup and keeps the repeat"),
         ],
     },
@@ -318,7 +318,7 @@ pub const TOPICS: [Topic; 29] = [
         ],
         examples: &[
             ("undo ↩", "takes back the last time edit"),
-            ("time yesterday ⇧↩ #work ↩ undo ↩", "tags yesterday's free lines with #work, then takes that back"),
+            ("time yesterday ⌘⇧↩ #work ↩ undo ↩", "tags yesterday's free lines with #work, then takes that back"),
         ],
     },
     Topic {
@@ -339,18 +339,18 @@ pub const TOPICS: [Topic; 29] = [
         ],
     },
     Topic {
-        title: "⇧↩ in time",
-        note: "retag every block listed: #area adds it to their free lines, -#area removes it · so time yesterday, ⇧↩, #work tags a day, and time month coffee, ⇧↩ a task · undo takes it back",
+        title: "⌘⇧↩ in time",
+        note: "retag every block listed: #area adds it to their free lines, -#area removes it · so time yesterday, ⌘⇧↩, #work tags a day, and time month coffee, ⌘⇧↩ a task · undo takes it back",
         article: &[
             "The time view lists the clock's blocks, newest first. ↩ on a block edits it: `start 11:30` and `end 13:30` move its ends, `delete` makes it untracked, and any other text renames a free line. The row says what the edit will do, or why it cannot be done.",
             "With nothing typed, a block that has ended also offers Start the clock on it again, which resumes its item or free line from now. A block logged on an item offers Its item…: the item's menu, to rename, finish or pick it, which returns to the blocks.",
-            "⇧↩ retags every block listed, in the time view and in the glance alike: `#area` adds the area to their free lines and `-#area` removes it. Blocks logged on items are left alone, since an item's areas are changed by editing the item.",
+            "⌘⇧↩ retags every block listed, in the time view and in the glance alike: `#area` adds the area to their free lines and `-#area` removes it. Blocks logged on items are left alone, since an item's areas are changed by editing the item.",
             "Narrow first, then retag: the first word of the line picks the window and the rest filters. `undo` takes a retag back.",
         ],
         examples: &[
-            ("time yesterday ⇧↩ #work ↩", "tags every free line of yesterday with #work"),
-            ("time month coffee ⇧↩ #break ↩", "puts this month's coffee into #break"),
-            ("time week #misc ⇧↩ -#misc ↩", "takes the tag off again"),
+            ("time yesterday ⌘⇧↩ #work ↩", "tags every free line of yesterday with #work"),
+            ("time month coffee ⌘⇧↩ #break ↩", "puts this month's coffee into #break"),
+            ("time week #misc ⌘⇧↩ -#misc ↩", "takes the tag off again"),
             ("time ↩ end 13:30 ↩", "moves the end of the newest block"),
             ("time yesterday ↩ ↓ ↓ ↓ ↩", "resumes what the newest block of yesterday logged"),
         ],
@@ -407,17 +407,17 @@ pub const TOPICS: [Topic; 29] = [
         title: "⌘W",
         note: "close the panel from anywhere",
         article: &[
-            "⌘W closes the panel from any view, menu or edit, without stepping back first. ⎋ closes it from the list, and steps back anywhere else. Nothing is lost: the line only searches, and an edit that was not saved with ↩ changes nothing.",
+            "⌘W closes the panel from any view, menu or edit, without stepping back first. ⎋ closes it too, from anywhere. Nothing is lost: the line only searches, and an edit that was not saved with ↩ changes nothing.",
             "The panel also closes by itself once the clock is started or stopped.",
         ],
         examples: &[],
     },
     Topic {
         title: "⌃[",
-        note: "one step back to the list from a menu, an edit, the help or a view · ⎋ does the same, and closes the panel from the list",
+        note: "one step back to the list from a menu, an edit, the help or a view · in the list it closes the panel · ⎋ always closes it",
         article: &[
-            "⌃[ goes one step back, and ⌘. and ⎋ do the same: from a menu or an edit to where it was opened, the list or stats, with the line as it was, from a view to the list with the view's filter kept in the line, and from a help article to the help.",
-            "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit or a retag returns to the time view. In the list itself ⎋ closes the panel.",
+            "⌃[ goes one step back, and ⌘. does the same: from a menu or an edit to where it was opened, the list or stats, with the line as it was, from a view to the list with the view's filter kept in the line, and from a help article to the help.",
+            "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit or a retag returns to the time view. A project's tasks, opened from its menu, return to that menu while the line is as it was. In the list itself ⌃[ closes the panel, and ⎋ closes it from anywhere.",
         ],
         examples: &[
             ("board ↩ #w ⌃[", "back in the list, with `#w` still in the line"),

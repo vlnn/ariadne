@@ -12,7 +12,7 @@ const WORD: &str = "reminders";
 const SHORT_WORD: &str = "rem";
 const GLYPH: &str = "alarm";
 const REPEAT_GLYPH: &str = "repeat";
-const ROW_KEYS: &str = "↩ what to do with it\n⇧↩ actions for every reminder listed\n⎋ close";
+const ROW_KEYS: &str = "↩ what to do with it\n⌘⇧↩ actions for every reminder listed\n⎋ close";
 const HOME_KEYS: &str = "↩ what to do with it\n⎋ close";
 const EDIT_HINT: &str = "Change the reminder · ↩ replaces it · ⌃[ cancels";
 const HOW: &str = "a time first sets one: +15m tea · 21:00 stand up · daily 9:00 standup · every 45m water until 18:00";
@@ -377,7 +377,7 @@ mod tests {
     fn shift_enter_on_the_list_stops_everything_listed() {
         let mut store = store("all", &["21:00 stand up", "daily 9:00 standup", "every 45m drink water"]);
         let menu = all(&store, &spot("rem stand", "", "", ""), today()).unwrap();
-        assert_eq!((menu["variables"]["view"].as_str(), listed(&menu)), (Some("remall"), vec![("rem-stop-all".to_string(), "Stop these 2 reminders".to_string())]), "⇧↩ should offer to stop what is listed");
+        assert_eq!((menu["variables"]["view"].as_str(), listed(&menu)), (Some("remall"), vec![("rem-stop-all".to_string(), "Stop these 2 reminders".to_string())]), "⌘⇧↩ should offer to stop what is listed");
         let stopped = enter(&mut store, &spot("", "rem-stop-all", "remall", "rem stand"), today()).unwrap();
         assert_eq!(stopped["update"]["ids"]["notice"]["text"], "Stopped 2 reminders", "the listed reminders should be stopped");
         assert_eq!(texts(&store), ["drink water"], "what was not listed should stay");
@@ -399,7 +399,7 @@ mod tests {
         let store = store("menuall", &["21:00 stand up", "every 45m drink water"]);
         for view in ["rem:r1", ALL_VIEW] {
             let menu = all(&store, &spot("", "", view, "rem stand"), today()).unwrap();
-            assert_eq!((menu["variables"]["view"].as_str(), listed(&menu)), (Some("remall"), vec![("rem-stop-all".to_string(), "Stop this reminder".to_string())]), "⇧↩ in {view:?} should offer the reminders listed, not items");
+            assert_eq!((menu["variables"]["view"].as_str(), listed(&menu)), (Some("remall"), vec![("rem-stop-all".to_string(), "Stop this reminder".to_string())]), "⌘⇧↩ in {view:?} should offer the reminders listed, not items");
         }
     }
 
@@ -409,6 +409,6 @@ mod tests {
         let home = start(&store, "", today());
         let listing = start(&store, "rem", today());
         let keys = |action: &Value| action["update"]["ids"]["items"]["data"]["src"][0]["d_keys"].as_str().unwrap_or_default().to_string();
-        assert_eq!((keys(&home), keys(&listing)), (HOME_KEYS.to_string(), ROW_KEYS.to_string()), "⇧↩ should be offered only where it acts on reminders");
+        assert_eq!((keys(&home), keys(&listing)), (HOME_KEYS.to_string(), ROW_KEYS.to_string()), "⌘⇧↩ should be offered only where it acts on reminders");
     }
 }

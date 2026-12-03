@@ -47,3 +47,13 @@ fn escape_in_the_list_closes_when_nothing_was_left_just_before() {
     let dir = scratch("close");
     assert_eq!(leave(&dir, "", "", ""), serde_json::json!({ "finish": {} }), "⎋ in the list should close the panel");
 }
+
+#[test]
+fn the_echo_of_a_step_back_from_a_projects_tasks_does_not_step_twice() {
+    let dir = scratch("tasks-echo");
+    std::fs::write(dir.join("items.edn"), r##"[{:id "shed" :kind :project :status :open :text "Rebuild shed" :areas #{:home} :created "2026-11-01"}]"##).unwrap();
+    let menu = leave(&dir, "", "tasks:shed #home", "^rebuild-shed");
+    assert_eq!(menu["variables"], serde_json::json!({ "view": "one:shed", "back": "#home" }), "⌃[ in a project's tasks should return to its menu");
+    let echo = leave(&dir, "one:shed", "#home", "");
+    assert_eq!(echo, serde_json::json!({}), "a second ⌃[ arriving at once should not leave the menu too");
+}

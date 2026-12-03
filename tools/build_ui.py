@@ -160,7 +160,7 @@ def window():
         "shortcuts": [
             {"shortcut": "↑", "action": {"type": "function", "src": "items", "args": "selectprevious"}},
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},
-            *({"shortcut": key, "action": "{file:actions/all.json}"} for key in ("⇧↩", "⌘⇧↩")),
+            {"shortcut": "⌘⇧↩", "action": "{file:actions/all.json}"},
             {"shortcut": "⌃I", "action": script("tab")},
             *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in {**LINE_KEYS, **ITEM_KEYS}.items()),
             *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),

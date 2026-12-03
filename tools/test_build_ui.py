@@ -72,9 +72,10 @@ def test_return_is_left_to_the_line(bundle):
     assert "↩" not in shortcuts(bundle), "a text area types ↩ as a line break, which the helper takes as ↩: a shortcut too would enter twice"
 
 
-@pytest.mark.parametrize("key", ["⇧↩", "⌘⇧↩"])
-def test_the_menu_for_everything_has_its_own_keys(bundle, key):
-    assert shortcuts(bundle)[key] == "{file:actions/all.json}", f"{key} should open the menu for everything listed without typing a line break"
+def test_the_menu_for_everything_opens_with_a_command_key(bundle):
+    keys = shortcuts(bundle)
+    assert keys["⌘⇧↩"] == "{file:actions/all.json}", "⌘⇧↩ should open the menu for everything listed"
+    assert "⇧↩" not in keys, "a text area types ⇧↩ as a line break, so it cannot be a key of its own"
 
 
 def test_control_i_still_extends_the_line(bundle):

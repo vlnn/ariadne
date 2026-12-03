@@ -34,10 +34,10 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | ⌘↩ | capture the line as a new item, whatever row is selected |
 | ⌥↩ | start the clock on the line, whatever row is selected |
 | ⌘D ⌘T ⌘E | on an item: mark done or reopen, put on or take off today's list, edit |
-| ⇧↩ or ⌘⇧↩ | menu for everything listed |
+| ⌘⇧↩ | menu for everything listed |
 | ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to the list |
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
-| ⎋ | in the list: close the panel; anywhere else: one step back, like ⌃[ |
+| ⎋ | close the panel from anywhere. ⌃[ goes one step back |
 
 In a menu the first entry is the usual choice, so ↩ ↩ does the common thing. Typing in a menu narrows its entries. The line's placeholder says what typing does where you are, and the bottom line says what just happened.
 
@@ -96,9 +96,10 @@ A line that starts with a time is read as a reminder (chapter 14), so it cannot 
 3. **Mark done**, or **Reopen** if it is finished
 4. **Drop**, or **Restore** on a dropped item. A dropped item shows only under `+dropped`
 5. **Its tasks…** (projects only)
+   - then **Stats / Board / Timeline / Glance / Time of its tasks** (projects only): the view, filtered to the project. ⌃[ from Its tasks… returns to this menu
 6. **Edit…** (chapter 6)
 7. **Copy its text**
-8. **Everything listed…**, which opens the ⇧↩ menu
+8. **Everything listed…**, which opens the ⌘⇧↩ menu
 
 A project's menu starts with one more entry, **Add a task…**, above Start the clock: a task is better to clock than the whole project. It opens an empty line: type the task, ↩ adds it inside the project and lists the project's tasks. While the project's own clock runs, Stop the clock stays first; a finished project keeps Reopen first and has Add a task… after Its tasks….
 
@@ -112,7 +113,7 @@ Three entries have a key of their own, which works on the selected item in the l
 
 ## 5. Acting on everything listed
 
-⇧↩ opens a menu for every item the search lists. In `stats`, `board` and `timeline` it takes every open item the view shows. On a line that lists no items, such as `budget` or `undo`, the bottom line says so. It has:
+⌘⇧↩ opens a menu for every item the search lists. In `stats`, `board` and `timeline` it takes every open item the view shows. On a line that lists no items, such as `budget` or `undo`, the bottom line says so. It has:
 
 - **bulk actions with counts:** put on or take off today's list, mark done, reopen, drop, and restore for `+dropped`
 - **Edit all…** (chapter 6)
@@ -122,9 +123,9 @@ Three entries have a key of their own, which works on the selected item in the l
 
 Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send command** is set, Ariadne runs that command with the PDF's path instead of opening the file.
 
-**Example:** `#home` ⇧↩ → "Put on today's list: 4 items" ↩ picks every open `#home` item for today. `#home` ⇧↩ → "PDF overview for the tablet" writes a printable list.
+**Example:** `#home` ⌘⇧↩ → "Put on today's list: 4 items" ↩ picks every open `#home` item for today. `#home` ⌘⇧↩ → "PDF overview for the tablet" writes a printable list.
 
-> Help: `⇧↩ or ⌘⇧↩`
+> Help: `⌘⇧↩`
 
 ## 6. Editing items
 
@@ -142,7 +143,7 @@ Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send 
 
 The row says what will change, and on how many items, before you press ↩.
 
-**Example:** to move every idea out of the inbox, type `!idea`, ⇧↩, Edit all…, then `#someday -#inbox`. The row reads "Change 5 items · add #someday · remove #inbox".
+**Example:** to move every idea out of the inbox, type `!idea`, ⌘⇧↩, Edit all…, then `#someday -#inbox`. The row reads "Change 5 items · add #someday · remove #inbox".
 
 > Help: `Edit…`
 
@@ -201,13 +202,13 @@ An edit that cannot be done shows one row that says why.
 
 With nothing typed, two more rows follow. **Start the clock on it again** resumes what a finished block logged, from now, and closes the panel. On a block logged on an item, **Its item…** opens the item's menu; leaving it or acting in it returns to the blocks.
 
-**Retag many blocks:** in `time` or the glance, ⇧↩, then `#area` adds it to the free lines listed and `-#area` removes it. Blocks logged on items are left alone.
+**Retag many blocks:** in `time` or the glance, ⌘⇧↩, then `#area` adds it to the free lines listed and `-#area` removes it. Blocks logged on items are left alone.
 
 **Undo:** type `undo`, then ↩ takes back the last block edit, claim or retag. Ariadne keeps the last 30.
 
-**Example:** `time yesterday`, ⇧↩, `#work` ↩ tags every free line from yesterday with `#work`. `undo` ↩ takes it back.
+**Example:** `time yesterday`, ⌘⇧↩, `#work` ↩ tags every free line from yesterday with `#work`. `undo` ↩ takes it back.
 
-> Help: `undo`, `⇧↩ in time`
+> Help: `undo`, `⌘⇧↩ in time`
 
 ## 11. Views
 
@@ -251,7 +252,7 @@ The pages:
 
 **Work and other:** every glance page has a bar under the total that sets the time in your work areas against everything else, with both times and their shares. The board and the timeline lead with the same bar for today and for this week. What counts as work is the **Work areas** setting, `#work` and `#w` by default; a block counts when any of its areas is one of them. In the glance the bar follows the filter; on the board and the timeline it counts all the time logged.
 
-↩ in the glance lists the same blocks in `time` so you can edit them, and ⇧↩ retags them. ⌃[ from those blocks, or from a block's edit, leads back to the glance. ⌥↑ and ⌥↓ step back and forward, but never past today.
+↩ in the glance lists the same blocks in `time` so you can edit them, and ⌘⇧↩ retags them. ⌃[ from those blocks, or from a block's edit, leads back to the glance. ⌥↑ and ⌥↓ step back and forward, but never past today.
 
 **Example:** `glance` ↩, then `week #work` shows this week's `#work` time. ⌥↑ moves to `lastweek`.
 
@@ -285,11 +286,11 @@ daily 9:00 standup                also weekdays, weekends, mon,thu
 every 45m drink water until 18:00 until a time, a day (fri) or a date
 ```
 
-`rem` or `reminders` lists everything waiting, next first; words after it narrow the list. ↩ on a reminder opens a menu: Edit…, Cancel it / Skip the next one / Stop it, Stop all N with this text, and Show it now. A repeat whose next firing is skipped offers **Do not skip the next one**. ⇧↩ stops everything listed.
+`rem` or `reminders` lists everything waiting, next first; words after it narrow the list. ↩ on a reminder opens a menu: Edit…, Cancel it / Skip the next one / Stop it, Stop all N with this text, and Show it now. A repeat whose next firing is skipped offers **Do not skip the next one**. ⌘⇧↩ stops everything listed.
 
 A time at the **end** of a line still sets a past start for the clock, so `standup 9:30` is not a reminder.
 
-**Example:** `rem water` ⇧↩ ↩ stops every "water" reminder.
+**Example:** `rem water` ⌘⇧↩ ↩ stops every "water" reminder.
 
 > Help: `+15m tea · 21:00 stand up`, `daily 9:00 standup · every 45m water`, `reminders or rem`
 

@@ -260,6 +260,6 @@ mod tests {
         let back = leave(&store, &Spot { typed: "", selected: "", view: "bud:budget day #lexer 2h", back: "budget" }, today());
         assert_eq!(back["update"]["ids"]["query"]["text"], "budget", "⌃[ should return to the list of budgets");
         let every = all(&store, &Spot { typed: "", selected: "", view: "bud:budget day #lexer 2h", back: "budget" }, today()).unwrap();
-        assert!(every.get("variables").is_none(), "⇧↩ in a budget's menu should not open the menu for items");
+        assert!(every.get("variables").is_none(), "⌘⇧↩ in a budget's menu should not open the menu for items");
     }
 }
