@@ -4,6 +4,7 @@ use crate::html::escaped;
 use crate::item::Item;
 use crate::journal::{spent, Block, Journal, Target};
 use crate::project;
+use crate::split::{self, Areas, Colours};
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime};
 use std::collections::HashSet;
 
@@ -133,6 +134,7 @@ pub struct Drawing<'a> {
     pub backfilled: HashSet<NaiveDateTime>,
     pub theme: String,
     pub meters: Vec<Meter>,
+    pub work: Areas,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -381,6 +383,16 @@ fn head(time: Duration, note: &str, tiles: &[String]) -> String {
     format!("<div class=\"head\"><div class=\"hero\">{}<small>{}</small></div>{}</div>", hm(time), escaped(note), tiles.concat())
 }
 
+fn work_colour(drawing: &Drawing) -> String {
+    let slot = drawing.work.iter().map(|area| slot_of(&format!("#{area}"), drawing)).find(|slot| *slot != OTHER_SLOT);
+    slot.map_or_else(|| "var(--ink)".to_string(), |slot| format!("var(--s{slot})"))
+}
+
+fn work_split(blocks: &[Block], drawing: &Drawing) -> String {
+    let colours = Colours { work: &work_colour(drawing), other: "var(--s0)" };
+    format!("<h2>Work and other</h2>{}", split::drawn(&split::of(blocks, drawing.now, drawing.items, &drawing.work), colours))
+}
+
 fn block_table(blocks: &[Block], drawing: &Drawing) -> String {
     let row = |block: &Block| {
         let slot = slot_of_block(block, drawing);
@@ -413,7 +425,7 @@ fn day_tiles(blocks: &[Block], drawing: &Drawing) -> Vec<String> {
 fn day_page(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
     let span = hours(window, blocks, drawing.now);
     let timeline = format!("<div class=\"solo\">{}{}</div>", lane("", "lead", &track(window, blocks, span, drawing), ""), lane("", "lead", &scale(window, span), ""));
-    [head(spent(blocks, drawing.now), &logged_note(label, window), &day_tiles(blocks, drawing)), budget_meters(drawing), "<h2>Timeline</h2>".to_string(), timeline, all_bars(blocks, drawing), block_table(blocks, drawing)].concat()
+    [head(spent(blocks, drawing.now), &logged_note(label, window), &day_tiles(blocks, drawing)), work_split(blocks, drawing), budget_meters(drawing), "<h2>Timeline</h2>".to_string(), timeline, all_bars(blocks, drawing), block_table(blocks, drawing)].concat()
 }
 
 fn logged_days(days: &[(Window, Vec<Block>)]) -> usize {
@@ -439,7 +451,7 @@ fn week_page(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -
     let lanes: String = days.iter().map(|(day, mine)| day_lane(*day, mine, span, drawing)).collect();
     let total = spent(blocks, drawing.now);
     let timeline = format!("<div class=\"week\">{lanes}{}</div>", lane("", "lead", &scale(window, span), ""));
-    [head(total, &logged_note(label, window), &range_tiles(&days, total)), budget_meters(drawing), "<h2>Days</h2>".to_string(), timeline, all_bars(blocks, drawing)].concat()
+    [head(total, &logged_note(label, window), &range_tiles(&days, total)), work_split(blocks, drawing), budget_meters(drawing), "<h2>Days</h2>".to_string(), timeline, all_bars(blocks, drawing)].concat()
 }
 
 pub fn level(time: Duration, most: Duration) -> i64 {
@@ -497,7 +509,7 @@ fn calendar(days: &[(Window, Vec<Block>)], drawing: &Drawing) -> String {
 fn month_page(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
     let days = per_day(window, blocks, drawing.now);
     let total = spent(blocks, drawing.now);
-    [head(total, &logged_note(label, window), &range_tiles(&days, total)), budget_meters(drawing), "<h2>Days</h2>".to_string(), calendar(&days, drawing), all_bars(blocks, drawing)].concat()
+    [head(total, &logged_note(label, window), &range_tiles(&days, total)), work_split(blocks, drawing), budget_meters(drawing), "<h2>Days</h2>".to_string(), calendar(&days, drawing), all_bars(blocks, drawing)].concat()
 }
 
 fn body(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
@@ -510,7 +522,7 @@ fn body(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> Str
 }
 
 pub fn drawn(window: Window, label: &str, blocks: &[Block], drawing: &Drawing) -> String {
-    format!("<!DOCTYPE html><html{}><head><meta charset=\"utf-8\"><style>{STYLE}</style></head><body>{}<div id=\"tip\"></div><script>{SCRIPT}</script></body></html>", drawing.theme, body(window, label, blocks, drawing))
+    format!("<!DOCTYPE html><html{}><head><meta charset=\"utf-8\"><style>{STYLE}{}</style></head><body>{}<div id=\"tip\"></div><script>{SCRIPT}</script></body></html>", drawing.theme, split::STYLE, body(window, label, blocks, drawing))
 }
 
 #[cfg(test)]
@@ -534,7 +546,7 @@ mod tests {
     }
 
     fn drawing<'a>(journal: &Journal, items: &'a [Item], now: &str) -> Drawing<'a> {
-        Drawing { items, now: at(now), today: at(now).date(), ranked: ranked(journal, at(now), items), backfilled: backfilled(journal), theme: String::new(), meters: Vec::new() }
+        Drawing { items, now: at(now), today: at(now).date(), ranked: ranked(journal, at(now), items), backfilled: backfilled(journal), theme: String::new(), meters: Vec::new(), work: split::work_areas("#work", &Default::default()) }
     }
 
     fn today(now: &str) -> Window {
@@ -658,9 +670,31 @@ mod tests {
     }
 
     #[test]
+    fn every_page_splits_work_from_the_rest_under_the_head() {
+        let (journal, items) = (day_of_work(), items());
+        let drawing = drawing(&journal, &items, "15:00");
+        let split = "<h2>Work and other</h2><div class=\"split lone\"><div class=\"parts\"><i style=\"flex:5400 0 0;background:var(--s2)\"></i><i style=\"flex:9000 0 0;background:var(--s0)\"></i></div>";
+        for (word, next) in [("today", "<h2>Timeline</h2>"), ("week", "<h2>Days</h2>"), ("month", "<h2>Days</h2>")] {
+            let (window, label) = days::asked(word, at("15:00"), Duration::zero()).unwrap();
+            let page = drawn(window, &label, &journal.blocks(), &drawing);
+            assert!(page.contains(split), "the {word} page should split work, in its area's colour, from the rest: {page}");
+            assert!(page.contains("Work <b>1:30</b> <small>38%</small>") && page.contains("Other <b>2:30</b> <small>62%</small>"), "the {word} page should give both times and shares: {page}");
+            assert!(page.find("</div></div><h2>Work and other</h2>").unwrap() < page.find(next).unwrap(), "the split should sit between the head and the rest of the {word} page");
+        }
+    }
+
+    #[test]
+    fn work_that_has_no_colour_of_its_own_is_drawn_in_ink() {
+        let journal = journal(&[("09:00", line("deep #focus")), ("10:00", Target::Stop)]);
+        let drawing = Drawing { work: split::work_areas("#work", &Default::default()), ..drawing(&journal, &[], "15:00") };
+        assert_eq!(work_colour(&drawing), "var(--ink)", "work without a ranked area should be drawn in ink");
+    }
+
+    #[test]
     fn an_empty_window_says_so() {
         let journal = day_of_work();
         let page = drawn(today("15:00"), "today", &[], &drawing(&journal, &[], "15:00"));
         assert!(page.contains("Nothing was logged then.") && page.contains("<div class=\"hero\">0:00"), "an empty window should say nothing was logged");
+        assert!(!page.contains("Work and other"), "an empty window should not split anything");
     }
 }
