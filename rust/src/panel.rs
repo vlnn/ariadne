@@ -1576,16 +1576,32 @@ pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, Stri
     if spot.view.starts_with(ARTICLE) {
         return Ok(typed_over_article(store, spot, &text, today));
     }
-    let mut ids = retyped(store, spot, &text, today)?;
-    match (spot.typed.contains('\n'), takes_everything(spot.view) || is_menu(spot.view)) {
-        (false, _) if spot.view == GLANCE_VIEW => Ok(json!({ "variables": { "line": text }, "update": { "ids": ids } })),
-        (false, _) => Ok(json!({ "update": { "ids": ids } })),
-        (true, true) => all(store, spot, today),
-        (true, false) => {
-            ids.insert("query".into(), json!({ "text": text }));
-            Ok(json!({ "update": { "ids": ids } }))
-        }
+    let ids = retyped(store, spot, &text, today)?;
+    if spot.view == GLANCE_VIEW {
+        return Ok(json!({ "variables": { "line": text }, "update": { "ids": ids } }));
     }
+    Ok(json!({ "update": { "ids": ids } }))
+}
+
+fn rewrites_the_line(answer: &Value) -> bool {
+    answer.get("finish").is_some() || answer.pointer("/update/ids/query/text").is_some()
+}
+
+fn with_the_line(mut answer: Value, line: &str) -> Value {
+    if !rewrites_the_line(&answer) {
+        answer["update"]["ids"]["query"]["text"] = json!(line);
+    }
+    answer
+}
+
+// the line is a text area: ⇥ and ↩ reach it as characters, and neither stays there
+pub fn edited(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
+    if spot.typed.contains('\t') || !spot.typed.contains('\n') {
+        return typed(store, spot, today);
+    }
+    let line = spot.typed.replace('\n', "");
+    let returned = enter(store, &Spot { typed: &line, selected: spot.selected, view: spot.view, back: spot.back }, today)?;
+    Ok(with_the_line(returned, &line))
 }
 
 fn search_of(store: &Store, view: &str, typed: &str) -> String {
@@ -2116,6 +2132,10 @@ mod tests {
         Spot { typed, selected, view, back }
     }
 
+    fn uids_or_none(action: &Value) -> Option<Vec<String>> {
+        action["update"]["ids"]["items"]["data"]["src"].is_array().then(|| uids(action))
+    }
+
     fn uids(action: &Value) -> Vec<String> {
         let rows = action["update"]["ids"]["items"]["data"]["src"].as_array().unwrap();
         rows.iter().map(|row| row["uid"].as_str().unwrap().to_string()).collect()
@@ -2266,13 +2286,13 @@ mod tests {
     #[test]
     fn shift_enter_opens_the_menu_for_everything_listed() {
         let store = store("shift");
-        for action in [typed(&store, &spot("task\n", "tap", "", ""), day(TODAY)).unwrap(), all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
+        for action in [all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
             let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:glance", "view:time"];
             assert_eq!(uids(&action), expected, "⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
             assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⇧↩ should remember the search without the line break");
             assert_eq!(text_of(&action, "query"), "", "⇧↩ should clear the field, line break included");
         }
-        let titles = typed(&store, &spot("task\n", "", "", ""), day(TODAY)).unwrap();
+        let titles = all(&store, &spot("task", "", "", ""), day(TODAY)).unwrap();
         let first = &titles["update"]["ids"]["items"]["data"]["src"][0];
         assert_eq!((first["title.text"].as_str().unwrap(), first["meta.text"].as_str().unwrap()), ("Put on today's list: 3 items", "3 of the 4 found  ·  Open · task"), "a batch entry should say how many it takes");
     }
@@ -2531,11 +2551,31 @@ mod tests {
     }
 
     #[test]
-    fn shift_enter_while_editing_only_loses_its_line_break() {
-        let store = store("shiftedit");
-        let action = typed(&store, &spot("task tap\n #home", "save", "edit:tap", "task"), day(TODAY)).unwrap();
-        assert_eq!(text_of(&action, "query"), "task tap #home", "a line break typed while editing should be taken out");
-        assert!(action.get("variables").is_none(), "a line break typed while editing should not leave the edit");
+    fn a_line_break_in_the_line_is_return() {
+        let cases = [
+            ("task\n", "tap", "", "", "↩ on an item should open its menu"),
+            ("\n", "view:glance", "all", "task", "↩ in the menu for everything listed should open the view it is on"),
+            ("\n", "all-done", "all", "task", "↩ on a batch entry should do it"),
+            ("\n", "today", "one:tap", "task", "↩ in an item's menu should do the entry it is on"),
+            ("task tap\n #home", "save", "edit:tap", "task", "↩ while editing should save the edit"),
+        ];
+        for (line, selected, view, back, why) in cases {
+            let unbroken = line.replace('\n', "");
+            let returned = enter(&mut store("break-enter"), &spot(&unbroken, selected, view, back), day(TODAY)).unwrap();
+            let edited = edited(&mut store("break-enter"), &spot(line, selected, view, back), day(TODAY)).unwrap();
+            assert_eq!((&edited["variables"], uids_or_none(&edited)), (&returned["variables"], uids_or_none(&returned)), "{why}");
+            assert!(!text_of(&edited, "query").contains('\n'), "the line break should be taken out of the line");
+        }
+    }
+
+    #[test]
+    fn an_edit_without_a_line_break_or_tab_only_narrows_the_list() {
+        let mut store = store("edited");
+        let cases = [("task", "tap", "", "", "typing should list what it finds"), ("#h\t", "", "", "", "a tab should extend the line")];
+        for (line, selected, view, back, why) in cases {
+            let spot = spot(line, selected, view, back);
+            assert_eq!(edited(&mut store, &spot, day(TODAY)).unwrap(), typed(&store, &spot, day(TODAY)).unwrap(), "{why}");
+        }
     }
 
     #[test]
@@ -3477,12 +3517,9 @@ mod tests {
     fn shift_enter_on_a_line_that_lists_no_items_says_so() {
         let store = store("commandall");
         for line in ["budget", "budget week #lexer 10h", "undo", "nudges", "bar", "+15m tea", "lunch 30, mail"] {
-            for pressed in [all(&store, &spot(line, "", "", ""), day(TODAY)).unwrap(), typed(&store, &spot(&format!("{line}\n"), "", "", ""), day(TODAY)).unwrap()] {
-                assert!(pressed.get("variables").is_none(), "⇧↩ on {line:?} should not open the menu for items");
-                assert_eq!(text_of(&pressed, "notice"), NOT_A_LIST, "⇧↩ on {line:?} should say that no items are listed");
-            }
-            let broken = typed(&store, &spot(&format!("{line}\n"), "", "", ""), day(TODAY)).unwrap();
-            assert_eq!(text_of(&broken, "query"), line, "the line break of ⇧↩ should be taken out of {line:?}");
+            let pressed = all(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
+            assert!(pressed.get("variables").is_none(), "⇧↩ on {line:?} should not open the menu for items");
+            assert_eq!(text_of(&pressed, "notice"), NOT_A_LIST, "⇧↩ on {line:?} should say that no items are listed");
         }
     }
 

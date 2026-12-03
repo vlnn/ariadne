@@ -159,12 +159,12 @@
           }
         },
         {
-          "shortcut": "⌘⇧↩",
+          "shortcut": "⇧↩",
           "action": "{file:actions/all.json}"
         },
         {
-          "shortcut": "↩",
-          "action": "{file:actions/enter.json}"
+          "shortcut": "⌘⇧↩",
+          "action": "{file:actions/all.json}"
         },
         {
           "shortcut": "⌃I",
