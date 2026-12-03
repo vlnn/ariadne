@@ -74,16 +74,19 @@ pub const TOPICS: [Topic; 29] = [
     },
     Topic {
         title: "!idea  !project  !task",
-        note: "only that kind",
+        note: "only that kind · short: !i !p !t",
         article: &[
             "Every item is a task, an idea or a project. A task is something to do, and it is the kind an item gets without a marker. An idea is kept without asking to be done: it is never suggested for today. A project can be finished like a task, and tasks and ideas can belong to it.",
             "In a search the marker keeps only that kind. On a new item it sets the kind, and in Edit… or Edit all… it changes it.",
+            "Each marker has a short form, its first letter: `!i`, `!p` and `!t`. It does the same everywhere the long one does. `!today` is still the today marker, not a task.",
         ],
         examples: &[
             ("!idea", "every open idea"),
             ("!project", "the projects with their progress, such as “Rebuild shed · 0 of 1 done”"),
             ("Paint the fence green !idea #home", "captures an idea in #home"),
             ("!idea ⇧↩ Edit all… !task", "turns every idea listed into a task"),
+            ("!i", "every open idea, the short way"),
+            ("Rebuild shed !p #home", "captures a project in #home"),
         ],
     },
     Topic {

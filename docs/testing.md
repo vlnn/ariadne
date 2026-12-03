@@ -17,7 +17,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 5. **Filtering:** each keystroke narrows the list.
    - `#home` shows open items in that area; `#home #work` shows either.
    - `#w` shows items of every area starting with w (`#work`, `#week`, …); a ⇧↩ export of that list has one section per such area.
-   - `!idea` and `!project` show only that kind.
+   - `!idea` and `!project` show only that kind. `!i`, `!p` and `!t` do the same; `Loose thought !i` offers to capture a "new idea".
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+dropped` dropped items, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".
 4a. **Second hotkey:** give the second panel hotkey a key and press it. The line is empty with the cursor in it, `#w` is shown at the right end of the line, and the list holds only areas starting with w. Type `Buy stamps`: the Capture row says "new task in #work" (or your alias), and ↩ saves it there. `mail 14:30` offers to start "mail #w" from 14:30. `undo`, `glance` and `+15 tea` behave as without the filter. Opened with `ari` or the first hotkey, nothing is shown at the right and nothing is narrowed.

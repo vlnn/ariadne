@@ -57,7 +57,7 @@ The line only searches; it never changes anything until you press ↩. With noth
 |---|---|
 | words | open items whose text holds every word |
 | `#area` | items in every area that starts with it. `#w` matches `#work` and `#week`, and several `#` match any of them |
-| `!idea` `!project` `!task` | only that kind |
+| `!idea` `!project` `!task` | only that kind. `!i` `!p` `!t` for short |
 | `^project` | that project and its tasks |
 | `+today` `+all` `+sug` `+done` `+dropped` | today's list with finished items · every open item · suggestions only · finished items, newest first · dropped items |
 
@@ -76,7 +76,7 @@ When the line is plain words, the list ends with **Capture: …**, with a previe
 | Marker | Means |
 |---|---|
 | `#area` | tag it with an area (you can use several). An item with no area goes to `#inbox` |
-| `!idea` `!project` | the kind. Without a marker it is a task |
+| `!idea` `!project` | the kind. Without a marker it is a task. `!i` `!p` for short |
 | `due:2026-12-15` `due:today` `due:tomorrow` `due:+3` | due date |
 | `!today` | put it on today's list |
 | `^shed` | put it in the project whose name contains "shed" |
@@ -135,7 +135,7 @@ Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send 
 | Type | Change |
 |---|---|
 | `#area` / `-#area` | add / remove an area |
-| `!idea` `!project` `!task` | set the kind |
+| `!idea` `!project` `!task` | set the kind. `!i` `!p` `!t` for short |
 | `due:+3` `due:2026-12-24` / `due:none` | set / clear the due date |
 | `!today` | put on today's list |
 | `^shed` / `^none` | move into / out of a project |

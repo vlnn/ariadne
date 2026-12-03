@@ -32,8 +32,18 @@ pub fn project_name(word: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
+fn kind_letter(name: &str) -> Option<Kind> {
+    match name {
+        "i" => Some(Kind::Idea),
+        "t" => Some(Kind::Task),
+        "p" => Some(Kind::Project),
+        _ => None,
+    }
+}
+
 pub fn kind_name(word: &str) -> Option<Kind> {
-    word.strip_prefix('!').and_then(Kind::from_name)
+    let name = word.strip_prefix('!')?;
+    Kind::from_name(name).or_else(|| kind_letter(name))
 }
 
 pub fn due_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
@@ -130,6 +140,35 @@ mod tests {
 
     fn areas(names: &[&str]) -> BTreeSet<String> {
         names.iter().map(|name| name.to_string()).collect()
+    }
+
+    #[test]
+    fn reads_a_kind_by_its_name_or_its_first_letter() {
+        for (word, expected) in [
+            ("!idea", Some(Kind::Idea)),
+            ("!i", Some(Kind::Idea)),
+            ("!task", Some(Kind::Task)),
+            ("!t", Some(Kind::Task)),
+            ("!project", Some(Kind::Project)),
+            ("!p", Some(Kind::Project)),
+            ("!today", None),
+            ("!x", None),
+            ("!", None),
+            ("!id", None),
+            ("i", None),
+            ("!I", None),
+        ] {
+            assert_eq!(kind_name(word), expected, "{word:?} should be read as {expected:?}");
+        }
+    }
+
+    #[test]
+    fn a_short_kind_marker_sets_the_kind_of_a_new_item() {
+        for (line, kind, text) in [("loose thought !i", Kind::Idea, "loose thought"), ("!p Rebuild shed #home", Kind::Project, "Rebuild shed"), ("Buy !t timber", Kind::Task, "Buy timber"), ("plan !t !today", Kind::Task, "plan")] {
+            let draft = parse(line, day("2026-11-29"));
+            assert_eq!((draft.kind, draft.text.as_str()), (kind, text), "{line:?} should capture a {kind:?} called {text:?}");
+        }
+        assert!(parse("plan !t !today", day("2026-11-29")).today, "!today should still put the item on today's list beside !t");
     }
 
     #[test]
