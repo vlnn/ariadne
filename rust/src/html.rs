@@ -3,7 +3,7 @@ use crate::guide::Topic;
 use crate::item::{format_day, Item, Kind, Status};
 use crate::render::Overview;
 use crate::view::Query;
-use chrono::{Days, NaiveDate};
+use chrono::{Datelike, Days, NaiveDate};
 use std::collections::BTreeSet;
 
 const WEEKS_BEFORE: u64 = 2;
@@ -27,6 +27,8 @@ h1 { font-size: 11px; font-weight: 600; color: var(--soft); margin: 0 0 10px; le
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 th, td { border: 1px solid var(--line); padding: 4px 5px; vertical-align: top; text-align: left; font-weight: 400; }
 thead th { color: var(--soft); font-size: 11px; }
+thead th.now { color: var(--ink); font-weight: 600; }
+thead th small { display: block; color: var(--soft); font-weight: 400; }
 tbody th { font-weight: 600; width: 84px; }
 tbody th small { display: block; color: var(--soft); font-weight: 400; }
 .now { background: var(--now); }
@@ -61,7 +63,7 @@ pub fn escaped(text: &str) -> String {
 }
 
 pub fn page(title: &str, body: &str) -> String {
-    format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{STYLE}</style></head><body><h1>{}</h1>{body}</body></html>", escaped(title))
+    format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{STYLE}{}</style></head><body><h1>{}</h1>{body}</body></html>", crate::split::STYLE, escaped(title))
 }
 
 fn marked(text: &str) -> String {
@@ -115,12 +117,12 @@ fn board_column(area: &str, items: &[&Item], today: NaiveDate) -> String {
     format!("<section class=\"column\"><h2>#{}<span>{}</span></h2>{lines}</section>", escaped(area), items.len())
 }
 
-pub fn board(overview: &Overview, today: NaiveDate) -> String {
+pub fn board(overview: &Overview, lead: &str, today: NaiveDate) -> String {
     if overview.sections.is_empty() {
-        return page(&overview.title, "<p class=\"empty\">No open items match.</p>");
+        return page(&overview.title, &format!("{lead}<p class=\"empty\">No open items match.</p>"));
     }
     let columns: String = overview.sections.iter().map(|(area, items)| board_column(area, items, today)).collect();
-    page(&overview.title, &format!("<div class=\"board\">{columns}</div>"))
+    page(&overview.title, &format!("{lead}<div class=\"board\">{columns}</div>"))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -157,12 +159,29 @@ fn slots() -> Vec<Slot> {
     std::iter::once(Slot::Earlier).chain((0..WEEKS).map(Slot::Week)).chain([Slot::Later]).collect()
 }
 
-fn slot_title(slot: Slot, today: NaiveDate) -> String {
+fn week_range(start: NaiveDate) -> String {
+    let last = start + chrono::Duration::days(6);
+    if last.month() == start.month() {
+        format!("{}–{}", week_label(start), last.day())
+    } else {
+        format!("{} – {}", week_label(start), week_label(last))
+    }
+}
+
+fn week_head(start: NaiveDate, today: NaiveDate) -> String {
+    if start == week_start(today) {
+        format!("<th class=\"now\">This week<small>{}</small></th>", week_range(start))
+    } else {
+        format!("<th>{}</th>", week_range(start))
+    }
+}
+
+fn slot_head(slot: Slot, today: NaiveDate) -> String {
     match slot {
-        Slot::Earlier => "Earlier".into(),
-        Slot::Later => "Later".into(),
-        Slot::Undated => "No date".into(),
-        Slot::Week(number) => first_week(today).checked_add_days(Days::new(7 * number as u64)).map(week_label).unwrap_or_default(),
+        Slot::Earlier => "<th>Earlier</th>".into(),
+        Slot::Later => "<th>Later</th>".into(),
+        Slot::Undated => "<th>No date</th>".into(),
+        Slot::Week(number) => first_week(today).checked_add_days(Days::new(7 * number as u64)).map(|start| week_head(start, today)).unwrap_or_default(),
     }
 }
 
@@ -197,14 +216,14 @@ fn areas_of(items: &[&Item], query: &Query, today: NaiveDate) -> BTreeSet<String
     placed.flat_map(|item| item.areas.iter()).filter(|area| query.wants_area(area)).cloned().collect()
 }
 
-pub fn timeline(items: &[&Item], query: &Query, title: &str, today: NaiveDate) -> String {
+pub fn timeline(items: &[&Item], query: &Query, title: &str, lead: &str, today: NaiveDate) -> String {
     let areas = areas_of(items, query, today);
     if areas.is_empty() {
-        return page(title, "<p class=\"empty\">Nothing done or due matches.</p>");
+        return page(title, &format!("{lead}<p class=\"empty\">Nothing done or due matches.</p>"));
     }
-    let heads: String = slots().into_iter().map(|slot| format!("<th>{}</th>", slot_title(slot, today))).collect();
+    let heads: String = slots().into_iter().map(|slot| slot_head(slot, today)).collect();
     let rows: String = areas.iter().map(|area| area_row(area, items, today)).collect();
-    page(title, &format!("<table><thead><tr><th></th>{heads}</tr></thead><tbody>{rows}</tbody></table>"))
+    page(title, &format!("{lead}<table><thead><tr><th></th>{heads}</tr></thead><tbody>{rows}</tbody></table>"))
 }
 
 #[cfg(test)]
@@ -254,14 +273,14 @@ mod tests {
     fn timeline_has_a_row_per_matching_area_and_marks_states() {
         let items = [due("late", "home", "2026-11-20"), done("fin", "home", "2026-11-25"), due("x <y>", "work", "2026-12-01"), task("loose", &["home"], "2026-11-01")];
         let refs: Vec<&Item> = items.iter().collect();
-        let page = timeline(&refs, &Query::default(), "Timeline", day(TODAY));
+        let page = timeline(&refs, &Query::default(), "Timeline", "", day(TODAY));
         assert_eq!(page.matches("<tr><th>#").count(), 2, "timeline should have one row per area");
-        assert!(page.contains("<th>Earlier</th><th>Nov 9</th><th>Nov 16</th><th>Nov 23</th><th>Nov 30</th><th>Dec 7</th><th>Dec 14</th><th>Later</th>"), "timeline should head the columns with week starts");
+        assert!(page.contains("<th>Earlier</th><th>Nov 9–15</th><th>Nov 16–22</th><th class=\"now\">This week<small>Nov 23–29</small></th><th>Nov 30 – Dec 6</th><th>Dec 7–13</th><th>Dec 14–20</th><th>Later</th>"), "timeline should head each column with its whole week and name this one: {page}");
         assert!(page.contains("class=\"chip late\" title=\"task late\""), "an overdue item should be marked late");
         assert!(page.contains("class=\"chip done\" title=\"task fin\">✓ task fin"), "a finished item should be ticked");
         assert!(page.contains("<small>1 undated</small>"), "undated items should be counted beside the area");
         assert!(page.contains("task x &lt;y&gt;"), "item text should be escaped");
-        let narrowed = timeline(&refs, &Query::parse("#w"), "Timeline", day(TODAY));
+        let narrowed = timeline(&refs, &Query::parse("#w"), "Timeline", "", day(TODAY));
         assert_eq!(narrowed.matches("<tr><th>#").count(), 1, "timeline should keep only the areas the query asks for");
     }
 
@@ -272,7 +291,7 @@ mod tests {
         let items = [picked, due("late", "home", "2026-11-20")];
         let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
         let overview = render::overview(&rows, &Query::default(), "Board".into());
-        let page = board(&overview, day(TODAY));
+        let page = board(&overview, "", day(TODAY));
         assert_eq!(page.matches("<section class=\"column\">").count(), 2, "board should have one column per area");
         assert!(page.contains("<h2>#home<span>2</span></h2>"), "a column should show its area and count");
         assert!(page.contains("class=\"item picked\"><span class=\"mark\">☀︎</span>task picked"), "today's picks should be marked on the board");
@@ -291,9 +310,26 @@ mod tests {
     }
 
     #[test]
+    fn a_lead_sits_above_the_board_and_the_timeline_even_when_they_are_empty() {
+        let items = [due("soon", "home", "2026-12-01")];
+        let refs: Vec<&Item> = items.iter().collect();
+        let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
+        let empty = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
+        let pages = [
+            ("the timeline", timeline(&refs, &Query::default(), "Timeline", "<p>lead</p>", day(TODAY)), "<table>"),
+            ("the board", board(&render::overview(&rows, &Query::default(), "Board".into()), "<p>lead</p>", day(TODAY)), "<div class=\"board\">"),
+            ("an empty timeline", timeline(&[], &Query::default(), "Timeline", "<p>lead</p>", day(TODAY)), "<p class=\"empty\">"),
+            ("an empty board", board(&empty, "<p>lead</p>", day(TODAY)), "<p class=\"empty\">"),
+        ];
+        for (name, page, body) in pages {
+            assert!(page.contains(&format!("</h1><p>lead</p>{body}")), "{name} should put the lead between its title and its body: {page}");
+        }
+    }
+
+    #[test]
     fn empty_views_say_so() {
         let overview = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
-        assert!(board(&overview, day(TODAY)).contains("No open items match."), "an empty board should say so");
-        assert!(timeline(&[], &Query::default(), "Timeline", day(TODAY)).contains("Nothing done or due matches."), "an empty timeline should say so");
+        assert!(board(&overview, "", day(TODAY)).contains("No open items match."), "an empty board should say so");
+        assert!(timeline(&[], &Query::default(), "Timeline", "", day(TODAY)).contains("Nothing done or due matches."), "an empty timeline should say so");
     }
 }

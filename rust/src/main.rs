@@ -26,6 +26,7 @@ mod render;
 mod repeats;
 mod retag;
 mod search;
+mod split;
 mod store;
 mod system;
 mod timewords;
@@ -77,6 +78,7 @@ fn opened() -> Result<Store, String> {
     }
     let mut store = Store::open(dir, now(), starts)?;
     store.aliases = aliases::parse(&env::var("tag_aliases").unwrap_or_default());
+    store.work = split::work_areas(&env::var("work_areas").unwrap_or_default(), &store.aliases);
     Ok(store)
 }
 

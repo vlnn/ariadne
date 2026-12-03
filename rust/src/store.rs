@@ -24,6 +24,7 @@ pub struct Store {
     pub power: crate::gaps::Power,
     pub budgets: Vec<crate::budget::Budget>,
     pub scope: String,
+    pub work: crate::split::Areas,
 }
 
 pub fn data_dir() -> PathBuf {
@@ -85,7 +86,7 @@ impl Store {
         let journal = Journal::open(&dir)?;
         let reminders = crate::remind::Reminders::open(&dir)?;
         let dir_of_budgets = dir.clone();
-        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), budgets: crate::budget::load(&dir_of_budgets)?, scope: String::new() })
+        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), budgets: crate::budget::load(&dir_of_budgets)?, scope: String::new(), work: crate::split::work_areas("", &Default::default()) })
     }
 
     pub fn today(&self) -> NaiveDate {

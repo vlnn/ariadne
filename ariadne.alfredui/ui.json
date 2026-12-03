@@ -50,6 +50,10 @@
       "src": "variable",
       "scriptenv": true
     },
+    "work_areas": {
+      "src": "variable",
+      "scriptenv": true
+    },
     "nudge_every": {
       "src": "variable",
       "scriptenv": true

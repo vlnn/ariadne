@@ -224,7 +224,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
 | `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E return here, not to the list |
 | `board` | one column per area with its open items; today's picks and overdue items are marked |
-| `timeline` | weeks across, areas down: what was done and what is due when |
+| `timeline` | weeks across, areas down: what was done and what is due when. Each column is a whole week, and this week is named |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 
@@ -249,11 +249,13 @@ The pages:
 - **The glance:** a day is a timeline to the minute with bars by area, project and task. A week has one lane per day. A month is a calendar shaded by hours. Each area keeps the same colour on every page.
 - **The time view:** the blocks, newest first, with totals in the pane.
 
+**Work and other:** every glance page has a bar under the total that sets the time in your work areas against everything else, with both times and their shares. The board and the timeline lead with the same bar for today and for this week. What counts as work is the **Work areas** setting, `#work` and `#w` by default; a block counts when any of its areas is one of them. In the glance the bar follows the filter; on the board and the timeline it counts all the time logged.
+
 ↩ in the glance lists the same blocks in `time` so you can edit them, and ⇧↩ retags them. ⌃[ from those blocks, or from a block's edit, leads back to the glance. ⌥↑ and ⌥↓ step back and forward, but never past today.
 
 **Example:** `glance` ↩, then `week #work` shows this week's `#work` time. ⌥↑ moves to `lastweek`.
 
-> Help: `⌥↑  ⌥↓  or  ⌃,  ⌃.`, and the Glance and Time rows
+> Help: `⌥↑  ⌥↓  or  ⌃,  ⌃.`, `work and other`, and the Glance and Time rows
 
 ## 13. Budgets
 
@@ -351,6 +353,7 @@ These settings are in Alfred › Workflows › Ariadne › Configure. In a termi
 | Data folder | `ariadne_dir` | `~/ariadne` |
 | Day starts at | `day_starts` | `00:00`. With `04:00`, 1 a.m. belongs to the evening before |
 | Tag aliases | `tag_aliases` | none. `w=work, l=lexer` spells `#w` out as `#work` |
+| Work areas | `work_areas` | `#work` and `#w`. The areas that count as work in the work split (chapter 12); aliases apply |
 | Nudge every / between / on weekends | `nudge_every`, `nudge_hours`, `nudge_weekends` | `15`, `09:00-19:00`, `no` |
 | Unclaimed ladder / sounds | `unclaimed_ladder`, `unclaimed_sounds` | `15,30,45,60`, `yes` |
 | SwiftBar plugin folder | `swiftbar_plugins` | SwiftBar's own |

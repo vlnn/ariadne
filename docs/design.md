@@ -64,7 +64,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 | Views | `charts.rs` (stats), `html.rs` (board, timeline), `glance.rs` |
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
 | Clock | `journal.rs` (transitions → blocks), `clock.rs` (start, stop, totals, tally import), `timewords.rs` (a time at either end of a line), `days.rs` (day start, windows), `gaps.rs` (unclaimed time, splits), `amend.rs` (block edits), `retag.rs`, `undo.rs`, `aliases.rs` |
-| Around the clock | `budget.rs`, `nudge.rs`, `bar.rs` (SwiftBar), `remind.rs` + `repeats.rs` (reminders, launchd agents) |
+| Around the clock | `split.rs` (work against everything else), `budget.rs`, `nudge.rs`, `bar.rs` (SwiftBar), `remind.rs` + `repeats.rs` (reminders, launchd agents) |
 | OS boundary | `system.rs` |
 
 ## Data model

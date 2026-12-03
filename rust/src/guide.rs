@@ -22,7 +22,7 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 28] = [
+pub const TOPICS: [Topic; 29] = [
     Topic {
         title: "Type to find items",
         note: "every word must appear in the text · with nothing typed: today's picks, then suggestions",
@@ -389,6 +389,16 @@ pub const TOPICS: [Topic; 28] = [
             ("time -3", "the blocks of three days ago"),
             ("time 2026-W47 coffee", "the coffee of that week"),
         ],
+    },
+    Topic {
+        title: "work and other",
+        note: "the glance, the board and the timeline set the time in your work areas against everything else: a bar with both times and their shares",
+        article: &[
+            "Every glance page has a bar under the total, split in two: the time in your work areas, and everything else. Under it are both times and their shares. A day, a week and a month each split their own window, and a filter in the line narrows the bar with the rest of the page.",
+            "The board and the timeline lead with the same bar twice, for today and for this week. There it counts all the time logged, whatever the line filters.",
+            "What counts as work is the Work areas setting, `#work` and `#w` by default. Name several areas to count them together; tag aliases apply, so `#w` is read as the area it stands for. A block counts as work when any of its areas is one of them.",
+        ],
+        examples: &[("glance ↩", "today's work against the rest, under the total"), ("glance week", "the same for this week"), ("board ↩", "today and this week, above the columns")],
     },
     Topic {
         title: "⌘W",

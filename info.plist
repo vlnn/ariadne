@@ -849,6 +849,27 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<key>config</key>
 			<dict>
 				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string>#work</string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>The areas that count as work when the glance, the board and the timeline set work against everything else: #work #client. Empty means #work and #w</string>
+			<key>label</key>
+			<string>Work areas</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>work_areas</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
 				<string>15</string>
 				<key>placeholder</key>
 				<string>15</string>

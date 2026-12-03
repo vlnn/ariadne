@@ -15,6 +15,7 @@ use crate::project;
 use crate::render;
 use crate::retag;
 use crate::search::{self, Search};
+use crate::split;
 use crate::store::Store;
 use crate::timewords::{self, Typed};
 use crate::undo;
@@ -944,7 +945,7 @@ fn time_ids(store: &Store, filter: &str) -> Ids {
 
 fn drawing(store: &Store) -> glance::Drawing<'_> {
     let theme = glance::theme(&std::env::var("alfred_theme_background").unwrap_or_default());
-    glance::Drawing { items: &store.items, now: store.now, today: store.today(), ranked: glance::ranked(&store.journal, store.now, &store.items), backfilled: glance::backfilled(&store.journal), theme, meters: Vec::new() }
+    glance::Drawing { items: &store.items, now: store.now, today: store.today(), ranked: glance::ranked(&store.journal, store.now, &store.items), backfilled: glance::backfilled(&store.journal), theme, meters: Vec::new(), work: store.work.clone() }
 }
 
 fn glance_page(store: &Store, filter: &str) -> (String, String) {
@@ -1165,11 +1166,21 @@ fn stats_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     ids
 }
 
+const STRIP_COLOURS: split::Colours = split::Colours { work: "#2a78d6", other: "var(--soft)" };
+
+fn split_within(store: &Store, window: Window) -> split::Split {
+    split::of(&store.journal.blocks_within(window.since, window.until, store.now), store.now, &store.items, &store.work)
+}
+
+fn work_strip(store: &Store) -> String {
+    split::strip(&[("Today", split_within(store, store.today_window())), ("This week", split_within(store, store.week_window()))], STRIP_COLOURS)
+}
+
 fn board_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     let search = search::widened(search::parse(filter, &store.items));
     let found = search::found(&store.items, &search, today);
     let title = format!("Board · {}", search::describe(&search));
-    let mut ids = canvas_ids(html::board(&render::overview(&found, &search.query, title.clone()), today));
+    let mut ids = canvas_ids(html::board(&render::overview(&found, &search.query, title.clone()), &work_strip(store), today));
     ids.insert("status".into(), status(&format!("{} items  ·  {title}", found.len()), QUIET));
     ids
 }
@@ -1177,7 +1188,7 @@ fn board_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
 fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
     let search = search::parse(filter, &store.items);
     let title = if search.words.is_empty() { "Timeline".to_string() } else { format!("Timeline · {}", search.words) };
-    let mut ids = canvas_ids(html::timeline(&concerned(store, &search), &search.query, &title, today));
+    let mut ids = canvas_ids(html::timeline(&concerned(store, &search), &search.query, &title, &work_strip(store), today));
     ids.insert("status".into(), status(&title, QUIET));
     ids
 }
@@ -2071,7 +2082,7 @@ mod tests {
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), scope: String::new() }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -2828,6 +2839,23 @@ mod tests {
         assert_eq!(text_of(&action, "status"), "3 blocks  ·  3:00  ·  today", "the status should total the window");
         let expected = [pair("TIME BY AREA", ""), pair("#home", "1:00"), pair("#work", "2:00"), pair("TIME BY TASK", ""), pair("mail #work", "1:00"), pair("task tap", "1:00"), pair("review #work", "1:00")];
         assert_eq!(side(&action), expected, "the side pane should total time by area and by task");
+    }
+
+    #[test]
+    fn the_board_the_timeline_and_the_glance_set_work_against_the_rest() {
+        let logged = day_of_work("worksplit");
+        let canvas = |store: &Store, name: &str| open_view(store, name, "", day(TODAY)).unwrap()["update"]["ids"]["canvas"]["text"].as_str().unwrap().to_string();
+        for name in ["board", "timeline"] {
+            let page = canvas(&logged, name);
+            assert!(page.contains("<span class=\"when\">Today</span>") && page.contains("<span class=\"when\">This week</span>"), "{name} should lead with today's and this week's time: {page}");
+            assert_eq!(page.matches("Work <b>2:00</b> <small>67%</small></span>").count(), 2, "{name} should give work's time and share in both windows");
+            assert_eq!(page.matches("Other <b>1:00</b> <small>33%</small></span>").count(), 2, "{name} should give the rest's time and share in both windows");
+        }
+        assert!(canvas(&logged, GLANCE_VIEW).contains("<h2>Work and other</h2>") && canvas(&logged, GLANCE_VIEW).contains("Work <b>2:00</b> <small>67%</small>"), "the glance should split the day it draws");
+        let aliased = Store { work: split::work_areas("#home", &logged.aliases), ..day_of_work("homesplit") };
+        assert!(canvas(&aliased, "board").contains("Work <b>1:00</b> <small>33%</small>"), "the work areas setting should decide what counts as work");
+        let unclocked = store("nosplit");
+        assert!(!canvas(&unclocked, "board").contains("class=\"split"), "a board without logged time should have no split");
     }
 
     #[test]
