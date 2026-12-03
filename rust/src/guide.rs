@@ -414,9 +414,9 @@ pub const TOPICS: [Topic; 29] = [
     },
     Topic {
         title: "⌃[",
-        note: "one step back to the list from a menu, an edit, the help or a view · in the list it closes the panel · ⎋ always closes it",
+        note: "one step back from a menu, an edit, the help or a view · ← does the same · in the list ⌃[ closes the panel and ← does nothing · ⎋ always closes it",
         article: &[
-            "⌃[ goes one step back, and ⌘. does the same: from a menu or an edit to where it was opened, the list or stats, with the line as it was, from a view to the list with the view's filter kept in the line, and from a help article to the help.",
+            "⌃[ goes one step back, and ← and ⌘. do the same, while → enters like ↩. The two arrows do not move the cursor in the line. One step back leads from a menu or an edit to where it was opened, the list or stats, with the line as it was, from a view to the menu that opened it, or else to the list with the view's filter kept in the line, and from a help article to the help.",
             "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit or a retag returns to the time view. A project's tasks, opened from its menu, return to that menu while the line is as it was. In the list itself ⌃[ closes the panel, and ⎋ closes it from anywhere.",
         ],
         examples: &[

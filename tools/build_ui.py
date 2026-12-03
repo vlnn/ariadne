@@ -164,6 +164,8 @@ def window():
             {"shortcut": "⌃I", "action": script("tab")},
             *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in {**LINE_KEYS, **ITEM_KEYS}.items()),
             *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),
+            {"shortcut": "←", "action": script("arrow-back", ["{var:view}", "{var:back}", "{value:query.text}"], **{"async": True})},
+            {"shortcut": "→", "action": "{file:actions/enter.json}"},
             {"shortcut": "⌘W", "action": {"type": "json", "src": {"finish": {}}}},
             *({"shortcut": key, "action": script("earlier", **{"async": True})} for key in ("⌥↑", "⌃,")),
             *({"shortcut": key, "action": script("later", **{"async": True})} for key in ("⌥↓", "⌃.")),

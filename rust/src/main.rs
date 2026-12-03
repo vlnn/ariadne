@@ -187,7 +187,7 @@ fn left(store: &Store, args: &[String]) -> Value {
 fn typed_line(args: &[String]) -> Option<&str> {
     match arg(args, 1) {
         "tick" => None,
-        "leave" => args.get(4).map(String::as_str),
+        "leave" | "arrow-back" => args.get(4).map(String::as_str),
         _ => args.get(2).map(String::as_str),
     }
 }
@@ -209,6 +209,8 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         key if panel::is_key(key) => panel::shortcut(&mut store, key, &spot, today),
         "all" => panel::all(&store, &spot, today),
         "leave" => Ok(left(&store, args)),
+        "arrow-back" if arg(args, 0).is_empty() => Ok(serde_json::json!({})),
+        "arrow-back" => Ok(left(&store, args)),
         "tick" => Ok(panel::tick(&store, arg(args, 0), arg(args, 1), arg(args, 2))),
         "earlier" => panel::step(&store, &spot, -1, today),
         "later" => panel::step(&store, &spot, 1, today),
