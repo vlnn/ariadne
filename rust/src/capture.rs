@@ -1,6 +1,6 @@
 use crate::item::{parse_day, Item, Kind, Status, INBOX};
 use crate::store::Store;
-use chrono::{Days, NaiveDate};
+use chrono::{Datelike, Days, NaiveDate, Weekday};
 use std::collections::BTreeSet;
 
 #[derive(Debug, PartialEq)]
@@ -50,8 +50,20 @@ pub fn due_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
     match word.strip_prefix("due:")? {
         "today" => Some(today),
         "tomorrow" => today.checked_add_days(Days::new(1)),
-        spec => relative_day(spec, today).or_else(|| parse_day(spec)),
+        "week" => coming(Weekday::Sun, today),
+        spec => relative_day(spec, today).or_else(|| named_day(spec, today)).or_else(|| parse_day(spec)),
     }
+}
+
+// the day of that name, today or within the six days after it
+fn coming(weekday: Weekday, today: NaiveDate) -> Option<NaiveDate> {
+    let ahead = (weekday.num_days_from_monday() + 7 - today.weekday().num_days_from_monday()) % 7;
+    today.checked_add_days(Days::new(ahead.into()))
+}
+
+fn named_day(spec: &str, today: NaiveDate) -> Option<NaiveDate> {
+    let is_a_name = spec.len() == 3 || spec.len() > 5;
+    spec.parse::<Weekday>().ok().filter(|_| is_a_name).and_then(|weekday| coming(weekday, today))
 }
 
 fn relative_day(spec: &str, today: NaiveDate) -> Option<NaiveDate> {
@@ -183,6 +195,23 @@ mod tests {
             project: None,
         };
         assert_eq!(draft, expected, "parse should pull areas, kind, due and today markers out of the text");
+    }
+
+    #[test]
+    fn a_due_date_can_name_a_day_of_the_week_or_the_week_itself() {
+        for (today, word, expected, why) in [
+            ("2026-12-02", "due:fri", Some("2026-12-04"), "a day later this week should be that day"),
+            ("2026-12-02", "due:wed", Some("2026-12-02"), "today's own name should be today"),
+            ("2026-12-02", "due:tue", Some("2026-12-08"), "a day already past should be next week's"),
+            ("2026-12-02", "due:Friday", Some("2026-12-04"), "a full name in any case should count"),
+            ("2026-12-02", "due:week", Some("2026-12-06"), "the week should end on its Sunday"),
+            ("2026-11-29", "due:week", Some("2026-11-29"), "on a Sunday the week ends today"),
+            ("2026-11-29", "due:mon", Some("2026-11-30"), "Monday after a Sunday should be tomorrow"),
+            ("2026-12-02", "due:fr", None, "two letters should not name a day"),
+            ("2026-12-02", "due:fridge", None, "a word that only starts like a day should not name one"),
+        ] {
+            assert_eq!(due_day(word, day(today)), expected.map(day), "{word} on {today}: {why}");
+        }
     }
 
     #[test]

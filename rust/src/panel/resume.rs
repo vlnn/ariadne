@@ -47,8 +47,8 @@ fn row(store: &Store, line: &str, at: Option<NaiveDateTime>, lead: &str) -> Valu
     row
 }
 
-pub fn previous_row(store: &Store, line: &str, clocked: NaiveDateTime, lead: &str) -> Option<Value> {
-    (!store.resume.hides(line, clocked)).then(|| row(store, line, None, lead))
+pub fn previous_row(store: &Store, line: &str, lead: &str) -> Option<Value> {
+    is_offered(store, line).then(|| row(store, line, None, lead))
 }
 
 pub fn rows(store: &Store, search: &Search, typed: &Typed) -> Vec<Value> {
@@ -270,6 +270,27 @@ mod tests {
         assert_eq!(lines(&start(&store, "", today())), [MAIL], "the line the clock was on before should lead the list");
         store.resume.drop("mail #work", store.now);
         assert_eq!(lines(&start(&store, "", today())), Vec::<String>::new(), "a dropped line should not come back as the previous one");
+    }
+
+    #[test]
+    fn what_the_clock_was_on_before_is_offered_for_a_week() {
+        for (clocked_before, uid, offered, why) in [
+            (item("tap"), "tap", true, "an item clocked within 7 days should lead the list"),
+            (line("errand"), "line:errand", true, "a line clocked within 7 days should lead the list"),
+        ] {
+            let mut store = store("previous-week");
+            let (before, last) = (moment("2026-11-24T09:00"), moment("2026-11-24T10:00"));
+            store.journal.record(before, clocked_before.clone(), before);
+            store.journal.record(last, line("mail #work"), last);
+            assert_eq!(uids(&start(&store, "", today())).contains(&uid.to_string()), offered, "{why}");
+            store.now = moment("2026-12-02T15:00");
+            assert!(!uids(&start(&store, "", day("2026-12-02"))).contains(&uid.to_string()), "{uid} should not lead the list more than 7 days after its clock");
+        }
+        let mut store = store("previous-repeats");
+        store.now = moment("2026-12-02T15:00");
+        store.journal.record(moment("2026-11-22T09:00"), line("standup #work"), moment("2026-11-22T09:00"));
+        store.journal.record(moment("2026-11-22T10:00"), line("mail #work"), moment("2026-11-22T10:00"));
+        assert_eq!(lines(&start(&store, "", day("2026-12-02"))), ["line:standup #work"], "a line that repeats should still lead the list after its week");
     }
 
     #[test]

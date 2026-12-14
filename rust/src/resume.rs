@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 pub const FILE_NAME: &str = "resume.edn";
-const FRESH_DAYS: i64 = 7;
+pub const FRESH_DAYS: i64 = 7;
 const REPEATS_WITHIN_DAYS: i64 = 30;
 const REPEATS_IN_WEEKS: usize = 2;
 

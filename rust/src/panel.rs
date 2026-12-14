@@ -229,9 +229,10 @@ fn previous_rows(store: &Store, today: NaiveDate) -> Vec<Value> {
     };
     let since = format!("the clock was on it from {}", clock::clock_time(previous.at));
     match &previous.target {
-        Target::Line(line) => resume::previous_row(store, line, previous.at, &since).into_iter().collect(),
+        Target::Line(line) => resume::previous_row(store, line, &since).into_iter().collect(),
         Target::Item(id) => {
-            let open = store.items.iter().find(|item| item.id == *id && item.is_open());
+            let is_fresh = store.now - previous.at <= Duration::days(crate::resume::FRESH_DAYS);
+            let open = store.items.iter().find(|item| item.id == *id && item.is_open() && is_fresh);
             open.map(|item| item_row(store, &Row { item, reason: Some(since) }, today)).into_iter().collect()
         }
         Target::Stop => Vec::new(),

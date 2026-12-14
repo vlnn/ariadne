@@ -129,12 +129,14 @@ pub const TOPICS: [Topic; 32] = [
         note: "its last row captures it as a new item: text #area !idea due:+3 due:2026-12-24 !today",
         article: &[
             "When the line is plain words, the list ends with Capture: …, which previews how the line will be read. ↩ on that row adds the item; {capture} captures from any row, so there is no need to go down to it.",
-            "Markers can stand anywhere in the line. `#area` tags it, and several are allowed; with none the item goes to `#inbox`. `!idea` or `!project` sets the kind; without one it is a task. `due:` takes a date, `today`, `tomorrow` or `+3` for a number of days. `!today` puts it on today's list. `^shed` puts it in the project whose name contains “shed”.",
+            "Markers can stand anywhere in the line. `#area` tags it, and several are allowed; with none the item goes to `#inbox`. `!idea` or `!project` sets the kind; without one it is a task. `due:` takes a date, `today`, `tomorrow`, `+3` for a number of days, a day of the week such as `fri`, or `week` for this week's Sunday. A day's name means the coming one, today included. `!today` puts it on today's list. `^shed` puts it in the project whose name contains “shed”.",
             "A line that starts with a time is a reminder, and one that ends with a time or a span is meant for the clock, so neither has a Capture row. {capture} still captures the second kind, time and all.",
         ],
         examples: &[
             ("Renew passport #admin due:+14 !today", "a task in #admin, due in two weeks, on today's list"),
             ("Call the bank due:tomorrow", "a task in #inbox, due tomorrow"),
+            ("Send the report #work due:fri", "due on the coming Friday"),
+            ("Tidy the shed #home due:week", "due by the end of this week, its Sunday"),
             ("Paint the fence green !idea #home", "an idea in #home"),
             ("Buy timber ^shed", "a task in the project Rebuild shed"),
         ],

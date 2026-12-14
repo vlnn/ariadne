@@ -44,7 +44,7 @@ use std::process::ExitCode;
 use store::Store;
 
 const USAGE: &str = "usage:
-  ariadne add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow !today>
+  ariadne add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow|fri|week !today>
   ariadne list [search]
   ariadne export <md|org|pdf> [search]
   ariadne clock                      what is running and how much is logged today

@@ -83,6 +83,7 @@ When the line is plain words, the list ends with **Capture: …**, with a previe
 | `#area` | tag it with an area (you can use several). An item with no area goes to `#inbox` |
 | `!idea` `!project` | the kind. Without a marker it is a task. `!i` `!p` for short |
 | `due:2026-12-15` `due:today` `due:tomorrow` `due:+3` | due date |
+| `due:fri` `due:friday` `due:week` | due on the coming day of that name, today included; `week` is this week's Sunday |
 | `!today` | put it on today's list |
 | `^shed` | put it in the project whose name contains "shed" |
 
@@ -142,7 +143,7 @@ Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send 
 |---|---|
 | `#area` / `-#area` | add / remove an area |
 | `!idea` `!project` `!task` | set the kind. `!i` `!p` `!t` for short |
-| `due:+3` `due:2026-12-24` / `due:none` | set / clear the due date |
+| `due:+3` `due:fri` `due:week` `due:2026-12-24` / `due:none` | set / clear the due date |
 | `!today` | put on today's list |
 | `^shed` / `^none` | move into / out of a project |
 
@@ -172,6 +173,8 @@ Time is logged by switching. Starting anything ends whatever was running.
 
 - **On an item:** ↩ ↩, because "Start the clock" is the first menu entry. In `next` (chapter 11) one ↩ is enough. Starting also puts the item on today's list. Marking the running item done or dropping it stops the clock.
 - **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line clocked in the last 7 days is offered as **Resume: coffee**. `#tags` on a free line count as areas. ⌥↩ starts the clock on the line from any row.
+
+**Switching back:** with nothing typed, the list leads with what the clock was on before the current task, noted "the clock was on it from HH:MM". It is offered for 7 days after that clock; a free line that repeats or is kept stays longer.
 
 **Resume rows:** these rows clean themselves, and each has a menu.
 
