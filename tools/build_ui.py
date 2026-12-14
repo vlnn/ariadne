@@ -8,8 +8,16 @@ WORKING = {"type": "json", "src": {"update": {"ids": {"notice": {"text": "Workin
 ACROSS = {"position": "centre", "stretch": "horizontal"}
 SELECTED_BACKGROUND, SELECTED_TEXT = "alfredSelectedResultBackgroundColor", "alfredSelectedResultTextColor"
 SETTING = {"src": "variable", "scriptenv": True}
-LINE_KEYS = {"⌘↩": "capture", "⌥↩": "start-line"}
-ITEM_KEYS = {"⌘D": "done", "⌘T": "today", "⌘E": "edit", "⌘K": "drop"}
+# the keys the configuration can set, with the defaults the panel falls back to
+KEYS = {"capture": "⌘↩", "start": "⌥↩", "all": "⌘⇧↩", "done": "⌘D", "today": "⌘T", "edit": "⌘E", "drop": "⌘K", "back": "⌘.", "close": "⌘W"}
+
+
+def key(name):
+    return "{var:key_%s}" % name
+
+
+LINE_KEYS = {key("capture"): "capture", key("start"): "start-line"}
+ITEM_KEYS = {key(name): name for name in ("done", "today", "edit", "drop")}
 
 
 def dump(path, value):
@@ -160,15 +168,15 @@ def window():
         "shortcuts": [
             {"shortcut": "↑", "action": {"type": "function", "src": "items", "args": "selectprevious"}},
             {"shortcut": "↓", "action": {"type": "function", "src": "items", "args": "selectnext"}},
-            {"shortcut": "⌘⇧↩", "action": "{file:actions/all.json}"},
+            {"shortcut": key("all"), "action": "{file:actions/all.json}"},
             {"shortcut": "⌃I", "action": script("tab")},
-            *({"shortcut": key, "action": [WORKING, script(verb, **{"async": True})]} for key, verb in {**LINE_KEYS, **ITEM_KEYS}.items()),
-            *({"shortcut": key, "action": back} for key in ("⎋", "⌃[", "⌘.")),
+            *({"shortcut": pressed, "action": [WORKING, script(verb, **{"async": True})]} for pressed, verb in {**LINE_KEYS, **ITEM_KEYS}.items()),
+            *({"shortcut": pressed, "action": back} for pressed in ("⎋", "⌃[", key("back"))),
             {"shortcut": "←", "action": script("arrow-back", ["{var:view}", "{var:back}", "{value:query.text}"], **{"async": True})},
             {"shortcut": "→", "action": "{file:actions/enter.json}"},
-            {"shortcut": "⌘W", "action": {"type": "json", "src": {"finish": {}}}},
-            *({"shortcut": key, "action": script("earlier", **{"async": True})} for key in ("⌥↑", "⌃,")),
-            *({"shortcut": key, "action": script("later", **{"async": True})} for key in ("⌥↓", "⌃.")),
+            {"shortcut": key("close"), "action": {"type": "json", "src": {"finish": {}}}},
+            *({"shortcut": pressed, "action": script("earlier", **{"async": True})} for pressed in ("⌥↑", "⌃,")),
+            *({"shortcut": pressed, "action": script("later", **{"async": True})} for pressed in ("⌥↓", "⌃.")),
         ],
         "components": ["{file:components/%s.json}" % part for part in ("header", "items", "side", "footer")],
     }
@@ -180,6 +188,7 @@ def window():
             "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "scope": {**SETTING, "default": ""}, "starts_in": {**SETTING, "default": ""},
             "ariadne_dir": SETTING, "day_starts": SETTING, "tag_aliases": SETTING, "work_areas": SETTING, "nudge_every": SETTING, "nudge_hours": SETTING, "nudge_weekends": SETTING,
             "unclaimed_ladder": SETTING, "unclaimed_sounds": SETTING, "swiftbar_plugins": SETTING, "keyword": SETTING, "pdf_font": SETTING, "pdf_page": SETTING, "pdf_command": SETTING,
+            **{"key_%s" % name: {**SETTING, "default": default} for name, default in KEYS.items()},
         },
         "window": {"title": "Ariadne", "size": {"width": 900, "height": 780}, "minsize": {"width": 720, "height": 320}, "padding": 0, "root": root},
     })

@@ -8,8 +8,8 @@ use serde_json::{json, Value};
 
 pub const VIEW: &str = "next";
 pub const FROM: &str = "from:next ";
-pub const HINT: &str = "↩ starts the clock · ⌘K drops · ⌘T today · ⌘D done · type to narrow · ⌃[ back";
-const KEYS: &str = "↩ start the clock, and the panel closes\n⌘T today · ⌘D done · ⌘K drop · ⌘E edit\n⌘↩ menu · ⌘⇧↩ all listed · ⌃[ back";
+pub const HINT: &str = "↩ starts the clock · {drop} drops · {today} today · {done} done · type to narrow · ⌃[ back";
+const KEYS: &str = "↩ start the clock, and the panel closes\n{today} today · {done} done · {drop} drop · {edit} edit\n{capture} menu · {all} all listed · ⌃[ back";
 const NOTHING_WAITS: &str = "Nothing is waiting. ⌃[ goes back to the list";
 
 pub fn everything(filter: &str) -> String {
@@ -131,7 +131,7 @@ mod tests {
         let action = open_view(&store, VIEW, "", today()).unwrap();
         assert_eq!(uids(&action), ["carried", "overdue", "fern"], "next should list carried over, then due, then the oldest of each uncovered area");
         let shown: Vec<(String, String)> = rows(&action).iter().map(|row| (row["meta.text"].as_str().unwrap().to_string(), row["d_keys"].as_str().unwrap().to_string())).collect();
-        let expected = ["#home  ·  carried over from 2026-11-28", "#admin  ·  due 2026-11-20  ·  overdue since 2026-11-20", "#garden  ·  oldest in #garden"].map(|meta| (meta.to_string(), KEYS.to_string()));
+        let expected = ["#home  ·  carried over from 2026-11-28", "#admin  ·  due 2026-11-20  ·  overdue since 2026-11-20", "#garden  ·  oldest in #garden"].map(|meta| (meta.to_string(), crate::keys::spell(KEYS)));
         assert_eq!(shown, expected, "each row should say why it waits and which keys act on it");
         assert_eq!((place(&action), text_of(&action, "status")), ((VIEW, "", ""), "3 waiting  ·  Next"), "next should be a view of its own and count what waits");
         assert_eq!(action["update"]["ids"]["query"]["placeholder"], HINT, "the line should say what the keys do");

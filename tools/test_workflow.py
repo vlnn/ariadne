@@ -1,3 +1,4 @@
+import json
 import plistlib
 from pathlib import Path
 
@@ -37,6 +38,15 @@ def panel_hotkeys():
 )
 def test_a_hotkey_opens_the_panel(variables, opens):
     assert variables in panel_hotkeys(), f"one hotkey should open {opens}"
+
+
+def test_the_configuration_offers_every_key_the_panel_binds():
+    panel = json.loads(Path(__file__).parent.with_name("ariadne.alfredui").joinpath("ui.json").read_text())
+    bound = {name: made["default"] for name, made in panel["variablesconfig"].items() if name.startswith("key_")}
+    fields = [field for field in PLIST["userconfigurationconfig"] if field["variable"].startswith("key_")]
+    offered = {field["variable"]: field["config"]["default"] for field in fields}
+    assert offered == bound and len(bound) == 9, "each key should be a field of the configuration, with the default the panel falls back to"
+    assert all(field["config"]["required"] for field in fields), "a key's field should not be left empty: the hints would name a key the panel does not bind"
 
 
 def test_every_object_has_a_place_on_the_canvas():

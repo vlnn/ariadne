@@ -16,6 +16,7 @@ mod html;
 mod item;
 mod line;
 mod journal;
+mod keys;
 mod nudge;
 mod panel;
 mod pdf;
