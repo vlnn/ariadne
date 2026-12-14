@@ -66,8 +66,8 @@ pub fn found<'a>(items: &'a [Item], search: &Search, today: NaiveDate) -> Vec<Ro
         None | Some(Flag::All) => scoped(items, Scope::All, search, today),
         Some(Flag::Today) => scoped(items, Scope::Today, search, today),
         Some(Flag::Suggested) => scoped(items, Scope::Suggested, search, today),
-        Some(Flag::Done) => finished(items).into_iter().filter(|row| search.query.matches(row.item)).collect(),
-        Some(Flag::Dropped) => dropped(items).into_iter().filter(|row| search.query.matches(row.item)).collect(),
+        Some(Flag::Done) => finished(items).into_iter().filter(|row| search.query.matches(row.item, today)).collect(),
+        Some(Flag::Dropped) => dropped(items).into_iter().filter(|row| search.query.matches(row.item, today)).collect(),
     }
 }
 
@@ -144,6 +144,10 @@ mod tests {
             ("#home", vec!["tap", "idea"]),
             ("#h", vec!["tap", "idea"]),
             ("#w #a", vec!["overdue", "picked"]),
+            ("!week", vec!["overdue"]),
+            ("task !tomorrow", vec!["overdue"]),
+            ("!2026-11-19", vec![]),
+            ("!today", vec!["picked"]),
             ("+all", vec!["overdue", "picked", "tap", "idea"]),
             ("+today", vec!["picked", "finished"]),
             ("+sug", vec!["overdue", "tap"]),

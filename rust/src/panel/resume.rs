@@ -188,6 +188,14 @@ mod tests {
     }
 
     #[test]
+    fn a_day_or_today_in_the_line_leaves_the_free_lines_out() {
+        let store = store("dated");
+        for filter in ["#work !fri", "#work !today", "#work due:+3"] {
+            assert_eq!(lines(&start(&store, filter, today())), Vec::<String>::new(), "{filter:?} asks for items with a day, which no free line has");
+        }
+    }
+
+    #[test]
     fn a_line_that_was_cleaned_away_is_offered_to_start_afresh() {
         let store = store("afresh");
         for (line, starts, why) in [("retro #work", true, "a line that is no longer offered should start as a new one"), ("mail #work", false, "a line that is offered should not be started twice")] {

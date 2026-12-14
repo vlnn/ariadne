@@ -44,7 +44,7 @@ use std::process::ExitCode;
 use store::Store;
 
 const USAGE: &str = "usage:
-  ariadne add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow|fri|week !today>
+  ariadne add <text #area !idea|!project due:YYYY-MM-DD|+N|today|tomorrow|fri|week, or !fri for short, !today>
   ariadne list [search]
   ariadne export <md|org|pdf> [search]
   ariadne clock                      what is running and how much is logged today
@@ -59,7 +59,7 @@ const USAGE: &str = "usage:
   ariadne import-tally <path/to/tally.db>
   ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
   ariadne bar <plugin>|install     the SwiftBar menu; or write the plugin into SwiftBar's folder
-search: words, #area, !idea, !project, +today, +all, +sug, +done, +dropped; empty lists today's picks";
+search: words, #area, !idea, !project, !fri (due by), +today, +all, +sug, +done, +dropped; empty lists today's picks";
 
 fn pinned_now() -> Option<NaiveDateTime> {
     let moment = env::var("ARIADNE_NOW").ok().and_then(|text| journal::parse_moment(&text));

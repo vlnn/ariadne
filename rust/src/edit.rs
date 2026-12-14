@@ -67,11 +67,11 @@ pub fn parse_patch(line: &str, today: NaiveDate) -> Patch {
             patch.add.insert(area);
         } else if let Some(kind) = kind_name(word) {
             patch.kind = Some(kind);
-        } else if word == "due:none" {
+        } else if word == "due:none" || word == "!none" {
             patch.due = Some(None);
         } else if let Some(day) = due_day(word, today) {
             patch.due = Some(Some(day));
-        } else if word == "!today" {
+        } else if word == capture::PICK {
             patch.today = true;
         } else if let Some(name) = project_name(word) {
             patch.project = Some(Some(name).filter(|name| name != project::NONE));
@@ -189,6 +189,19 @@ mod tests {
         assert!(parse_patch("just words", day(TODAY)).is_empty(), "plain words should change nothing");
         for (line, kind) in [("!i", Kind::Idea), ("!t", Kind::Task), ("!p #deep", Kind::Project)] {
             assert_eq!(parse_patch(line, day(TODAY)).kind, Some(kind), "{line:?} should make the items {kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_patch_takes_the_short_due_date() {
+        for (line, due, today, why) in [
+            ("!+2", Some(Some(day("2026-12-01"))), false, "!+2 should set the due date"),
+            ("!none", Some(None), false, "!none should clear the due date"),
+            ("!today", None, true, "!today should pick for today and leave the due date alone"),
+            ("!today !tomorrow", Some(Some(day("2026-11-30"))), true, "the pick and the due date should not get in each other's way"),
+        ] {
+            let patch = parse_patch(line, day(TODAY));
+            assert_eq!((patch.due, patch.today, patch.ignored.is_empty()), (due, today, true), "{why}");
         }
     }
 

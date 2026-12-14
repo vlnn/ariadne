@@ -23,14 +23,14 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 32] = [
+pub const TOPICS: [Topic; 33] = [
     Topic {
         title: "Type to find items",
         note: "every word must appear in the text · with nothing typed: today's picks, then a row that counts what waits in next",
         article: &[
             "The line only searches: nothing changes until you press ↩. Every word you type must appear in an item's text, in any order, and each keystroke narrows the list.",
             "With nothing typed, the list is today's open picks. Under them one row, such as Next: 4 waiting, counts the suggestions and names the first; ↩ on it opens `next`, where they are listed with their reasons.",
-            "Words combine with `#area`, `!idea`, `^project` and the `+` lists. The bottom right always says how many were found and in which list.",
+            "Words combine with `#area`, `!idea`, `^project`, a day such as `!fri` and the `+` lists. The bottom right always says how many were found and in which list.",
         ],
         examples: &[
             ("passport", "open items with “passport” in their text"),
@@ -126,16 +126,16 @@ pub const TOPICS: [Topic; 32] = [
     },
     Topic {
         title: "A line of plain words",
-        note: "its last row captures it as a new item: text #area !idea due:+3 due:2026-12-24 !today",
+        note: "its last row captures it as a new item: text #area !idea !fri !+3 due:2026-12-24 !today",
         article: &[
             "When the line is plain words, the list ends with Capture: …, which previews how the line will be read. ↩ on that row adds the item; {capture} captures from any row, so there is no need to go down to it.",
-            "Markers can stand anywhere in the line. `#area` tags it, and several are allowed; with none the item goes to `#inbox`. `!idea` or `!project` sets the kind; without one it is a task. `due:` takes a date, `today`, `tomorrow`, `+3` for a number of days, a day of the week such as `fri`, or `week` for this week's Sunday. A day's name means the coming one, today included. `!today` puts it on today's list. `^shed` puts it in the project whose name contains “shed”.",
+            "Markers can stand anywhere in the line. `#area` tags it, and several are allowed; with none the item goes to `#inbox`. `!idea` or `!project` sets the kind; without one it is a task. `due:` takes a date, `today`, `tomorrow`, `+3` for a number of days, a day of the week such as `fri`, or `week` for this week's Sunday. A day's name means the coming one, today included. `!` is short for `due:`, so `!fri` is `due:fri`; only `!today` is something else. `!today` puts it on today's list. `^shed` puts it in the project whose name contains “shed”.",
             "A line that starts with a time is a reminder, and one that ends with a time or a span is meant for the clock, so neither has a Capture row. {capture} still captures the second kind, time and all.",
         ],
         examples: &[
             ("Renew passport #admin due:+14 !today", "a task in #admin, due in two weeks, on today's list"),
             ("Call the bank due:tomorrow", "a task in #inbox, due tomorrow"),
-            ("Send the report #work due:fri", "due on the coming Friday"),
+            ("Send the report #work !fri", "due on the coming Friday; `due:fri` is the long form"),
             ("Tidy the shed #home due:week", "due by the end of this week, its Sunday"),
             ("Paint the fence green !idea #home", "an idea in #home"),
             ("Buy timber ^shed", "a task in the project Rebuild shed"),
@@ -241,6 +241,23 @@ pub const TOPICS: [Topic; 32] = [
             ("coffee #break", "“Start the clock: coffee”, counted in #break"),
             ("coffee", "“Resume: coffee #break”, once it was clocked in the last 7 days"),
             ("standup {start}", "starts “standup” whatever row is selected"),
+        ],
+    },
+    Topic {
+        title: "!fri  !week  !+3",
+        note: "a day after ! is a due date: it sets one on a new item, and in a search it lists what is due by that day · !today is the pick for today",
+        article: &[
+            "A day after `!` is short for `due:`. It can be a day of the week (`!fri`, `!friday`), `!week` for this week's Sunday, `!tomorrow`, `!+3` for a number of days, or a date such as `!2026-12-24`. A day's name means the coming one, today included.",
+            "The line both searches and describes the new item, so a day does two things. On the Capture row it becomes the item's due date. In the list it keeps the items due on that day or before it, overdue ones included; items with no due date are left out, and so are the Resume rows.",
+            "`!today` is the odd one: it is not a due date. On a new item it puts it on today's list, and in a search it keeps what is picked for today. An item due today is `due:today`.",
+            "In Edit… and Edit all… a day sets the due date the same way, and `!none` or `due:none` clears it.",
+        ],
+        examples: &[
+            ("Send the report #work !fri", "the Capture row reads “new task in #work · due” with Friday's date"),
+            ("!week", "what is due by Sunday, overdue items included"),
+            ("#work !tomorrow", "what is due in #work by tomorrow"),
+            ("!today", "today's open picks, like the list with nothing typed"),
+            ("#home {all} Edit all… !+7", "every #home item listed is due in a week"),
         ],
     },
     Topic {

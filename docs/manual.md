@@ -64,15 +64,17 @@ The line only searches; it never changes anything until you press ↩. With noth
 | `#area` | items in every area that starts with it. `#w` matches `#work` and `#week`, and several `#` match any of them |
 | `!idea` `!project` `!task` | only that kind. `!i` `!p` `!t` for short |
 | `^project` | that project and its tasks |
+| `!fri` `!week` `!tomorrow` `!+3` `!2026-12-24` | items due on that day or before it, overdue ones included. `due:fri` is the long form |
+| `!today` | items picked for today |
 | `+today` `+all` `+sug` `+done` `+dropped` | today's list with finished items · every open item · suggestions only · finished items, newest first · dropped items |
 
 A bare symbol lists its choices: `#` shows the areas with their counts, `^` the projects with their progress, `!` the kinds and `+` the lists. ↩ on one of these rows puts it in the line. Areas with nothing open come after the ones in use: those only finished items have, and tags used only on the clock.
 
 **⇥ extends the line** to the selected row, or to the first row that can be taken. ⌃I does the same. On a choice it completes the last word: `#w` ⇥ becomes `#work`. On an item, or a line logged on the clock, the line becomes its text: `tap` ⇥ becomes `Fix the tap`, and a time at the end stays. When nothing can be taken, the bottom line says so.
 
-**Example:** `#home !idea paint` lists open ideas in `#home` whose text contains "paint". `+done #home` lists what you finished there.
+**Example:** `#home !idea paint` lists open ideas in `#home` whose text contains "paint". `+done #home` lists what you finished there. `#work !week` lists what is due in `#work` by Sunday.
 
-> Help: `Type to find items`, `#  ^  !  +`, `#area`, `!idea  !project  !task`, `^project`, `+today  +all  +sug  +done  +dropped`
+> Help: `Type to find items`, `#  ^  !  +`, `#area`, `!idea  !project  !task`, `!fri  !week  !+3`, `^project`, `+today  +all  +sug  +done  +dropped`
 
 ## 3. Capturing items
 
@@ -84,6 +86,7 @@ When the line is plain words, the list ends with **Capture: …**, with a previe
 | `!idea` `!project` | the kind. Without a marker it is a task. `!i` `!p` for short |
 | `due:2026-12-15` `due:today` `due:tomorrow` `due:+3` | due date |
 | `due:fri` `due:friday` `due:week` | due on the coming day of that name, today included; `week` is this week's Sunday |
+| `!fri` `!week` `!tomorrow` `!+3` `!2026-12-24` | short for `due:` with the same day. `!today` is the exception: it is the pick for today, not a due date |
 | `!today` | put it on today's list |
 | `^shed` | put it in the project whose name contains "shed" |
 
@@ -143,7 +146,7 @@ Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send 
 |---|---|
 | `#area` / `-#area` | add / remove an area |
 | `!idea` `!project` `!task` | set the kind. `!i` `!p` `!t` for short |
-| `due:+3` `due:fri` `due:week` `due:2026-12-24` / `due:none` | set / clear the due date |
+| `due:+3` `due:fri` `!fri` `!week` `due:2026-12-24` / `due:none` `!none` | set / clear the due date |
 | `!today` | put on today's list |
 | `^shed` / `^none` | move into / out of a project |
 

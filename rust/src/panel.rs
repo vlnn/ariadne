@@ -243,7 +243,7 @@ fn line_matches(search: &Search, line: &str) -> bool {
     let folded = line.to_lowercase();
     let areas = clock::areas_of(&Target::Line(line.to_string()), &[]);
     let in_area = search.query.areas.is_empty() || areas.iter().any(|area| search.query.wants_area(area));
-    let is_loose = search.query.kinds.is_empty() && search.query.projects.is_empty();
+    let is_loose = search.query.kinds.is_empty() && search.query.projects.is_empty() && !search.query.asks_for_a_day();
     in_area && is_loose && search.query.words.iter().all(|word| folded.contains(word))
 }
 
@@ -871,12 +871,12 @@ fn listed(store: &Store, filter: &str, today: NaiveDate) -> (Search, Vec<Value>)
 }
 
 fn concerned<'a>(store: &'a Store, search: &Search) -> Vec<&'a Item> {
-    store.items.iter().filter(|item| item.status != Status::Dropped && search.query.matches(item)).collect()
+    store.items.iter().filter(|item| item.status != Status::Dropped && search.query.matches(item, store.today())).collect()
 }
 
 fn wants(store: &Store, search: &Search, target: &Target) -> bool {
     match target {
-        Target::Item(id) => store.items.iter().any(|item| item.id == *id && search.query.matches(item)),
+        Target::Item(id) => store.items.iter().any(|item| item.id == *id && search.query.matches(item, store.today())),
         Target::Line(line) => line_matches(search, line),
         Target::Stop => false,
     }

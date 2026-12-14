@@ -1,4 +1,4 @@
-use crate::capture::{area_name, kind_name, project_name};
+use crate::capture::{area_name, due_day, is_due_marker, kind_name, project_name, PICK};
 use crate::item::{format_day, Item, Kind};
 use chrono::NaiveDate;
 use std::collections::BTreeSet;
@@ -19,6 +19,8 @@ pub struct Query {
     pub words: Vec<String>,
     pub projects: Vec<String>,
     pub project_ids: BTreeSet<String>,
+    pub due: Vec<String>,
+    pub picked: bool,
 }
 
 impl Query {
@@ -35,6 +37,10 @@ impl Query {
                 query.areas.insert(area);
             } else if let Some(kind) = kind_name(word) {
                 query.kinds.push(kind);
+            } else if word == PICK {
+                query.picked = true;
+            } else if is_due_marker(word) {
+                query.due.push(word.to_string());
             } else if let Some(project) = project_name(word) {
                 query.projects.push(project);
             } else {
@@ -45,11 +51,21 @@ impl Query {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.areas.is_empty() && self.kinds.is_empty() && self.words.is_empty() && self.projects.is_empty()
+        self.areas.is_empty() && self.kinds.is_empty() && self.words.is_empty() && self.projects.is_empty() && !self.asks_for_a_day()
     }
 
-    pub fn matches(&self, item: &Item) -> bool {
-        self.matches_area(item) && self.matches_kind(item) && self.matches_words(item) && self.matches_project(item)
+    pub fn asks_for_a_day(&self) -> bool {
+        self.picked || !self.due.is_empty()
+    }
+
+    pub fn matches(&self, item: &Item, today: NaiveDate) -> bool {
+        self.matches_area(item) && self.matches_kind(item) && self.matches_words(item) && self.matches_project(item) && self.matches_day(item, today)
+    }
+
+    // a day in the line asks for what is due by it, and !today for what is picked for today
+    fn matches_day(&self, item: &Item, today: NaiveDate) -> bool {
+        let is_due_by = |marker: &String| due_day(marker, today).zip(item.due).is_some_and(|(by, due)| due <= by);
+        self.due.iter().all(is_due_by) && (!self.picked || item.is_picked_for(today))
     }
 
     pub fn within(mut self, items: &[Item]) -> Query {
@@ -95,7 +111,7 @@ pub fn rows<'a>(items: &'a [Item], scope: &Scope, query: &Query, today: NaiveDat
         Scope::Suggested => suggestions(items, today),
         Scope::All => sorted(items.iter().filter(|item| item.is_open())),
     };
-    rows.retain(|row| query.matches(row.item));
+    rows.retain(|row| query.matches(row.item, today));
     rows
 }
 
@@ -229,7 +245,7 @@ mod tests {
     #[test]
     fn a_bare_symbol_asks_for_everything_of_its_kind() {
         let tagged = task("x", &["home"], TODAY);
-        assert!(Query::parse("#").matches(&tagged), "a bare # should match every tagged item");
+        assert!(Query::parse("#").matches(&tagged, day(TODAY)), "a bare # should match every tagged item");
         assert!(!Query::parse("#").is_empty(), "a bare # is a filter, not an empty search");
         assert!(Query::parse("! +").is_empty(), "a bare ! or + should filter nothing by itself");
         let mut shed = task("shed", &["home"], TODAY);
@@ -238,7 +254,7 @@ mod tests {
         inside.project = Some("shed".into());
         let items = vec![shed, inside, tagged];
         let query = Query::parse("^").within(&items);
-        let matched: Vec<&str> = items.iter().filter(|item| query.matches(item)).map(|item| item.id.as_str()).collect();
+        let matched: Vec<&str> = items.iter().filter(|item| query.matches(item, day(TODAY))).map(|item| item.id.as_str()).collect();
         assert_eq!(matched, ["shed", "in"], "a bare ^ should match every project and everything in one");
     }
 
@@ -263,8 +279,40 @@ mod tests {
             ("!p", false),
             ("!t #home", true),
         ] {
-            assert_eq!(Query::parse(text).matches(&item), expected, "query {text:?} should match: {expected}");
+            assert_eq!(Query::parse(text).matches(&item, day(TODAY)), expected, "query {text:?} should match: {expected}");
         }
+    }
+
+    #[test]
+    fn a_day_filters_to_what_is_due_by_it_and_today_to_the_picks() {
+        let due_on = |due: &str| {
+            let mut item = task("x", &["home"], "2026-11-01");
+            item.due = Some(day(due));
+            item
+        };
+        let mut picked = task("picked", &["home"], "2026-11-01");
+        picked.today = Some(day(TODAY));
+        let mut carried = task("carried", &["home"], "2026-11-01");
+        carried.today = Some(day("2026-11-28"));
+        for (text, item, expected, why) in [
+            ("!wed", due_on("2026-12-02"), true, "an item due on the day should match"),
+            ("!wed", due_on("2026-12-01"), true, "an item due before the day should match"),
+            ("!wed", due_on("2026-11-20"), true, "an overdue item should match"),
+            ("!wed", due_on("2026-12-03"), false, "an item due after the day should not match"),
+            ("!wed", task("x", &["home"], "2026-11-01"), false, "an item with no due date should not match a day"),
+            ("due:+3", due_on("2026-12-02"), true, "the long form should filter the same way"),
+            ("!tomorrow !wed", due_on("2026-12-02"), false, "two days should both hold"),
+            ("!2026-12-31 #home x", due_on("2026-12-02"), true, "a day should combine with areas and words"),
+            ("!2026-12-31 #work", due_on("2026-12-02"), false, "a day should not widen the other filters"),
+            ("!today", picked.clone(), true, "!today should match an item picked for today"),
+            ("!today", carried, false, "!today should not match an item picked on an earlier day"),
+            ("!today", due_on(TODAY), false, "!today is about the pick, not the due date"),
+            ("!today !week", picked, false, "a picked item with no due date should not match a day as well"),
+        ] {
+            assert_eq!(Query::parse(text).matches(&item, day(TODAY)), expected, "{text:?}: {why}");
+        }
+        assert!(!Query::parse("!fri").is_empty() && !Query::parse("!today").is_empty(), "a day or !today alone is a filter");
+        assert_eq!(Query::parse("report !fri !today").words, ["report"], "the markers should not be searched for as words");
     }
 
     #[test]
