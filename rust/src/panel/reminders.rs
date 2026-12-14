@@ -12,7 +12,7 @@ const WORD: &str = "reminders";
 const SHORT_WORD: &str = "rem";
 const GLYPH: &str = "alarm";
 const REPEAT_GLYPH: &str = "repeat";
-const ROW_KEYS: &str = "↩ what to do with it\n⌘⇧↩ actions for every reminder listed\n⎋ close";
+const ROW_KEYS: &str = "↩ what to do with it\n{all} actions for every reminder listed\n⎋ close";
 const HOME_KEYS: &str = "↩ what to do with it\n⎋ close";
 const EDIT_HINT: &str = "Change the reminder · ↩ replaces it · ⌃[ cancels";
 const HOW: &str = "a time first sets one: +15m tea · 21:00 stand up · daily 9:00 standup · every 45m water until 18:00";
@@ -409,6 +409,6 @@ mod tests {
         let home = start(&store, "", today());
         let listing = start(&store, "rem", today());
         let keys = |action: &Value| action["update"]["ids"]["items"]["data"]["src"][0]["d_keys"].as_str().unwrap_or_default().to_string();
-        assert_eq!((keys(&home), keys(&listing)), (HOME_KEYS.to_string(), ROW_KEYS.to_string()), "⌘⇧↩ should be offered only where it acts on reminders");
+        assert_eq!((keys(&home), keys(&listing)), (HOME_KEYS.to_string(), crate::keys::spell(ROW_KEYS)), "⌘⇧↩ should be offered only where it acts on reminders");
     }
 }

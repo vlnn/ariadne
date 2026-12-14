@@ -30,18 +30,38 @@ def test_the_list_wraps_from_its_first_row_to_its_last(bundle):
     assert listing["behaviour"]["selection"]["wrap"] == "vertical", "↑ on the first row should reach the last rows"
 
 
+KEYS = {"capture": "⌘↩", "start": "⌥↩", "all": "⌘⇧↩", "done": "⌘D", "today": "⌘T", "edit": "⌘E", "drop": "⌘K", "back": "⌘.", "close": "⌘W"}
+
+
+def set_key(name):
+    return "{var:key_%s}" % name
+
+
+@pytest.mark.parametrize(("name", "default"), KEYS.items())
+def test_a_key_is_a_setting_with_a_default(bundle, name, default):
+    settings = read(bundle, "ui.json")["variablesconfig"]
+    assert settings[f"key_{name}"] == {"src": "variable", "scriptenv": True, "default": default}, f"key_{name} should come from the configuration, reach the helper and default to {default}"
+    assert set_key(name) in shortcuts(bundle), f"a shortcut should be bound to whatever key_{name} holds"
+
+
+def test_no_key_that_can_be_set_is_written_into_the_panel(bundle):
+    written = [key for key in shortcuts(bundle) if "⌘" in key or key == "⌥↩"]
+    assert written == [], "every ⌘ key and ⌥↩ should be bound through its setting"
+
+
 @pytest.mark.parametrize(
-    ("key", "verb"),
+    ("name", "verb"),
     [
-        ("⌘↩", "capture"),
-        ("⌥↩", "start-line"),
-        ("⌘D", "done"),
-        ("⌘T", "today"),
-        ("⌘E", "edit"),
-        ("⌘K", "drop"),
+        ("capture", "capture"),
+        ("start", "start-line"),
+        ("done", "done"),
+        ("today", "today"),
+        ("edit", "edit"),
+        ("drop", "drop"),
     ],
 )
-def test_a_key_acts_without_a_menu(bundle, key, verb):
+def test_a_key_acts_without_a_menu(bundle, name, verb):
+    key = set_key(name)
     working, script = shortcuts(bundle)[key]
     assert working["src"]["update"]["ids"]["notice"]["text"] == "Working…", f"{key} should say it is working first"
     assert script["args"] == ["ui", verb, *SPOT], f"{key} should run {verb} with the line, the row, the view and the way back"
@@ -78,15 +98,21 @@ def test_return_is_left_to_the_line(bundle):
     assert "↩" not in shortcuts(bundle), "a text area types ↩ as a line break, which the helper takes as ↩: a shortcut too would enter twice"
 
 
-def test_the_menu_for_everything_opens_with_a_command_key(bundle):
+def test_the_menu_for_everything_opens_with_a_key_of_its_own(bundle):
     keys = shortcuts(bundle)
-    assert keys["⌘⇧↩"] == "{file:actions/all.json}", "⌘⇧↩ should open the menu for everything listed"
+    assert keys[set_key("all")] == "{file:actions/all.json}", "the key set for everything should open the menu for everything listed"
     assert "⇧↩" not in keys, "a text area types ⇧↩ as a line break, so it cannot be a key of its own"
 
 
 def test_control_i_still_extends_the_line(bundle):
     assert shortcuts(bundle)["⌃I"]["args"] == ["ui", "tab", *SPOT], "⌃I should run tab with the line, the row, the view and the way back"
 
+
+
+def test_the_back_and_close_keys_do_what_escape_and_the_panel_do(bundle):
+    keys = shortcuts(bundle)
+    assert keys[set_key("back")] == keys["⌃["], "the key set for back should step back like ⌃["
+    assert keys[set_key("close")] == {"type": "json", "src": {"finish": {}}}, "the key set for close should close the panel"
 
 
 def test_the_arrows_step_back_and_enter(bundle):

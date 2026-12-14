@@ -62,6 +62,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 | Storage | `store.rs` (folder, open/save, migration from `~/areas`), `edn.rs`, `item.rs` |
 | Items | `capture.rs` (capture syntax), `search.rs`, `edit.rs` (edit line, bulk patch), `project.rs` |
 | Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `panel/next.rs` (the view of what waits), `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
+| Keys | `keys.rs`: the keys the configuration sets, spelled into the hints and the help |
 | Help | `guide.rs`: the `?` view. It is the source of truth for the help text: each `Topic` is a row (title and one line) and the article that ↩ opens (paragraphs and examples), drawn by `html.rs` |
 | Views | `charts.rs` (stats), `html.rs` (board, timeline), `glance.rs` |
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
@@ -125,6 +126,7 @@ When two merges land close together, the older run leaves the release to the new
 
 - Small functions with clear names, idiomatic Rust, no comments unless the *why* is not obvious.
 - Tests are table-driven, and every assert says what should happen.
+- A key the configuration can set is never written out. In the helper's hints and help it is named `{done}`, `{all}` and so on, and `keys::spell` puts in the key that is set; in `tools/build_ui.py` its shortcut is `key("done")`. `keys.rs` and `build_ui.py` hold the defaults, and tests keep them and `info.plist` in step.
 - New user-facing behaviour is not finished until:
   - there is a topic in `guide.rs` that someone can find with `? word`, with an article and, for anything typed, examples
   - there is a chapter or line in [manual.md](manual.md)

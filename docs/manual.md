@@ -40,11 +40,13 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
 | ⎋ | close the panel from anywhere. ⌃[ goes one step back |
 
+The ⌘ keys and ⌥↩ are defaults: each is a setting (chapter 17), for when another app already takes the key. The panel's hints and its help name the keys as you set them; this manual names the defaults.
+
 In a menu the first entry is the usual choice, so ↩ ↩ does the common thing. Typing in a menu narrows its entries. The line's placeholder says what typing does where you are, and the bottom line says what just happened.
 
 **Example:** `ari` ↩, then ↓ ↓ ↩ ↩ starts the clock on the third item.
 
-> Help: `⌃[`
+> Help: `⌃[`, `keys of your own`
 
 ## 2. Finding items
 
@@ -380,8 +382,15 @@ These settings are in Alfred › Workflows › Ariadne › Configure. In a termi
 | Keyword | `keyword` | `ari` |
 | Second hotkey's filter | `hotkey_filter` | `#w` |
 | PDF page size / font / send command | `pdf_page`, `pdf_font`, `pdf_command` | `a5`, Georgia, none |
+| Key: capture the line / start the clock on the line / everything listed | `key_capture`, `key_start`, `key_all` | `⌘↩`, `⌥↩`, `⌘⇧↩` |
+| Key: done / today / edit / drop | `key_done`, `key_today`, `key_edit`, `key_drop` | `⌘D`, `⌘T`, `⌘E`, `⌘K` |
+| Key: back / close | `key_back`, `key_close` | `⌘.`, `⌘W` |
 
 After you change the nudge settings, turn nudges off and on again. After you change the ladder or sounds, run `bar` again.
+
+**Keys:** write a key as its modifiers and then the key itself, in glyphs: `⌃⌥D` is Control, Option and D. The description under each field has the glyphs to copy. Reopen the panel after a change; the hints and the help then name the new key. The arrows, ↩, ⇥, ⎋, ⌃[ and the keys that step through days are fixed.
+
+**Example:** with a window manager that takes ⌘D, set **Key: done** to `⌃⌥D`. The pane then reads "⌃⌥D done", and `passport` ⌃⌥D marks the item done.
 
 ## 18. Your data
 

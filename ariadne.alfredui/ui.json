@@ -98,6 +98,51 @@
     "pdf_command": {
       "src": "variable",
       "scriptenv": true
+    },
+    "key_capture": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘↩"
+    },
+    "key_start": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌥↩"
+    },
+    "key_all": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘⇧↩"
+    },
+    "key_done": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘D"
+    },
+    "key_today": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘T"
+    },
+    "key_edit": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘E"
+    },
+    "key_drop": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘K"
+    },
+    "key_back": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘."
+    },
+    "key_close": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": "⌘W"
     }
   },
   "window": {
@@ -164,7 +209,7 @@
           }
         },
         {
-          "shortcut": "⌘⇧↩",
+          "shortcut": "{var:key_all}",
           "action": "{file:actions/all.json}"
         },
         {
@@ -183,7 +228,7 @@
           }
         },
         {
-          "shortcut": "⌘↩",
+          "shortcut": "{var:key_capture}",
           "action": [
             {
               "type": "json",
@@ -214,7 +259,7 @@
           ]
         },
         {
-          "shortcut": "⌥↩",
+          "shortcut": "{var:key_start}",
           "action": [
             {
               "type": "json",
@@ -245,7 +290,7 @@
           ]
         },
         {
-          "shortcut": "⌘D",
+          "shortcut": "{var:key_done}",
           "action": [
             {
               "type": "json",
@@ -276,7 +321,7 @@
           ]
         },
         {
-          "shortcut": "⌘T",
+          "shortcut": "{var:key_today}",
           "action": [
             {
               "type": "json",
@@ -307,7 +352,7 @@
           ]
         },
         {
-          "shortcut": "⌘E",
+          "shortcut": "{var:key_edit}",
           "action": [
             {
               "type": "json",
@@ -338,7 +383,7 @@
           ]
         },
         {
-          "shortcut": "⌘K",
+          "shortcut": "{var:key_drop}",
           "action": [
             {
               "type": "json",
@@ -399,7 +444,7 @@
           }
         },
         {
-          "shortcut": "⌘.",
+          "shortcut": "{var:key_back}",
           "action": {
             "type": "script",
             "src": "scripts/ariadne",
@@ -433,7 +478,7 @@
           "action": "{file:actions/enter.json}"
         },
         {
-          "shortcut": "⌘W",
+          "shortcut": "{var:key_close}",
           "action": {
             "type": "json",
             "src": {

@@ -71,20 +71,21 @@ fn marked(text: &str) -> String {
     text.split('`').enumerate().map(dressed).collect()
 }
 
-fn example((typed, does): &(&str, &str)) -> String {
+fn example(typed: &str, does: &str) -> String {
     format!("<div class=\"example\"><code>{}</code><span>{}</span></div>", escaped(typed), marked(does))
 }
 
-fn examples(topic: &Topic) -> String {
+fn examples(topic: &Topic, spell: fn(&str) -> String) -> String {
     if topic.examples.is_empty() {
         return String::new();
     }
-    format!("<h3>Examples</h3>{}", topic.examples.iter().map(example).collect::<String>())
+    format!("<h3>Examples</h3>{}", topic.examples.iter().map(|(typed, does)| example(&spell(typed), &spell(does))).collect::<String>())
 }
 
-pub fn article(topic: &Topic) -> String {
-    let paragraphs: String = topic.article.iter().map(|text| format!("<p>{}</p>", marked(text))).collect();
-    let body = format!("<div class=\"article\"><h2>{}</h2><p class=\"lead\">{}</p>{paragraphs}{}</div>", escaped(topic.title), escaped(topic.note), examples(topic));
+// the topics name keys as {done} or {all}: `spell` puts in the keys that are set
+pub fn article(topic: &Topic, spell: fn(&str) -> String) -> String {
+    let paragraphs: String = topic.article.iter().map(|text| format!("<p>{}</p>", marked(&spell(text)))).collect();
+    let body = format!("<div class=\"article\"><h2>{}</h2><p class=\"lead\">{}</p>{paragraphs}{}</div>", escaped(&spell(topic.title)), escaped(&spell(topic.note)), examples(topic, spell));
     page("Help", &body)
 }
 
@@ -301,12 +302,21 @@ mod tests {
     #[test]
     fn an_article_shows_its_line_its_text_and_its_examples() {
         let topic = Topic { title: "a <b> c", note: "the line & more", article: &["First with `#area` in it.", "Second."], examples: &[("time <yesterday>", "lists `time` of then")] };
-        let page = article(&topic);
+        let page = article(&topic, str::to_string);
         assert!(page.contains("<h2>a &lt;b&gt; c</h2><p class=\"lead\">the line &amp; more</p>"), "an article should head with the escaped title and its line: {page}");
         assert!(page.contains("<p>First with <code>#area</code> in it.</p><p>Second.</p>"), "an article should set what is typed apart in each paragraph: {page}");
         assert!(page.contains("<h3>Examples</h3><div class=\"example\"><code>time &lt;yesterday&gt;</code><span>lists <code>time</code> of then</span></div>"), "an example should show what to type and what it does: {page}");
-        let bare = article(&Topic { examples: &[], ..topic });
+        let bare = article(&Topic { examples: &[], ..topic }, str::to_string);
         assert!(!bare.contains("<h3>Examples</h3>"), "an article without examples should not head a list of them");
+    }
+
+    #[test]
+    fn an_article_names_its_keys_as_they_are_set() {
+        let topic = Topic { title: "{done}", note: "{done} marks it done", article: &["Press {done} once."], examples: &[("passport {done}", "`{done}` again reopens it")] };
+        let page = article(&topic, |text| text.replace("{done}", "⌃<D"));
+        for part in ["<h2>⌃&lt;D</h2>", "<p class=\"lead\">⌃&lt;D marks it done</p>", "<p>Press ⌃&lt;D once.</p>", "<code>passport ⌃&lt;D</code><span><code>⌃&lt;D</code> again reopens it</span>"] {
+            assert!(page.contains(part), "the title, the line, the text and the examples should each spell the key and escape it: {part} in {page}");
+        }
     }
 
     #[test]

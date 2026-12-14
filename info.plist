@@ -1190,6 +1190,195 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<key>variable</key>
 			<string>pdf_command</string>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘↩</string>
+				<key>placeholder</key>
+				<string>⌘↩</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Captures the line as a new item from any row; in next it opens the selected item's menu. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: capture the line</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_capture</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌥↩</string>
+				<key>placeholder</key>
+				<string>⌥↩</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Starts the clock on the line as typed, from any row. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: start the clock on the line</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_start</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘⇧↩</string>
+				<key>placeholder</key>
+				<string>⌘⇧↩</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Opens the menu for every item listed. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: everything listed</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_all</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘D</string>
+				<key>placeholder</key>
+				<string>⌘D</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Marks the selected item done, or reopens it. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: done</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_done</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘T</string>
+				<key>placeholder</key>
+				<string>⌘T</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Puts the selected item on today's list, or takes it off. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: today</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_today</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘E</string>
+				<key>placeholder</key>
+				<string>⌘E</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Opens the selected item in Edit…. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: edit</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_edit</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘K</string>
+				<key>placeholder</key>
+				<string>⌘K</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Drops the selected item. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: drop</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_drop</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘.</string>
+				<key>placeholder</key>
+				<string>⌘.</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>One step back, as ⌃[ and ← always do. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: back</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_back</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>⌘W</string>
+				<key>placeholder</key>
+				<string>⌘W</string>
+				<key>required</key>
+				<true/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Closes the panel from anywhere, as ⎋ always does. Modifiers first, then the key. Copy the glyphs from here: ⌘ ⌥ ⌃ ⇧ ↩</string>
+			<key>label</key>
+			<string>Key: close</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>key_close</string>
+		</dict>
 	</array>
 	<key>variablesdontexport</key>
 	<array/>
