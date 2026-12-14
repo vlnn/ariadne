@@ -46,8 +46,20 @@ pub fn kind_name(word: &str) -> Option<Kind> {
     Kind::from_name(name).or_else(|| kind_letter(name))
 }
 
+pub const PICK: &str = "!today";
+
+// "!fri" is short for "due:fri"; "!today" is not a due date: it picks the item for today
+fn due_spec(word: &str) -> Option<&str> {
+    let short = word.strip_prefix('!').filter(|_| word != PICK);
+    word.strip_prefix("due:").or(short)
+}
+
+pub fn is_due_marker(word: &str) -> bool {
+    due_day(word, NaiveDate::default()).is_some()
+}
+
 pub fn due_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
-    match word.strip_prefix("due:")? {
+    match due_spec(word)? {
         "today" => Some(today),
         "tomorrow" => today.checked_add_days(Days::new(1)),
         "week" => coming(Weekday::Sun, today),
@@ -72,7 +84,7 @@ fn relative_day(spec: &str, today: NaiveDate) -> Option<NaiveDate> {
 }
 
 fn classify(word: &str, today: NaiveDate) -> Token {
-    if word == "!today" {
+    if word == PICK {
         return Token::Today;
     }
     area_name(word)
@@ -198,6 +210,12 @@ mod tests {
     }
 
     #[test]
+    fn the_short_due_date_and_the_pick_for_today_stand_side_by_side() {
+        let draft = parse("Send the report !fri !today #work", day("2026-12-02"));
+        assert_eq!((draft.text.as_str(), draft.due, draft.today), ("Send the report", Some(day("2026-12-04")), true), "!fri should set the due date and !today the pick, and neither should stay in the text");
+    }
+
+    #[test]
     fn a_due_date_can_name_a_day_of_the_week_or_the_week_itself() {
         for (today, word, expected, why) in [
             ("2026-12-02", "due:fri", Some("2026-12-04"), "a day later this week should be that day"),
@@ -209,6 +227,14 @@ mod tests {
             ("2026-11-29", "due:mon", Some("2026-11-30"), "Monday after a Sunday should be tomorrow"),
             ("2026-12-02", "due:fr", None, "two letters should not name a day"),
             ("2026-12-02", "due:fridge", None, "a word that only starts like a day should not name one"),
+            ("2026-12-02", "!fri", Some("2026-12-04"), "an exclamation mark should be short for due:"),
+            ("2026-12-02", "!week", Some("2026-12-06"), "the short form should take the week"),
+            ("2026-12-02", "!tomorrow", Some("2026-12-03"), "the short form should take tomorrow"),
+            ("2026-12-02", "!+3", Some("2026-12-05"), "the short form should take a number of days"),
+            ("2026-12-02", "!2026-12-24", Some("2026-12-24"), "the short form should take a date"),
+            ("2026-12-02", "!today", None, "!today picks for today and sets no due date"),
+            ("2026-12-02", "!task", None, "a kind should not be read as a day"),
+            ("2026-12-02", "!urgent", None, "a word after ! that is no day should set nothing"),
         ] {
             assert_eq!(due_day(word, day(today)), expected.map(day), "{word} on {today}: {why}");
         }
