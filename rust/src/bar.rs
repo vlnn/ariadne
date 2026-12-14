@@ -1,6 +1,7 @@
 use crate::clock::{clock_time, hm, logged, name};
 use crate::journal::{Journal, Target};
 use crate::nudge::{self, Settings};
+use crate::resume;
 use crate::store::Store;
 use chrono::{Duration, NaiveDateTime};
 use std::fs;
@@ -77,8 +78,13 @@ fn action(title: &str, plugin: &str, args: &[&str]) -> String {
 
 fn recent(store: &Store) -> Vec<String> {
     let running = store.journal.running(store.now).map(|block| block.target);
+    let offered = resume::offered(&store.journal, &store.resume, store.now, store.starts);
+    let resumable = |target: &Target| match target {
+        Target::Line(line) => offered.iter().any(|offer| resume::same(&offer.text, line)),
+        _ => true,
+    };
     let mut seen: Vec<&Target> = Vec::new();
-    for change in store.journal.transitions.iter().rev().filter(|change| change.at <= store.now && !change.target.is_stop()) {
+    for change in store.journal.transitions.iter().rev().filter(|change| change.at <= store.now && !change.target.is_stop() && resumable(&change.target)) {
         let known = seen.iter().any(|target| target.same(&change.target)) || running.as_ref().is_some_and(|running| running.same(&change.target));
         if !known {
             seen.push(&change.target);
@@ -212,7 +218,7 @@ mod tests {
     fn store(entries: &[(&str, Target)], now: &str) -> Store {
         let mut tap = task("tap", &["home"], "2026-11-05");
         tap.text = "Fix the leaking kitchen tap".into();
-        Store { dir: PathBuf::from("/data"), items: vec![tap], journal: journal(entries), now: at(now), starts: Duration::zero(), aliases: Default::default(), reminders: Default::default(), power: Default::default(), budgets: Vec::new(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir: PathBuf::from("/data"), items: vec![tap], journal: journal(entries), now: at(now), starts: Duration::zero(), aliases: Default::default(), reminders: Default::default(), power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
     }
 
     #[test]
@@ -244,6 +250,19 @@ mod tests {
         assert_eq!(status(&stopped, unclaimed, &DEFAULT_LADDER), "50m unclaimed | color=#FF9500", "a gap should show the counter in its ladder colour");
         let fresh = store(&[("09:00", line("mail")), ("10:00", Target::Stop)], "10:10");
         assert_eq!(status(&fresh, gap(&fresh.journal, fresh.now, &every_day()), &DEFAULT_LADDER), IDLE, "below the first step the bar should be idle");
+    }
+
+    #[test]
+    fn the_menu_resumes_only_the_lines_the_panel_offers() {
+        let mut store = store(&[("09:00", line("mail #work")), ("09:30", line("tea")), ("10:00", item("tap"))], "10:40");
+        let long_ago = at("09:00") - Duration::days(8);
+        store.journal.record(long_ago, line("retro #work"), long_ago);
+        store.journal.record(long_ago + Duration::minutes(30), line("standup"), long_ago);
+        store.resume.keep("standup");
+        store.resume.drop("tea", store.now);
+        let menu = menu(&store, "/p", None, &DEFAULT_LADDER);
+        let resumed: Vec<&str> = menu.lines().filter_map(|line| line.strip_prefix("Resume ")).map(|line| line.split(" | ").next().unwrap()).collect();
+        assert_eq!(resumed, ["mail #work", "standup"], "the menu should leave out a dropped line and a one-off of more than a week ago, and keep a kept one");
     }
 
     #[test]

@@ -94,7 +94,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         let journal = crate::journal::Journal::empty(&dir);
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
     }
 
     fn store(name: &str) -> Store {

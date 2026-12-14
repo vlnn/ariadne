@@ -23,7 +23,7 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 31] = [
+pub const TOPICS: [Topic; 32] = [
     Topic {
         title: "Type to find items",
         note: "every word must appear in the text · with nothing typed: today's picks, then a row that counts what waits in next",
@@ -232,13 +232,29 @@ pub const TOPICS: [Topic; 31] = [
         note: "the last rows start the clock on them as a free line, or resume one logged before · #tags count as areas",
         article: &[
             "Not everything worth timing is worth an item. When the words match nothing, the list ends with Start the clock: …, and ↩ logs them as a free line. {start} starts the clock on the line from any row.",
-            "A free line logged in the last 30 days is offered as Resume: …, so the same words add up to one total. `#tags` on a free line count as areas, and its time is counted with that area.",
+            "A free line clocked in the last 7 days is offered as Resume: …, so the same words add up to one total. `#tags` on a free line count as areas, and its time is counted with that area.",
             "A free line can be renamed or retagged later in the time view.",
         ],
         examples: &[
             ("coffee #break", "“Start the clock: coffee”, counted in #break"),
-            ("coffee", "“Resume: coffee #break”, once it was logged in the last 30 days"),
+            ("coffee", "“Resume: coffee #break”, once it was clocked in the last 7 days"),
             ("standup {start}", "starts “standup” whatever row is selected"),
+        ],
+    },
+    Topic {
+        title: "Resume: …",
+        note: "a free line is offered again for 7 days, and longer when it repeats or is kept · ↩ opens its menu: Start the clock, Keep it, Drop it · {drop} drops it",
+        article: &[
+            "The Resume rows clean themselves. A free line is offered for 7 days after the clock last started on it and then leaves the list; its logged time stays. A line that repeats stays longer: one clocked in two different weeks of the last 30 days, such as a standup, is offered as long as that holds.",
+            "↩ on a Resume row opens its menu. Start the clock is first, so ↩ ↩ resumes the line; a time at the end of the typed line, such as `-20m`, still says when. Keep it in the list holds a line however long ago it was clocked, and Stop keeping it gives it back to the 7 days. Drop it from the list removes it at once, kept or not, until the clock runs on it again.",
+            "{drop} on a Resume row drops the line without the menu. The menu bar offers to resume the same lines and no others.",
+            "A line that has left the list is not gone: type it again and the list ends with Start the clock: …, which logs to the same line.",
+        ],
+        examples: &[
+            ("coffee ↩ ↩", "resumes “coffee #break” from now"),
+            ("coffee -20m ↩ ↩", "resumes it from twenty minutes ago"),
+            ("#work {drop}", "drops the first free line of #work from the list: “Dropped from the list: … · its time stays logged”"),
+            ("standup ↩ keep ↩", "“Kept in the list: standup #work”"),
         ],
     },
     Topic {
@@ -392,7 +408,7 @@ pub const TOPICS: [Topic; 31] = [
         note: "type it: install the SwiftBar plugin that shows the running task, or unclaimed time, in the menu bar",
         article: &[
             "With SwiftBar installed, `bar` ↩ installs a plugin that keeps the clock in the menu bar: the running task and its time, or the unclaimed time since the last stop.",
-            "Unclaimed time turns grey, yellow, orange and then red over the Unclaimed ladder setting, 15, 30, 45 and 60 minutes by default. The plugin's menu stops the clock, resumes recent tasks and lists reminders.",
+            "Unclaimed time turns grey, yellow, orange and then red over the Unclaimed ladder setting, 15, 30, 45 and 60 minutes by default. The plugin's menu stops the clock, resumes recent tasks and lists reminders. Of the free lines it resumes only those the list offers as Resume rows.",
             "Run `bar` again after changing the ladder or its sounds.",
         ],
         examples: &[("bar ↩", "installs or refreshes the plugin")],

@@ -25,6 +25,7 @@ mod recent;
 mod remind;
 mod render;
 mod repeats;
+mod resume;
 mod retag;
 mod search;
 mod split;

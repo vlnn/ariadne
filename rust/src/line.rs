@@ -9,6 +9,8 @@ const PANEL: &str = "panel";
 const ACT: &str = "act";
 const SEPARATOR: char = '\t';
 
+const LOGGED_LINE: &str = "line:";
+
 #[derive(Debug, PartialEq)]
 enum Does {
     Nothing,
@@ -16,6 +18,7 @@ enum Does {
     OpensPanel(String),
     Acts,
     StartsItem,
+    StartsLine,
 }
 
 fn does(uid: &str, typed: &str) -> Does {
@@ -35,7 +38,10 @@ fn does(uid: &str, typed: &str) -> Does {
     if uid.starts_with("rem:") || uid.starts_with("article:") {
         return Does::OpensPanel(typed.to_string());
     }
-    if ACTIONS.contains(&uid) || uid.starts_with("line:") {
+    if uid.starts_with(LOGGED_LINE) {
+        return Does::StartsLine;
+    }
+    if ACTIONS.contains(&uid) {
         return Does::Acts;
     }
     Does::StartsItem
@@ -83,7 +89,7 @@ fn item_of(store: &Store, row: &Value, typed: &str) -> Value {
         Does::Nothing => json!({ "title": title, "subtitle": meta, "valid": false }),
         Does::Completes(line) => json!({ "title": title, "subtitle": meta, "valid": false, "autocomplete": line }),
         Does::OpensPanel(line) => with(shown(&joined([meta, "↩ in the panel"])), opening(&line)),
-        Does::Acts => with(shown(meta), acting(uid, typed)),
+        Does::Acts | Does::StartsLine => with(shown(meta), acting(uid, typed)),
         Does::StartsItem => with(shown(&joined([meta, &start_hint(store, typed)])), acting(uid, typed)),
     }
 }
@@ -106,6 +112,7 @@ pub fn acted(store: &mut Store, arg: &str, today: NaiveDate) -> Result<String, S
     let spot = match does(uid, typed) {
         Does::Acts => Spot { typed, selected: uid, view: "", back: "" },
         Does::StartsItem => Spot { typed: "", selected: "start", view: &view, back: typed },
+        Does::StartsLine => Spot { typed: "", selected: "start", view: uid, back: typed },
         _ => return Err(format!("{uid} is not something to act on")),
     };
     panel::enter(store, &spot, today).map(|action| panel::said(&action))
@@ -124,7 +131,7 @@ mod tests {
         let mut journal = journal(&[]);
         journal.dir = dir.clone();
         let items = vec![task("pass", &["admin"], "2026-11-20")];
-        Store { dir: dir.clone(), items, journal, now: at("15:00"), starts: Duration::zero(), aliases: Default::default(), reminders: crate::remind::Reminders::empty(&dir), power: Default::default(), budgets: Vec::new(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir: dir.clone(), items, journal, now: at("15:00"), starts: Duration::zero(), aliases: Default::default(), reminders: crate::remind::Reminders::empty(&dir), power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
     }
 
     fn today() -> NaiveDate {
@@ -180,6 +187,12 @@ mod tests {
         assert_eq!(acted(&mut store, "capture\tbuy felt #home", today()), Ok("Captured task “buy felt” in #home".to_string()), "capture should save the item and say so");
         assert_eq!(acted(&mut store, "pass\ttask pass -10m", today()), Ok("task pass from 14:50".to_string()), "an item should start ten minutes back");
         assert_eq!(acted(&mut store, "remind\t+15 tea", today()), Ok("Reminder set for 15:15: tea".to_string()), "a time first should set a reminder");
+        let before = store.now - chrono::Duration::hours(3);
+        store.journal.record(before, crate::journal::Target::Line("mail #work".into()), before);
+        store.journal.record(before + chrono::Duration::minutes(30), crate::journal::Target::Stop, before);
+        let resume = titled(&listed(&store, "mail -5m", today()), "Resume: mail #work");
+        assert_eq!(resume["variables"]["action"].as_str(), Some("act"), "a line logged before should be resumed from Alfred's line at once, without its menu");
+        assert_eq!(acted(&mut store, "line:mail #work\tmail -5m", today()), Ok("mail #work from 14:55".to_string()), "↩ on it should start the line, at the time typed");
         assert!(acted(&mut store, "put:#admin\t#", today()).is_err() && acted(&mut store, "capture", today()).is_err(), "what cannot be acted on should be refused");
     }
 

@@ -25,7 +25,7 @@ rust/ ariadne    ui <verb> …   → JSON for the panel
                  add, list, clock, remind, budget, … → terminal CLI
    │
    ▼
-data folder      items.edn  journal.edn  budgets.edn  reminders.edn  undo.edn  export/
+data folder      items.edn  journal.edn  budgets.edn  resume.edn  reminders.edn  undo.edn  export/
 ```
 
 **Panel protocol.** Each key the panel handles runs `ariadne ui <verb> <typed> <selected> <view> <back>`. The verbs are:
@@ -61,13 +61,13 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 | Entry and CLI | `main.rs` |
 | Storage | `store.rs` (folder, open/save, migration from `~/areas`), `edn.rs`, `item.rs` |
 | Items | `capture.rs` (capture syntax), `search.rs`, `edit.rs` (edit line, bulk patch), `project.rs` |
-| Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `panel/next.rs` (the view of what waits), `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
+| Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `panel/next.rs` (the view of what waits), `panel/resume.rs` (the Resume rows and a line's menu), `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
 | Keys | `keys.rs`: the keys the configuration sets, spelled into the hints and the help |
 | Help | `guide.rs`: the `?` view. It is the source of truth for the help text: each `Topic` is a row (title and one line) and the article that ↩ opens (paragraphs and examples), drawn by `html.rs` |
 | Views | `charts.rs` (stats), `html.rs` (board, timeline), `glance.rs` |
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
 | Clock | `journal.rs` (transitions → blocks), `clock.rs` (start, stop, totals, tally import), `timewords.rs` (a time at either end of a line), `days.rs` (day start, windows), `gaps.rs` (unclaimed time, splits), `amend.rs` (block edits), `retag.rs`, `undo.rs`, `aliases.rs` |
-| Around the clock | `split.rs` (work against everything else), `budget.rs`, `nudge.rs`, `bar.rs` (SwiftBar), `remind.rs` + `repeats.rs` (reminders, launchd agents) |
+| Around the clock | `split.rs` (work against everything else), `budget.rs`, `resume.rs` (which free lines are offered again), `nudge.rs`, `bar.rs` (SwiftBar), `remind.rs` + `repeats.rs` (reminders, launchd agents) |
 | OS boundary | `system.rs` |
 
 ## Data model

@@ -224,17 +224,6 @@ impl Journal {
         let earlier = self.transitions.iter().rev().filter(|change| change.at <= now && !change.target.is_stop());
         earlier.skip_while(|change| change.target.same(&last.target)).next()
     }
-
-    pub fn lines_since(&self, since: NaiveDateTime) -> Vec<&Transition> {
-        let mut seen: Vec<&Transition> = Vec::new();
-        for change in self.transitions.iter().rev().filter(|change| change.at >= since) {
-            let is_new_line = matches!(change.target, Target::Line(_)) && !seen.iter().any(|known| known.target.same(&change.target));
-            if is_new_line {
-                seen.push(change);
-            }
-        }
-        seen
-    }
 }
 
 pub fn spent(blocks: &[Block], now: NaiveDateTime) -> Duration {
@@ -331,13 +320,6 @@ mod tests {
         let journal = journal(&[("09:00", line("mail")), ("09:30", item("tap")), ("10:00", Target::Stop), ("10:10", item("tap"))]);
         assert_eq!(journal.previous_task(at("11:00")).map(|change| change.target.clone()), Some(line("mail")), "previous_task should skip stops and the current task");
         assert_eq!(journal.last_task(at("09:45")).map(|change| change.target.clone()), Some(item("tap")), "last_task should be the latest start");
-    }
-
-    #[test]
-    fn lists_free_lines_newest_first_once_each() {
-        let journal = journal(&[("09:00", line("mail")), ("09:30", item("tap")), ("10:00", line("call")), ("10:30", line("Mail"))]);
-        let lines: Vec<Target> = journal.lines_since(at("00:00")).into_iter().map(|change| change.target.clone()).collect();
-        assert_eq!(lines, [line("Mail"), line("call")], "lines_since should list each line once, as last spelled");
     }
 
     #[test]
