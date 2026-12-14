@@ -13,7 +13,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 ## Search
 
-4. **Default list:** with nothing typed, today's open picks come first, then suggestions with their reason ("carried over from …", "due in 2 d", "oldest in #home"). The bottom right says "N found · Today and suggested".
+4. **Default list:** with nothing typed, the list holds today's open picks and, under them, one row "Next: N waiting" whose second line names the first suggestion and its reason. The bottom right says "N found · Today". `+sug` lists the suggestions with their reasons ("carried over from …", "due in 2 d", "oldest in #home").
 5. **Filtering:** each keystroke narrows the list.
    - `#home` shows open items in that area; `#home #work` shows either.
    - `#w` shows items of every area starting with w (`#work`, `#week`, …); a ⌘⇧↩ export of that list has one section per such area.
@@ -21,6 +21,9 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
    - `+all` shows every open item, `+today` today's picks including finished ones, `+sug` suggestions only, `+dropped` dropped items, `+done` finished items newest first.
    - `zzz +all` shows "Nothing here".
 4a. **Second hotkey:** give the second panel hotkey a key and press it. The line is empty with the cursor in it, `#w` is shown at the right end of the line, and the list holds only areas starting with w. Type `Buy stamps`: the Capture row says "new task in #work" (or your alias), and ↩ saves it there. `mail 14:30` offers to start "mail #w" from 14:30. `undo`, `glance` and `+15 tea` behave as without the filter. Opened with `ari` or the first hotkey, nothing is shown at the right and nothing is narrowed.
+4b. **Next hotkey:** give the fourth hotkey, the one noted "Opens Ariadne in next", a key and press it. The panel opens with the suggestions listed, the line empty with a hint that starts "↩ starts the clock", "N waiting · Next" at the bottom right and the overview in the pane. Type `#home`: the list narrows. ⌃[: the list, with `#home` in the line. If the panel opens on the usual list instead, the hotkey's variable is not reaching the panel: note it.
+4c. **Next, its keys:** in the list, ↩ on "Next: N waiting" opens the same view. ⌘K on the first row: the bottom left says "Dropped: … · +dropped lists it", the row is gone and the view is still Next. ⌘T on the next row: it leaves too, and the list shows it as today's pick afterwards. ⌘↩ on a row opens its menu, and ⌃[ returns to Next. ↩ on a row: the panel closes and the notification says "… from HH:MM". Reopen with `ari`: that item is the running row and on today's list. Type `next steps`: no view row leads the list and the Capture row offers "next steps" as a new task. Restore what you dropped from `+dropped`.
+4d. **⌘K in the list:** select an item you can spare and press ⌘K: it is dropped and the line stays as typed. If ⌘K does nothing at all, Alfred keeps that key for itself: note it.
 5a. **Bare symbols:** `#` lists every area ("N open · N today") and then every open item; `#w` only the areas starting with w and their items; ↩ on an area row completes it in the line. `#w` ⇥ extends the line to the first area listed, and to the selected one after ↓; no tab is left in the line. A word from an item, then ⇥: the line becomes that item's text; after ↓ it becomes the selected item's. `#zzz` ⇥: the bottom line says "Nothing to extend “#zzz” to". ⌃I does all of this too: if ⇥ does nothing at all and ⌃I works, Alfred is not passing ⇥ to the panel. A tag used only on the clock is listed under `#` as "nothing open". `^` lists every project with its progress, then the items inside projects. `!` lists the three kinds, `+` the four lists.
 6. **Selection:** ↑ ↓ move through the list while the cursor stays in the search line. The top of the right pane follows: text, areas, due date, status, and the keys for that row. ↑ on the first row selects the last one, and ↓ there returns to the first.
 7. **Launch with a filter:** close, then `ari #home` ↩. The line is pre-filled and the list filtered.
@@ -32,7 +35,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 9a. **Line keys:** type a word that some items share, then more words, and press ⌘↩ with an item selected: the line is captured, not the item's menu opened. Type `coffee -20m`: the first row is "Start the clock: coffee" with "from HH:MM" and there is no Capture row. Type `tea` and press ⌥↩ with any row selected: the panel closes and the notification says "tea from HH:MM". If ⌥↩ puts a line break in the field or opens the ⌘⇧↩ menu instead, note it. ⌥↩ on an empty line shows a red "Type what you were doing before the time". In an item's menu both keys do nothing.
 10. From Alfred's normal line type `ari Loose thought`: Alfred's own list shows "Capture: Loose thought", "Start the clock: Loose thought" and, last, "Open Ariadne". ↩ on Capture: Alfred closes and a notification says "Captured task …"; `ari #inbox` then shows it.
 10b. `ari` and a word from an existing item, then `-10m`: the item's row says "↩ start the clock from HH:MM"; ↩ starts it and the notification says so. `ari #` lists the areas and ↩ (or Tab) on one completes the line. `ari glance` ↩ opens the panel on the glance row. ⌘↩ on any row opens the panel with the line as typed.
-10c. `ari` and ↩ with nothing typed opens the panel; the suggestions listed under "Open Ariadne" match the panel's own list.
+10c. `ari` and ↩ with nothing typed opens the panel; the rows listed under "Open Ariadne" match the panel's own list, today's picks and "Next: N waiting". ↩ on that row opens the panel with `next` in the line, and a second ↩ opens the view.
 
 ## Item menu (↩)
 
@@ -46,7 +49,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 ## Menu for everything listed (⌘⇧↩)
 
-16. Type `#home`, ⌘⇧↩. Entries carry counts: "Put on today's list: N items", "Mark done: N items", "Drop: N items", then Edit all…, Copy their text, PDF, Markdown, Org, and Board / Timeline / Stats of these. If ⌘⇧↩ opens one item's menu, try ⌘⇧↩ and note it.
+16. Type `#home`, ⌘⇧↩. Entries carry counts: "Put on today's list: N items", "Mark done: N items", "Drop: N items", then Edit all…, Copy their text, PDF, Markdown, Org, and Board / Timeline / Stats / Next of these. If ⌘⇧↩ opens one item's menu, try ⌘⇧↩ and note it.
 17. ↩ on "Put on today's list". Bottom left reports the count; every `#home` row shows "today"; the right pane's "on today's list" number and the `#home` line follow.
 18. ⌘⇧↩, "Take off today's list": back to before.
 19. ⌘⇧↩, "PDF overview for the tablet": a PDF opens with only the `home` section, a box per task, a triangle per project, a dash per idea. It is in `<data folder>/export/`.

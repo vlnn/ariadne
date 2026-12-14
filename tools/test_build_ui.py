@@ -38,6 +38,7 @@ def test_the_list_wraps_from_its_first_row_to_its_last(bundle):
         ("⌘D", "done"),
         ("⌘T", "today"),
         ("⌘E", "edit"),
+        ("⌘K", "drop"),
     ],
 )
 def test_a_key_acts_without_a_menu(bundle, key, verb):
@@ -46,6 +47,11 @@ def test_a_key_acts_without_a_menu(bundle, key, verb):
     assert script["args"] == ["ui", verb, *SPOT], f"{key} should run {verb} with the line, the row, the view and the way back"
     assert script["async"] is True, f"{key} should not block the panel"
 
+
+
+def test_the_helper_is_told_which_view_a_hotkey_opens(bundle):
+    settings = read(bundle, "ui.json")["variablesconfig"]
+    assert settings["starts_in"] == {"src": "variable", "scriptenv": True, "default": ""}, "starts_in should reach the helper, and be empty for the other ways in"
 
 
 def header_parts(bundle):

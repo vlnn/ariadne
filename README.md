@@ -8,7 +8,7 @@ A task list and a time tracker in one Alfred 6 panel, over plain files you can e
 
 - **Items:** tasks, ideas and projects, tagged by area (`#home`, `#work`), picked for today, due on a date.
 - **Clock:** time is logged by switching. Starting one thing ends the last, so there is no timer to forget.
-- **Views:** a board, a timeline, stats, and the glance, which draws where a day, week or month went.
+- **Views:** a board, a timeline, stats, the glance, which draws where a day, week or month went, and next, which lists what waits to be taken up.
 - **Around it:** budgets, reminders, nudges and a SwiftBar menu bar item.
 
 ## Why
@@ -22,7 +22,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 ## Where
 
 - **Runs on:** macOS with Alfred 6 and the Powerpack. The helper is written in Rust and builds on first launch, so `cargo` must be installed.
-- **Install:** get `Ariadne-<version>.alfredworkflow` from the releases (or `make package`) and open it. Type `ari` ↩; the first launch takes about a minute. Give the three hotkeys a key, since Alfred clears hotkeys on import.
+- **Install:** get `Ariadne-<version>.alfredworkflow` from the releases (or `make package`) and open it. Type `ari` ↩; the first launch takes about a minute. Give the four hotkeys a key, since Alfred clears hotkeys on import.
 - **Data:** `~/ariadne/` by default. You can change it under **Data folder** in the workflow configuration.
 - **Help:** type `?` in the panel.
 

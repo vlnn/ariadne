@@ -57,7 +57,7 @@ const USAGE: &str = "usage:
   ariadne import-tally <path/to/tally.db>
   ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
   ariadne bar <plugin>|install     the SwiftBar menu; or write the plugin into SwiftBar's folder
-search: words, #area, !idea, !project, +today, +all, +sug, +done, +dropped; empty lists today and suggestions";
+search: words, #area, !idea, !project, +today, +all, +sug, +done, +dropped; empty lists today's picks";
 
 fn pinned_now() -> Option<NaiveDateTime> {
     let moment = env::var("ARIADNE_NOW").ok().and_then(|text| journal::parse_moment(&text));
@@ -192,6 +192,20 @@ fn typed_line(args: &[String]) -> Option<&str> {
     }
 }
 
+// set by the hotkey that opens the panel in a view of its own
+fn first_view() -> Option<String> {
+    env::var("starts_in").ok().map(|view| view.trim().to_string()).filter(|view| !view.is_empty())
+}
+
+fn first_shown(store: &Store, verb: &str, typed: &str, today: NaiveDate) -> Result<Value, String> {
+    match (first_view(), verb) {
+        (Some(view), "start") => panel::start_in(store, &view, today),
+        (Some(view), _) => panel::opened_in(store, &view, today),
+        (None, "start") => Ok(panel::start(store, typed, today)),
+        (None, _) => Ok(panel::opened(store, typed, today)),
+    }
+}
+
 fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
     let mut store = opened()?;
     store.scope = env::var("scope").unwrap_or_default().trim().to_string();
@@ -200,9 +214,9 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
     match verb {
         "start" => {
             gaps::warm(&store.power);
-            Ok(panel::start(&store, spot.typed, today))
+            first_shown(&store, verb, spot.typed, today)
         }
-        "opened" => Ok(panel::opened(&store, spot.typed, today)),
+        "opened" => first_shown(&store, verb, spot.typed, today),
         "typed" => panel::edited(&mut store, &spot, today),
         "enter" => panel::enter(&mut store, &spot, today),
         "tab" => panel::tab(&store, &spot, today),

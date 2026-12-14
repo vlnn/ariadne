@@ -1,6 +1,6 @@
 use crate::capture::{self, Draft};
 use crate::item::{Item, Status};
-use crate::view::{rows, suggestions, Query, Row, Scope};
+use crate::view::{rows, Query, Row, Scope};
 use chrono::NaiveDate;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,7 +43,6 @@ fn plain(item: &Item) -> Row<'_> {
 fn home(items: &[Item], today: NaiveDate) -> Vec<Row<'_>> {
     let mut picked = rows(items, &Scope::Today, &Query::default(), today);
     picked.retain(|row| row.item.is_open());
-    picked.extend(suggestions(items, today));
     picked
 }
 
@@ -63,13 +62,17 @@ fn scoped<'a>(items: &'a [Item], scope: Scope, search: &Search, today: NaiveDate
 
 pub fn found<'a>(items: &'a [Item], search: &Search, today: NaiveDate) -> Vec<Row<'a>> {
     match search.flag {
-        None if search.query.is_empty() => home(items, today),
+        None if lists_the_picks(search) => home(items, today),
         None | Some(Flag::All) => scoped(items, Scope::All, search, today),
         Some(Flag::Today) => scoped(items, Scope::Today, search, today),
         Some(Flag::Suggested) => scoped(items, Scope::Suggested, search, today),
         Some(Flag::Done) => finished(items).into_iter().filter(|row| search.query.matches(row.item)).collect(),
         Some(Flag::Dropped) => dropped(items).into_iter().filter(|row| search.query.matches(row.item)).collect(),
     }
+}
+
+pub fn lists_the_picks(search: &Search) -> bool {
+    search.flag.is_none() && search.query.is_empty()
 }
 
 pub fn widened(search: Search) -> Search {
@@ -83,7 +86,7 @@ pub fn draft(search: &Search, today: NaiveDate) -> Option<Draft> {
 
 pub fn describe(search: &Search) -> String {
     let flag = match search.flag {
-        None if search.query.is_empty() => "Today and suggested",
+        None if lists_the_picks(search) => "Today",
         None | Some(Flag::All) => "Open",
         Some(Flag::Today) => "Today",
         Some(Flag::Suggested) => "Suggested",
@@ -135,8 +138,8 @@ mod tests {
     #[test]
     fn finds_by_flag_and_words() {
         for (text, expected) in [
-            ("", vec!["picked", "overdue", "tap"]),
-            ("  ", vec!["picked", "overdue", "tap"]),
+            ("", vec!["picked"]),
+            ("  ", vec!["picked"]),
             ("task", vec!["overdue", "picked", "tap", "idea"]),
             ("#home", vec!["tap", "idea"]),
             ("#h", vec!["tap", "idea"]),
@@ -169,7 +172,7 @@ mod tests {
 
     #[test]
     fn describes_what_is_listed() {
-        for (text, expected) in [("", "Today and suggested"), ("#home tap", "Open · #home tap"), ("+done", "Done"), ("+today x", "Today · x")] {
+        for (text, expected) in [("", "Today"), ("#home tap", "Open · #home tap"), ("+done", "Done"), ("+today x", "Today · x")] {
             assert_eq!(describe(&parse(text, &sample())), expected, "describe should name the list for {text:?}");
         }
     }
