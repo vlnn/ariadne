@@ -38,6 +38,11 @@
       "scriptenv": true,
       "default": ""
     },
+    "starts_in": {
+      "src": "variable",
+      "scriptenv": true,
+      "default": ""
+    },
     "ariadne_dir": {
       "src": "variable",
       "scriptenv": true
@@ -323,6 +328,37 @@
               "args": [
                 "ui",
                 "edit",
+                "{value:query.text}",
+                "{value:items.selected.uid}",
+                "{var:view}",
+                "{var:back}"
+              ],
+              "async": true
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘K",
+          "action": [
+            {
+              "type": "json",
+              "src": {
+                "update": {
+                  "ids": {
+                    "notice": {
+                      "text": "Working…",
+                      "colour": "secondaryLabelColor"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "script",
+              "src": "scripts/ariadne",
+              "args": [
+                "ui",
+                "drop",
                 "{value:query.text}",
                 "{value:items.selected.uid}",
                 "{var:view}",

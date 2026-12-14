@@ -9,7 +9,7 @@ ACROSS = {"position": "centre", "stretch": "horizontal"}
 SELECTED_BACKGROUND, SELECTED_TEXT = "alfredSelectedResultBackgroundColor", "alfredSelectedResultTextColor"
 SETTING = {"src": "variable", "scriptenv": True}
 LINE_KEYS = {"⌘↩": "capture", "⌥↩": "start-line"}
-ITEM_KEYS = {"⌘D": "done", "⌘T": "today", "⌘E": "edit"}
+ITEM_KEYS = {"⌘D": "done", "⌘T": "today", "⌘E": "edit", "⌘K": "drop"}
 
 
 def dump(path, value):
@@ -177,7 +177,7 @@ def window():
         "log": {"level": "warning", "internal": True},
         "pulse": {"src": "scripts/ariadne", "args": ["ui", "tick", "{var:view}", "{var:drawn}", "{var:line}"], "interval": 30, "intervalmode": "delay"},
         "variablesconfig": {
-            "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "scope": {**SETTING, "default": ""},
+            "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "scope": {**SETTING, "default": ""}, "starts_in": {**SETTING, "default": ""},
             "ariadne_dir": SETTING, "day_starts": SETTING, "tag_aliases": SETTING, "work_areas": SETTING, "nudge_every": SETTING, "nudge_hours": SETTING, "nudge_weekends": SETTING,
             "unclaimed_ladder": SETTING, "unclaimed_sounds": SETTING, "swiftbar_plugins": SETTING, "keyword": SETTING, "pdf_font": SETTING, "pdf_page": SETTING, "pdf_command": SETTING,
         },

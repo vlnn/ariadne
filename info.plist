@@ -6,6 +6,19 @@
 	<string>me.vlnn.ariadne</string>
 	<key>connections</key>
 	<dict>
+		<key>17A629DC-DFF8-4DD7-8381-587A159BAE8C</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>C7953DA5-AF3C-4BFF-A31A-A7473091E264</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>376411FD-3F90-43A2-B629-58D6DEBF0A87</key>
 		<array>
 			<dict>
@@ -149,6 +162,19 @@
 			</dict>
 		</array>
 		<key>AB8806AB-2B04-4CB8-8A14-619ABAA27A61</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>C7953DA5-AF3C-4BFF-A31A-A7473091E264</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
@@ -619,6 +645,57 @@
 			<key>version</key>
 			<integer>2</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>action</key>
+				<integer>0</integer>
+				<key>argument</key>
+				<integer>0</integer>
+				<key>focusedappvariable</key>
+				<false/>
+				<key>focusedappvariablename</key>
+				<string></string>
+				<key>hotkey</key>
+				<integer>0</integer>
+				<key>hotmod</key>
+				<integer>0</integer>
+				<key>hotstring</key>
+				<string></string>
+				<key>leftcursor</key>
+				<false/>
+				<key>modsmode</key>
+				<integer>0</integer>
+				<key>relatedAppsMode</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.hotkey</string>
+			<key>uid</key>
+			<string>17A629DC-DFF8-4DD7-8381-587A159BAE8C</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argument</key>
+				<string></string>
+				<key>passthroughargument</key>
+				<false/>
+				<key>variables</key>
+				<dict>
+					<key>starts_in</key>
+					<string>next</string>
+				</dict>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.utility.argument</string>
+			<key>uid</key>
+			<string>C7953DA5-AF3C-4BFF-A31A-A7473091E264</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
 	</array>
 	<key>readme</key>
 	<string># Ariadne
@@ -631,7 +708,7 @@ A task list and a time tracker in one Alfred 6 panel, over plain files you can e
 
 - **Items:** tasks, ideas and projects, tagged by area (`#home`, `#work`), picked for today, due on a date.
 - **Clock:** time is logged by switching. Starting one thing ends the last, so there is no timer to forget.
-- **Views:** a board, a timeline, stats, and the glance, which draws where a day, week or month went.
+- **Views:** a board, a timeline, stats, the glance, which draws where a day, week or month went, and next, which lists what waits to be taken up.
 - **Around it:** budgets, reminders, nudges and a SwiftBar menu bar item.
 
 ## Why
@@ -645,7 +722,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 ## Where
 
 - **Runs on:** macOS with Alfred 6 and the Powerpack. The helper is written in Rust and builds on first launch, so `cargo` must be installed.
-- **Install:** get `Ariadne-&lt;version&gt;.alfredworkflow` from the releases (or `make package`) and open it. Type `ari` ↩; the first launch takes about a minute. Give the three hotkeys a key, since Alfred clears hotkeys on import.
+- **Install:** get `Ariadne-&lt;version&gt;.alfredworkflow` from the releases (or `make package`) and open it. Type `ari` ↩; the first launch takes about a minute. Give the four hotkeys a key, since Alfred clears hotkeys on import.
 - **Data:** `~/ariadne/` by default. You can change it under **Data folder** in the workflow configuration.
 - **Help:** type `?` in the panel.
 
@@ -665,6 +742,15 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<integer>800</integer>
 			<key>ypos</key>
 			<integer>500</integer>
+		</dict>
+		<key>17A629DC-DFF8-4DD7-8381-587A159BAE8C</key>
+		<dict>
+			<key>note</key>
+			<string>Opens Ariadne in next: what waits to be taken up</string>
+			<key>xpos</key>
+			<integer>80</integer>
+			<key>ypos</key>
+			<integer>380</integer>
 		</dict>
 		<key>376411FD-3F90-43A2-B629-58D6DEBF0A87</key>
 		<dict>
@@ -755,6 +841,13 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<integer>560</integer>
 			<key>ypos</key>
 			<integer>820</integer>
+		</dict>
+		<key>C7953DA5-AF3C-4BFF-A31A-A7473091E264</key>
+		<dict>
+			<key>xpos</key>
+			<integer>210</integer>
+			<key>ypos</key>
+			<integer>410</integer>
 		</dict>
 		<key>D599345C-916F-410D-9203-2A7F3A91E596</key>
 		<dict>

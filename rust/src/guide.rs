@@ -5,13 +5,14 @@ pub struct View {
     pub note: &'static str,
 }
 
-pub const VIEWS: [View; 6] = [
+pub const VIEWS: [View; 7] = [
     View { name: "help", glyph: "questionmark.circle", title: "Help", note: "the keys, the filters and the views, as rows" },
     View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
     View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items" },
     View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
     View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ↩ lists its blocks to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
+    View { name: "next", glyph: "arrow.right.circle", title: "Next", note: "what waits to be taken up: carried over, then due, then the oldest of each area · ↩ starts the clock at once · ⌘T today · ⌘D done · ⌘K drop" },
 ];
 
 pub struct Topic {
@@ -22,13 +23,13 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 29] = [
+pub const TOPICS: [Topic; 30] = [
     Topic {
         title: "Type to find items",
-        note: "every word must appear in the text · with nothing typed: today's picks, then suggestions",
+        note: "every word must appear in the text · with nothing typed: today's picks, then a row that counts what waits in next",
         article: &[
             "The line only searches: nothing changes until you press ↩. Every word you type must appear in an item's text, in any order, and each keystroke narrows the list.",
-            "With nothing typed, the list is today's open picks and then suggestions, each with its reason: items picked on an earlier day and not finished, items overdue or due within 3 days, and the oldest open item of every area that has nothing on today's list.",
+            "With nothing typed, the list is today's open picks. Under them one row, such as Next: 4 waiting, counts the suggestions and names the first; ↩ on it opens `next`, where they are listed with their reasons.",
             "Words combine with `#area`, `!idea`, `^project` and the `+` lists. The bottom right always says how many were found and in which list.",
         ],
         examples: &[
@@ -111,7 +112,8 @@ pub const TOPICS: [Topic; 29] = [
         article: &[
             "The five lists. `+today` is everything picked for today, finished ones included, so it shows what the day was meant to hold and how far it got. `+all` is every open item, `+sug` only the suggestions, `+done` what is finished, newest first.",
             "`+dropped` is what was dropped. A dropped item shows in no other list. Its menu starts with Restore, which opens it again, and ⌘⇧↩ restores everything listed.",
-            "A pick belongs to the day it was made. An item picked yesterday and not finished is not on today's `+today`: it leads the suggestions as “carried over from …” until you put it on the list again with ⌘T, `!today` or by starting its clock.",
+            "A pick belongs to the day it was made. An item picked yesterday and not finished is not on today's `+today`: it leads the suggestions as “carried over from …” until you put it on the list again with ⌘T, `!today` or by starting its clock, or until you finish or drop it.",
+            "The suggestions are not in the list with nothing typed. `+sug` lists them like any search, with ↩ for the menu; `next` is the same list with keys that act at once.",
             "A list combines with words, areas and kinds.",
         ],
         examples: &[
@@ -152,24 +154,41 @@ pub const TOPICS: [Topic; 29] = [
         ],
     },
     Topic {
-        title: "⌘D  ⌘T  ⌘E",
-        note: "on an item, in the list or in its menu, without going through the menu: done or reopen · on or off today's list · edit",
+        title: "⌘D  ⌘T  ⌘E  ⌘K",
+        note: "on an item, in the list or in its menu, without going through the menu: done or reopen · on or off today's list · edit · drop",
         article: &[
-            "Three menu entries have a key of their own. ⌘D marks the selected item done, or reopens a finished one. ⌘T puts it on today's list or takes it off. ⌘E opens it in Edit….",
-            "The keys work on the selected item in the list and inside its menu, and the line stays as it was, so several items can be handled one after another.",
+            "Four menu entries have a key of their own. ⌘D marks the selected item done, or reopens a finished one. ⌘T puts it on today's list or takes it off. ⌘E opens it in Edit…. ⌘K drops it; a dropped item is restored from its menu under `+dropped`.",
+            "The keys work on the selected item in the list, in stats, in `next` and inside its menu, and the line stays as it was, so several items can be handled one after another.",
             "On a row that is not an item, such as Capture or a view, the bottom line asks for an item and nothing changes.",
         ],
         examples: &[
             ("passport ⌘D", "“Done: Renew passport”"),
             ("+done passport ⌘D", "“Reopened: Renew passport”"),
             ("#home ⌘T", "puts the first #home item on today's list, and ⌘T again takes it off"),
+            ("passport ⌘K", "“Dropped: Renew passport · +dropped lists it”"),
+        ],
+    },
+    Topic {
+        title: "next",
+        note: "what waits to be taken up, with keys that act at once: ↩ starts the clock · ⌘T today · ⌘D done · ⌘K drop · the fourth hotkey opens the panel here",
+        article: &[
+            "`next` is for pulling the next thing to work on. It lists the suggestions, each with its reason: first the items picked on an earlier day and not finished, then the items overdue or due within 3 days, then the oldest open item of every area that has nothing on today's list. Ideas are never listed.",
+            "Here ↩ does not open a menu: it starts the clock on the selected item, puts it on today's list and closes the panel. ⌘T puts it on today's list without starting, ⌘D marks it done, ⌘K drops it and ⌘E edits it. After each of these the view stays open with what still waits, so a carried-over item is decided in one key: taken up again, finished or dropped.",
+            "⌘↩ opens the item's menu for everything else, such as Start the clock since a gap, and ⌃[ there leads back here. ⌘⇧↩ acts on everything listed. Words, `#area`, `!kind` and `^project` in the line narrow the list.",
+            "The fourth hotkey opens the panel in this view. Without it, type `next` and press ↩, or press ↩ on the row Next: N waiting that ends the list when nothing is typed. A filter is typed inside the view, since a line that begins with “next” and goes on is taken as a new item.",
+        ],
+        examples: &[
+            ("next ↩ ↩", "starts the clock on the first item that waits, and the panel closes"),
+            ("next ↩ ⌘K", "drops the first one, and the list moves up"),
+            ("next ↩ #work", "only what waits in the areas that start with work"),
+            ("next ↩ ⌘↩", "the menu of the first one; ⌃[ returns to next"),
         ],
     },
     Topic {
         title: "⌘⇧↩",
         note: "the same menu for everything listed, plus exports and the stats, board, timeline, glance and time of just those",
         article: &[
-            "⌘⇧↩ opens a menu for every item the search lists, inside the second hotkey's filter when the panel was opened with it. In stats, the board and the timeline it takes every open item the view shows. Its bulk actions carry counts: put on or take off today's list, mark done, reopen, drop. Then come Edit all…, Copy their text, the exports, and the views of exactly these items.",
+            "⌘⇧↩ opens a menu for every item the search lists, inside the second hotkey's filter when the panel was opened with it. In stats, the board and the timeline it takes every open item the view shows, and in `next` what waits there. Its bulk actions carry counts: put on or take off today's list, mark done, reopen, drop. Then come Edit all…, Copy their text, the exports, and the views of exactly these items.",
             "The exports are a PDF overview for the tablet, Markdown and Org, grouped by area and saved in the export folder inside the data folder. With a PDF send command set, the PDF is handed to that command and not opened.",
             "Search first, then act: the menu's heading says what is listed, and each row says how many items it would change before you press ↩.",
         ],
@@ -416,7 +435,7 @@ pub const TOPICS: [Topic; 29] = [
         title: "⌃[",
         note: "one step back from a menu, an edit, the help or a view · ← does the same · in the list ⌃[ closes the panel and ← does nothing · ⎋ always closes it",
         article: &[
-            "⌃[ goes one step back, and ← and ⌘. do the same, while → enters like ↩. The two arrows do not move the cursor in the line. One step back leads from a menu or an edit to where it was opened, the list or stats, with the line as it was, from a view to the menu that opened it, or else to the list with the view's filter kept in the line, and from a help article to the help.",
+            "⌃[ goes one step back, and ← and ⌘. do the same, while → enters like ↩. The two arrows do not move the cursor in the line. One step back leads from a menu or an edit to where it was opened, the list, stats or `next`, with the line as it was, from a view to the menu that opened it, or else to the list with the view's filter kept in the line, and from a help article to the help.",
             "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit or a retag returns to the time view. A project's tasks, opened from its menu, return to that menu while the line is as it was. In the list itself ⌃[ closes the panel, and ⎋ closes it from anywhere.",
         ],
         examples: &[
@@ -430,7 +449,7 @@ pub const TOPICS: [Topic; 29] = [
         article: &[
             "Type a view's name and it is a row; ↩ opens it. Inside a view the line filters what it shows, and ⌃[ returns to the list and keeps that filter.",
             "The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as Time: yesterday, and ↩ opens the view already filtered.",
-            "`stats` keeps the list and fills the pane with bars. `board` is a column per area. `timeline` has weeks across and areas down. `glance` draws where the time went, and `time` lists the clock's blocks.",
+            "`stats` keeps the list and fills the pane with bars. `board` is a column per area. `timeline` has weeks across and areas down. `glance` draws where the time went, and `time` lists the clock's blocks. `next` lists what waits to be taken up and has a topic of its own.",
             "`?` or `help` lists these lines. `? word` explains a word right in the list, above the usual rows. ↩ on a help line opens its article, like this one, and typing there searches the help again.",
         ],
         examples: &[
@@ -459,10 +478,12 @@ pub fn exact(typed: &str) -> Option<&'static View> {
     view_named(&asked(typed))
 }
 
-// "help word" explains the word in the list instead, so help takes no filter here
+// "help word" explains the word in the list instead, and a line that begins with "next" is more often a new item
+const TAKE_NO_FILTER: [&str; 2] = ["help", "next"];
+
 pub fn with_filter(typed: &str) -> Option<(&'static View, &str)> {
     let (first, rest) = typed.trim().split_once(char::is_whitespace)?;
-    let view = exact(first).filter(|view| view.name != "help")?;
+    let view = exact(first).filter(|view| !TAKE_NO_FILTER.contains(&view.name))?;
     Some((view, rest.trim_start()))
 }
 
@@ -510,7 +531,7 @@ mod tests {
 
     #[test]
     fn finds_a_view_by_its_whole_name() {
-        for (typed, expected) in [("stats", Some("stats")), (" Board ", Some("board")), ("?", Some("help")), ("help", Some("help")), ("sta", None), ("stats now", None), ("time", Some("time")), ("ribbon", Some("glance"))] {
+        for (typed, expected) in [("stats", Some("stats")), (" Board ", Some("board")), ("?", Some("help")), ("help", Some("help")), ("sta", None), ("stats now", None), ("time", Some("time")), ("ribbon", Some("glance")), ("next", Some("next")), ("nex", None)] {
             assert_eq!(exact(typed).map(|view| view.name), expected, "exact({typed:?}) should be {expected:?}");
         }
     }
@@ -523,6 +544,9 @@ mod tests {
             ("ribbon lastweek", Some(("glance", "lastweek"))),
             ("stats now", Some(("stats", "now"))),
             ("board #w", Some(("board", "#w"))),
+            ("next #w", None),
+            ("next steps for the parser", None),
+            ("next", None),
             ("time", None),
             ("time ", None),
             ("timer yesterday", None),
@@ -537,7 +561,7 @@ mod tests {
 
     #[test]
     fn offers_views_from_two_letters_on() {
-        for (typed, expected) in [("st", vec!["stats"]), ("ti", vec!["timeline", "time"]), ("gl", vec!["glance"]), ("s", vec![]), ("stats", vec![]), ("he", vec!["help"]), ("xyz", vec![])] {
+        for (typed, expected) in [("st", vec!["stats"]), ("ti", vec!["timeline", "time"]), ("gl", vec!["glance"]), ("s", vec![]), ("stats", vec![]), ("he", vec!["help"]), ("ne", vec!["next"]), ("next", vec![]), ("xyz", vec![])] {
             assert_eq!(names(rough(typed)), expected, "rough({typed:?}) should offer {expected:?}");
         }
     }

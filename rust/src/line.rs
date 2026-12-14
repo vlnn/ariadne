@@ -140,7 +140,9 @@ mod tests {
         let list = listed(&store("empty"), "", today());
         let first = &list["items"][0];
         assert_eq!((first["title"].as_str(), first["arg"].as_str(), first["variables"]["action"].as_str()), (Some("Open Ariadne"), Some(""), Some("panel")), "ari and ↩ should open the panel");
-        assert!(list["items"].as_array().unwrap().len() > 1, "the suggestions should follow, as in the panel");
+        let waiting = titled(&list, "Next: 1 waiting");
+        assert_eq!((waiting["arg"].as_str(), waiting["variables"]["action"].as_str()), (Some("next"), Some("panel")), "what waits should follow as one row that opens next in the panel");
+        assert_eq!(list["items"].as_array().unwrap().len(), 2, "the suggestions themselves should stay in next");
     }
 
     #[test]

@@ -40,6 +40,8 @@ data folder      items.edn  journal.edn  budgets.edn  reminders.edn  undo.edn  e
 | `tick` | every half minute, to refresh |
 | `earlier` / `later` | ⌥↑ / ⌥↓ |
 
+A hotkey can open the panel in a view instead of the list: it sets the workflow variable `starts_in` to the view's name, and `start` then draws that view. The fourth hotkey sets it to `next`.
+
 The answer is a JSON update of the panel's element ids. `view` and `back` are workflow variables that hold where the user is and the search to return to. ⇧↩ is caught through the search field's line break.
 
 **Outside the panel.** The workflow's other scripts are the entry points that run without the panel:
@@ -59,7 +61,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 | Entry and CLI | `main.rs` |
 | Storage | `store.rs` (folder, open/save, migration from `~/areas`), `edn.rs`, `item.rs` |
 | Items | `capture.rs` (capture syntax), `search.rs`, `edit.rs` (edit line, bulk patch), `project.rs` |
-| Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
+| Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `panel/next.rs` (the view of what waits), `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
 | Help | `guide.rs`: the `?` view. It is the source of truth for the help text: each `Topic` is a row (title and one line) and the article that ↩ opens (paragraphs and examples), drawn by `html.rs` |
 | Views | `charts.rs` (stats), `html.rs` (board, timeline), `glance.rs` |
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
@@ -83,11 +85,12 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
   |---|---|
   | `wrapper.rs` | the shell wrapper, using a stand-in for cargo |
   | `leave.rs` | going back with ⌃[ |
+  | `next.rs` | opening the panel in `next` through `starts_in` |
   | `clock.rs` | the clock and the tally import, which is skipped without `sqlite3` |
   | `remind.rs` | setting and firing reminders against a scratch home folder |
 
 - `ARIADNE_NOW` / `ARIADNE_TODAY` pin the clock, and `ariadne_system=off` disables OS calls outside tests.
-- `pytest tools` tests the release tools.
+- `pytest tools` tests the release tools, the generated panel and the hotkeys' wiring in `info.plist`.
 - [testing.md](testing.md) is the manual checklist for what only Alfred can show.
 
 ## Build and release

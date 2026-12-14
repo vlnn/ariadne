@@ -30,10 +30,10 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | Key | Does |
 |---|---|
 | ↑ ↓ | move through the list; ↑ on the first row goes to the last |
-| ↩ or → | menu for the selected row; in a menu, do the selected entry |
+| ↩ or → | menu for the selected row; in a menu, do the selected entry; in `next`, start the clock on the selected item |
 | ⌘↩ | capture the line as a new item, whatever row is selected |
 | ⌥↩ | start the clock on the line, whatever row is selected |
-| ⌘D ⌘T ⌘E | on an item: mark done or reopen, put on or take off today's list, edit |
+| ⌘D ⌘T ⌘E ⌘K | on an item: mark done or reopen, put on or take off today's list, edit, drop |
 | ⌘⇧↩ | menu for everything listed |
 | ← | one step back, like ⌃[; in the list it does nothing. ← and → do not move the cursor in the line |
 | ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to where it was opened |
@@ -48,11 +48,13 @@ In a menu the first entry is the usual choice, so ↩ ↩ does the common thing.
 
 ## 2. Finding items
 
-The line only searches; it never changes anything until you press ↩. With nothing typed, the list shows today's open picks first, then suggestions:
+The line only searches; it never changes anything until you press ↩. With nothing typed, the list shows today's open picks. Under them one row, **Next: N waiting**, counts the suggestions and names the first, and ↩ on it opens `next` (chapter 11). The suggestions are:
 
 - items picked on an earlier day and not finished
 - items that are overdue or due within 3 days
 - the oldest open item of each area that has nothing on today's list
+
+`+sug` lists them in the search, where ↩ opens an item's menu as usual.
 
 | Type | Lists |
 |---|---|
@@ -97,7 +99,7 @@ A line that starts with a time is read as a reminder (chapter 14), so it cannot 
 3. **Mark done**, or **Reopen** if it is finished
 4. **Drop**, or **Restore** on a dropped item. A dropped item shows only under `+dropped`
 5. **Its tasks…** (projects only)
-   - then **Stats / Board / Timeline / Glance / Time of its tasks** (projects only): the view, filtered to the project. ⌃[ from Its tasks… returns to this menu
+   - then **Stats / Board / Timeline / Glance / Time / Next of its tasks** (projects only): the view, filtered to the project. ⌃[ from Its tasks… returns to this menu
 6. **Edit…** (chapter 6)
 7. **Copy its text**
 8. **Everything listed…**, which opens the ⌘⇧↩ menu
@@ -108,19 +110,19 @@ While the menu is open, the right pane shows the item's time today, this week an
 
 **Example:** `passport` ↩, then type `do`, then ↩ marks "Renew passport" done. Typing `do` narrowed the menu to "Mark done".
 
-Three entries have a key of their own, which works on the selected item in the list and inside its menu: ⌘D for done or reopen, ⌘T for today's list, ⌘E for Edit…. On a row that is not an item, such as Capture or a view, the bottom line asks for an item and nothing changes. So `passport` ⌘D does the same as the example above.
+Four entries have a key of their own, which works on the selected item in the list, in `stats`, in `next` and inside its menu: ⌘D for done or reopen, ⌘T for today's list, ⌘E for Edit…, ⌘K for Drop. On a row that is not an item, such as Capture or a view, the bottom line asks for an item and nothing changes. So `passport` ⌘D does the same as the example above.
 
-> Help: `↩ on an item`, `⌘D  ⌘T  ⌘E`
+> Help: `↩ on an item`, `⌘D  ⌘T  ⌘E  ⌘K`
 
 ## 5. Acting on everything listed
 
-⌘⇧↩ opens a menu for every item the search lists. In `stats`, `board` and `timeline` it takes every open item the view shows. On a line that lists no items, such as `budget` or `undo`, the bottom line says so. It has:
+⌘⇧↩ opens a menu for every item the search lists. In `stats`, `board` and `timeline` it takes every open item the view shows, and in `next` what waits there. On a line that lists no items, such as `budget` or `undo`, the bottom line says so. It has:
 
 - **bulk actions with counts:** put on or take off today's list, mark done, reopen, drop, and restore for `+dropped`
 - **Edit all…** (chapter 6)
 - **Copy their text**
 - **exports:** PDF overview for the tablet, Markdown export, Org export
-- **views of exactly these items:** Stats, Board, Timeline, Glance and Time of these
+- **views of exactly these items:** Stats, Board, Timeline, Glance, Time and Next of these
 
 Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send command** is set, Ariadne runs that command with the PDF's path instead of opening the file.
 
@@ -166,7 +168,7 @@ An **area** is a tag that never finishes, and everything is grouped by area. A *
 
 Time is logged by switching. Starting anything ends whatever was running.
 
-- **On an item:** ↩ ↩, because "Start the clock" is the first menu entry. Starting also puts the item on today's list. Marking the running item done or dropping it stops the clock.
+- **On an item:** ↩ ↩, because "Start the clock" is the first menu entry. In `next` (chapter 11) one ↩ is enough. Starting also puts the item on today's list. Marking the running item done or dropping it stops the clock.
 - **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line logged in the last 30 days is offered as **Resume: coffee**. `#tags` on a free line count as areas. ⌥↩ starts the clock on the line from any row.
 - **In the past:** put a time or a span at the end of the line, for example `mail 14:30`, `coffee -20m` or `-1h30m lunch`. Such a line is not offered as a new item, so with no matching item ↩ starts the clock. A time that has not happened yet is refused.
 - **Stop:** with nothing typed, the running task is the first row, and ↩ stops it. The task before it is the second row, so switching back takes two keys. There is also a stop hotkey.
@@ -217,24 +219,39 @@ Type a view's name and it shows up as a row; ↩ opens it. Inside a view, the li
 
 The command words are offered the same way from their first two letters: `bu` offers `budget`, `un` `undo`, `nu` `nudges` and `ba` `bar`, and ↩ or ⇥ on the offer completes the word.
 
-The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as **Time: yesterday**, and ↩ opens the view already filtered. This works from Alfred's own line too: `ari glance week` ↩ opens the panel on that row. `help word` is the exception, since it explains the word in the list.
+The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as **Time: yesterday**, and ↩ opens the view already filtered. This works from Alfred's own line too: `ari glance week` ↩ opens the panel on that row. `help word` is the exception, since it explains the word in the list. `next` takes no filter this way either: a line that begins with "next" and goes on, such as `next steps for the parser`, is more often a new item, so the filter is typed inside the view.
 
 A new item or a free line whose first word is a view's name, such as `board meeting notes`, therefore has the view as its first row. Capture and Start are still the last rows, and ⌘↩ or ⌥↩ reach them directly.
 
 | View | Shows |
 |---|---|
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
-| `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E return here, not to the list |
+| `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E ⌘K return here, not to the list |
 | `board` | one column per area with its open items; today's picks and overdue items are marked |
 | `timeline` | weeks across, areas down: what was done and what is due when. Each column is a whole week, and this week is named |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
+| `next` | what waits to be taken up: the suggestions with their reasons, and keys that act at once |
+
+**Next:** this view is for pulling the next thing to work on. It lists the suggestions of chapter 2 in their order: carried over, then due, then the oldest of each area. The keys act without a menu:
+
+| Key | In `next` |
+|---|---|
+| ↩ or → | start the clock on the selected item, put it on today's list and close the panel |
+| ⌘T | put it on today's list without starting |
+| ⌘D | mark it done |
+| ⌘K | drop it |
+| ⌘E | edit it |
+| ⌘↩ | open its menu, for anything else, such as starting the clock since a gap. ⌃[ there returns to `next` |
+| ⌘⇧↩ | the menu for everything that waits |
+
+After ⌘T, ⌘D, ⌘K and an edit the view stays open with what still waits, so an item carried over from an earlier day is decided in one key: taken up again, finished or dropped. Words, `#area`, `!kind` and `^project` in the line narrow the list. The fourth hotkey opens the panel in this view (chapter 16).
 
 **Help articles:** every help row that is not a view has an article: the row's line, a few paragraphs and examples to type. ↩ on the row opens it, from the help and from a `? word` row in the list. The line stays as it was, so ⌃[ returns to the same rows, and typing over an article searches again where it was opened.
 
-**Example:** `board` ↩, then `#w` shows only the areas that start with w. `board #w` ↩ gets there in one line. `? retag` ↩ opens the article on retagging blocks.
+**Example:** `board` ↩, then `#w` shows only the areas that start with w. `board #w` ↩ gets there in one line. `? retag` ↩ opens the article on retagging blocks. `next` ↩ ↩ starts the clock on the first item that waits; `next` ↩ ⌘K drops it instead.
 
-> Help: `stats, board, timeline, glance, time, help or ?`
+> Help: `stats, board, timeline, glance, time, help or ?`, `next`
 
 ## 12. The glance and the time view
 
@@ -321,10 +338,11 @@ Notifications come from Alfred, so only Alfred needs permission under System Set
 
 ⌘↩ on any row opens the panel with the line as typed.
 
-**Hotkeys:** you get three, and each needs a key the first time:
+**Hotkeys:** you get four, and each needs a key the first time:
 
 - open the panel
 - open it inside **Second hotkey's filter** (default `#w`): the line stays empty and the filter is shown at its right end, so typing cannot overwrite it. What you type is read as if the filter followed it, so the list is narrowed, new items land in that area and free lines carry the tag; a time at the end still counts. Reminders, budgets, views, `undo` and help are left as typed
+- open it in `next`, the view of what waits to be taken up (chapter 11)
 - stop the clock
 
 **Terminal:** `cd rust && cargo install --path .` installs the helper as `ariadne`:

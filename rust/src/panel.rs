@@ -24,6 +24,7 @@ use chrono::{Days, Duration, NaiveDate};
 use serde_json::{json, Map, Value};
 
 mod budgets;
+mod next;
 mod reminders;
 
 pub const CAPTURE: &str = "capture";
@@ -79,13 +80,13 @@ const VIEW_HINT: &str = "Filter with words, #area, !kind · ⌘⇧↩ actions fo
 const SAVE_KEYS: &str = "↩ save\n⌃[ cancel";
 const GONE: &str = "That item is not in the file any more";
 const QUIET: &str = "secondaryLabelColor";
-const SEARCH_KEYS: &str = "↩ menu · ⇥ into the line · ⌘D done · ⌘T today · ⌘E edit\n⌘⇧↩ actions for everything listed\n⎋ close";
+const SEARCH_KEYS: &str = "↩ menu · ⇥ into the line · ⌘E edit\n⌘D done · ⌘T today · ⌘K drop\n⌘⇧↩ actions for everything listed · ⎋ close";
 const ACT_KEYS: &str = "↩ do it\n⎋ close";
 const CLOCK: &str = "clock";
 const START_LINE: &str = "start-line";
 const LINE_KEYS: [&str; 2] = [CAPTURE, START_LINE];
-const ITEM_KEYS: [&str; 3] = ["done", "today", "edit"];
-const NO_ITEM: &str = "Select an item first: ⌘D, ⌘T and ⌘E act on an item";
+const ITEM_KEYS: [&str; 4] = ["done", "today", "edit", "drop"];
+const NO_ITEM: &str = "Select an item first: ⌘D, ⌘T, ⌘E and ⌘K act on an item";
 const RESUME: &str = "line:";
 const LINES_BACK_DAYS: i64 = 30;
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
@@ -105,7 +106,7 @@ const BLOCK_ITEM: &str = "block-item";
 const RESUME_KEYS: &str = "↩ start the clock, and the panel closes\n⌃[ back to the blocks";
 const NOT_A_LIST: &str = "⌘⇧↩ acts on the items listed, and this line lists none";
 const VIEW_ROW_KEYS: &str = "↩ open it\n⎋ close";
-const STATS_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘E edit\n⌘⇧↩ actions for everything listed\n⌃[ back to the list";
+const STATS_KEYS: &str = "↩ menu · ⌘D done · ⌘T today · ⌘K drop · ⌘E edit\n⌘⇧↩ actions for everything listed\n⌃[ back to the list";
 
 #[derive(Clone, Copy)]
 pub struct Spot<'a> {
@@ -471,7 +472,7 @@ fn status(text: &str, colour: &str) -> Value {
 
 fn empty_note(search: &Search) -> &'static str {
     match search.flag {
-        None if search.query.is_empty() => "Nothing for today and nothing to suggest. Type a line and press ↩ to capture it",
+        None if search.query.is_empty() => "Nothing picked for today and nothing waiting. Type a line and press ↩ to capture it",
         None => "No match. Add some plain words to capture this line as a new item",
         _ => "Nothing here",
     }
@@ -523,15 +524,22 @@ fn every_open_item(store: &Store, filter: &str) -> String {
     }
 }
 
+// stats and next keep their place: a menu or an edit opened there leads back there, with the view's filter
+fn list_view_behind(back: &str) -> Option<(&'static str, &str)> {
+    let ways = [(FROM_STATS, STATS_VIEW), (next::FROM, next::VIEW)];
+    ways.into_iter().find_map(|(way, view)| back.strip_prefix(way).map(|filter| (view, filter)))
+}
+
 fn everything_behind(store: &Store, back: &str) -> String {
-    match back.strip_prefix(FROM_STATS) {
-        Some(filter) => every_open_item(store, filter),
+    match list_view_behind(back) {
+        Some((next::VIEW, filter)) => next::everything(filter),
+        Some((_, filter)) => every_open_item(store, filter),
         None => listed_line(store, back),
     }
 }
 
 fn clock_line(back: &str) -> &str {
-    if back.starts_with(FROM_STATS) || back.starts_with(FROM_BLOCKS) {
+    if list_view_behind(back).is_some() || back.starts_with(FROM_BLOCKS) {
         ""
     } else {
         back
@@ -607,6 +615,9 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let listed_once = |row: &&Row| !shown.contains(&row.item.id.as_str()) && !(lists_projects && row.item.kind == Kind::Project);
     let fresh: Vec<Value> = found.iter().filter(listed_once).map(|row| item_row(store, row, today)).collect();
     rows.extend(with_a_task_to_add(store, fresh, &unscoped_line));
+    if search::lists_the_picks(&search) {
+        rows.extend(next::waiting_row(store, today));
+    }
     rows.extend(resume_rows(store, &search, &clocked));
     rows.extend(guide::rough(typed).into_iter().map(view_row));
     rows.extend(reminders::put_rows(typed));
@@ -1413,6 +1424,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
     match name {
         HELP_VIEW => Ok(help_ids(filter)),
         STATS_VIEW => Ok(stats_ids(store, filter, today)),
+        next::VIEW => Ok(next::ids(store, filter, today)),
         TIME_VIEW => Ok(time_ids(store, filter)),
         GLANCE_VIEW => Ok(glance_ids(store, filter)),
         "board" => Ok(board_ids(store, filter, today)),
@@ -1426,6 +1438,7 @@ fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Resul
     let hint = match name {
         HELP_VIEW => HELP_HINT,
         TIME_VIEW | GLANCE_VIEW => TIME_HINT,
+        next::VIEW => next::HINT,
         _ => VIEW_HINT,
     };
     ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
@@ -1577,6 +1590,19 @@ pub fn opened(store: &Store, typed: &str, today: NaiveDate) -> Value {
     search_view(store, typed, today, None)
 }
 
+// a hotkey can open the panel in a view: `asked` is the view's name, and a filter may follow it
+pub fn opened_in(store: &Store, asked: &str, today: NaiveDate) -> Result<Value, String> {
+    let (name, filter) = view_and_filter(asked);
+    open_view(store, name, filter, today)
+}
+
+pub fn start_in(store: &Store, asked: &str, today: NaiveDate) -> Result<Value, String> {
+    let mut action = opened_in(store, asked, today)?;
+    let hint = action["update"]["ids"]["query"]["placeholder"].take();
+    action["update"]["ids"]["query"] = json!({ "placeholder": hint });
+    Ok(action)
+}
+
 pub fn typed(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
     if spot.typed.contains('\t') {
         return tab(store, spot, today);
@@ -1647,6 +1673,7 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
     match spot.view {
         SEARCH_VIEW if command_rows(store, &typed).is_some() => Ok(not_a_list(spot, &typed)),
         SEARCH_VIEW => menu_view(store, ALL_VIEW, &listed_line(store, &typed), today),
+        next::VIEW => menu_view(store, ALL_VIEW, &next::everything(&typed), today),
         view if budgets::is_menu(view) => Ok(not_a_list(spot, &typed)),
         view if takes_a_window(view) => Ok(retag_view(store, &time_back(spot, &typed))),
         view if takes_everything(view) => menu_view(store, ALL_VIEW, &every_open_item(store, &typed), today),
@@ -1985,8 +2012,8 @@ fn settled() -> Value {
     json!({ "update": { "ids": { "notice": status("", QUIET) } } })
 }
 
-fn back_in_stats(store: &Store, filter: &str, today: NaiveDate, message: Option<&str>) -> Result<Value, String> {
-    let mut opened = open_view(store, STATS_VIEW, filter, today)?;
+fn back_in_view(store: &Store, view: &str, filter: &str, today: NaiveDate, message: Option<&str>) -> Result<Value, String> {
+    let mut opened = open_view(store, view, filter, today)?;
     opened["update"]["ids"]["notice"] = status(message.unwrap_or_default(), "labelColor");
     Ok(opened)
 }
@@ -1997,13 +2024,13 @@ fn back_in_blocks(store: &Store, back: &str, today: NaiveDate, message: Option<&
     Ok(opened)
 }
 
-// where a menu or an edit was opened from: stats with its filter, or the list with the line as it was typed
+// where a menu or an edit was opened from: stats or next with its filter, or the list with the line as it was typed
 fn returned(store: &Store, back: &str, today: NaiveDate, message: Option<&str>) -> Value {
     if let Some(blocks) = back.strip_prefix(FROM_BLOCKS) {
         return back_in_blocks(store, blocks, today, message).unwrap_or_else(|problem| failure(&problem));
     }
-    match back.strip_prefix(FROM_STATS) {
-        Some(filter) => back_in_stats(store, filter, today, message).unwrap_or_else(|problem| failure(&problem)),
+    match list_view_behind(back) {
+        Some((view, filter)) => back_in_view(store, view, filter, today, message).unwrap_or_else(|problem| failure(&problem)),
         None => search_view(store, &unscoped(store, back), today, message),
     }
 }
@@ -2079,6 +2106,7 @@ fn item_in_hand<'a>(spot: &'a Spot, typed: &str) -> Option<(&'a str, String)> {
     match spot.view {
         SEARCH_VIEW => Some((spot.selected, typed.to_string())),
         STATS_VIEW => Some((spot.selected, format!("{FROM_STATS}{typed}"))),
+        next::VIEW => Some((spot.selected, format!("{}{typed}", next::FROM))),
         view => view.strip_prefix(ONE_VIEW).map(|id| (id, spot.back.to_string())),
     }
 }
@@ -2106,6 +2134,7 @@ pub fn shortcut(store: &mut Store, key: &str, spot: &Spot, today: NaiveDate) -> 
     match (key, spot.view) {
         (CAPTURE, SEARCH_VIEW) => enter_in_list(store, &Spot { selected: CAPTURE, ..*spot }, &typed, today),
         (START_LINE, SEARCH_VIEW) => started_as_typed(store, spot, &typed, today),
+        (CAPTURE, next::VIEW) => next::menu(store, spot.selected, &typed, today),
         (key, _) if ITEM_KEYS.contains(&key) => acted_on_item(store, key, spot, &typed, today),
         _ => Ok(settled()),
     }
@@ -2126,6 +2155,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         HELP_VIEW if spot.selected.starts_with(ARTICLE) => article_view(spot.selected, FROM_HELP),
         SEARCH_VIEW => enter_in_list(store, spot, &typed, today),
         STATS_VIEW if !spot.selected.is_empty() => menu_view(store, &format!("{ONE_VIEW}{}", spot.selected), &format!("{FROM_STATS}{typed}"), today),
+        next::VIEW if !spot.selected.is_empty() => next::started(store, spot.selected, today),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &time_back(spot, &typed))),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == BLOCK_RESUME => resumed_block(store, view, today),
@@ -2206,10 +2236,11 @@ mod tests {
     }
 
     #[test]
-    fn starts_with_picks_then_suggestions_and_the_overview() {
+    fn starts_with_picks_then_what_waits_and_the_overview() {
         let store = store("start");
         let action = start(&store, "", day(TODAY));
-        assert_eq!(uids(&action), ["picked", "overdue", "tap"], "start should list today's picks, then suggestions");
+        assert_eq!(uids(&action), ["picked", "view:next"], "start should list today's picks, then one row for what waits in next");
+        assert_eq!(text_of(&action, "status"), "1 found  ·  Today", "start should count the picks only");
         assert_eq!(action["variables"], json!({ "view": "", "back": "" }), "start should be in the search view");
         assert_eq!(action["update"]["ids"]["items"]["select"], "picked", "start should select the first row");
         let lines = ["o_today", "o_due", "o_open", "o_week"].map(|id| text_of(&action, id).to_string());
@@ -2333,7 +2364,7 @@ mod tests {
     fn shift_enter_opens_the_menu_for_everything_listed() {
         let store = store("shift");
         for action in [all(&store, &spot("task", "tap", "", ""), day(TODAY)).unwrap()] {
-            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:glance", "view:time"];
+            let expected = ["all-today", "all-untoday", "all-done", "all-drop", "edit-all", "copy-all", "pdf", "md", "org", "view:stats", "view:board", "view:timeline", "view:glance", "view:time", "view:next"];
             assert_eq!(uids(&action), expected, "⌘⇧↩ should list the batch actions that fit, then edit, copy, exports and views");
             assert_eq!(action["variables"], json!({ "view": "all", "back": "task" }), "⌘⇧↩ should remember the search without the line break");
             assert_eq!(text_of(&action, "query"), "", "⌘⇧↩ should clear the field, line break included");
@@ -2414,8 +2445,8 @@ mod tests {
         let mut store = store("help");
         let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
         let listed = uids(&action);
-        assert_eq!(listed.len(), guide::TOPICS.len() + 5, "help should list every guide line and the five views");
-        assert_eq!(&listed[listed.len() - 5..], ["view:stats", "view:board", "view:timeline", "view:glance", "view:time"], "help should end with the views");
+        assert_eq!(listed.len(), guide::TOPICS.len() + 6, "help should list every guide line and the six views");
+        assert_eq!(&listed[listed.len() - 6..], ["view:stats", "view:board", "view:timeline", "view:glance", "view:time", "view:next"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
         let narrowed = typed(&store, &spot("fills unclaimed", "", "help", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&narrowed), [format!("article:{}", topic_number("lunch 30"))], "typing in help should narrow its rows by what they say, not only by their titles");
@@ -2697,10 +2728,10 @@ mod tests {
     fn the_running_task_and_the_one_before_lead_the_home_list() {
         let store = clocked("running", &[("13:00", line("mail #work")), ("14:20", item("tap"))]);
         let action = start(&store, "", day(TODAY));
-        assert_eq!(uids(&action), [CLOCK, "line:mail #work", "picked", "overdue", "tap"], "the home list should start with the running task and the previous one");
+        assert_eq!(uids(&action), [CLOCK, "line:mail #work", "picked", "view:next"], "the home list should start with the running task and the previous one");
         let running = row(&action, CLOCK);
         assert_eq!((running["title.text"].as_str().unwrap(), running["meta.text"].as_str().unwrap()), ("▶ task tap", "↩ stops it  ·  0:40 since 14:20"), "the running row should say what runs and for how long");
-        assert_eq!(row(&action, "tap")["meta.text"], "▶ 0:40 since 14:20  ·  #home  ·  oldest in #home", "the running item should be marked in the list");
+        assert_eq!(row(&start(&store, "+sug", day(TODAY)), "tap")["meta.text"], "▶ 0:40 since 14:20  ·  #home  ·  oldest in #home", "the running item should be marked where it is listed");
         assert_eq!(text_of(&action, "o_clock"), "▶ task tap · 0:40 since 14:20  ·  2:00 logged today", "the overview should show the clock");
     }
 
@@ -2708,7 +2739,7 @@ mod tests {
     fn a_previous_item_is_listed_once_with_why() {
         let store = clocked("previous", &[("13:00", item("tap")), ("14:20", line("mail"))]);
         let action = start(&store, "", day(TODAY));
-        assert_eq!(uids(&action), [CLOCK, "tap", "picked", "overdue"], "a previous item should move up, not appear twice");
+        assert_eq!(uids(&action), [CLOCK, "tap", "picked", "view:next"], "a previous item should lead the list, above today's picks");
         assert_eq!(row(&action, "tap")["meta.text"], "#home  ·  the clock was on it from 13:00", "the previous item should say why it is on top");
     }
 
@@ -2882,7 +2913,7 @@ mod tests {
 
     #[test]
     fn knows_the_verbs_that_are_keys() {
-        for (verb, expected) in [(CAPTURE, true), (START_LINE, true), ("done", true), ("today", true), ("edit", true), ("drop", false), ("enter", false), ("", false)] {
+        for (verb, expected) in [(CAPTURE, true), (START_LINE, true), ("done", true), ("today", true), ("edit", true), ("drop", true), ("restore", false), ("enter", false), ("", false)] {
             assert_eq!(is_key(verb), expected, "is_key({verb:?}) should be {expected}");
         }
     }
@@ -3661,6 +3692,18 @@ mod tests {
     }
 
     #[test]
+    fn command_k_drops_the_selected_item_without_its_menu() {
+        let mut store = store("dropkey");
+        assert!(is_key("drop"), "drop should be one of the item keys");
+        let dropped = shortcut(&mut store, "drop", &spot("task", "tap", "", ""), day(TODAY)).unwrap();
+        assert_eq!((text_of(&dropped, "notice"), text_of(&dropped, "query"), uids(&dropped).contains(&"tap".to_string())), ("Dropped: task tap  ·  +dropped lists it", "task", false), "⌘K should drop the item and keep the line");
+        let again = shortcut(&mut store, "drop", &spot("+dropped", "tap", "", ""), day(TODAY));
+        assert_eq!(again, Err("Not for a dropped item: task tap".to_string()), "⌘K on a dropped item should be refused");
+        let in_stats = shortcut(&mut store, "drop", &spot("#admin", "overdue", STATS_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!((heading(&in_stats).0, text_of(&in_stats, "notice")), (STATS_VIEW, "Dropped: task overdue  ·  +dropped lists it"), "⌘K should work in stats and return there");
+    }
+
+    #[test]
     fn keys_that_do_nothing_clear_the_working_notice() {
         let mut store = store("settled");
         let quiet = json!({ "update": { "ids": { "notice": { "text": "", "colour": QUIET } } } });
@@ -3693,5 +3736,8 @@ mod tests {
         assert_eq!(keys(&start(&store, "task 23:00", day(TODAY)), NOTHING), "", "a row that only explains should offer no key");
         assert_eq!(keys(&open_view(&store, STATS_VIEW, "", day(TODAY)).unwrap(), "tap"), STATS_KEYS, "an item in stats should not offer ⇥");
         assert!(!STATS_KEYS.contains('⇥') && SEARCH_KEYS.contains('⇥'), "⇥ should be offered in the list only");
+        for (keys, place) in [(SEARCH_KEYS, "the list"), (STATS_KEYS, "stats")] {
+            assert!(keys.contains("⌘K drop") && keys.lines().count() == 3, "an item in {place} should name ⌘K within the three lines the pane has");
+        }
     }
 }
