@@ -27,6 +27,7 @@ use serde_json::{json, Map, Value};
 mod budgets;
 mod next;
 mod reminders;
+mod resume;
 
 pub const CAPTURE: &str = "capture";
 const SEARCH_VIEW: &str = "";
@@ -86,10 +87,9 @@ const ACT_KEYS: &str = "↩ do it\n⎋ close";
 const CLOCK: &str = "clock";
 const START_LINE: &str = "start-line";
 const LINE_KEYS: [&str; 2] = [CAPTURE, START_LINE];
-const ITEM_KEYS: [&str; 4] = ["done", "today", "edit", "drop"];
+const DROP: &str = "drop";
+const ITEM_KEYS: [&str; 4] = ["done", "today", "edit", DROP];
 const NO_ITEM: &str = "Select an item first: {done}, {today}, {edit} and {drop} act on an item";
-const RESUME: &str = "line:";
-const LINES_BACK_DAYS: i64 = 30;
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
 const NOTHING_SELECTED: &str = "Nothing is selected";
 const COMMANDS: [(&str, &str, &str); 4] = [
@@ -223,19 +223,13 @@ fn running_row(store: &Store) -> Option<Value> {
     Some(acting_row(CLOCK, "stop.circle", &format!("▶ {}", clock::name(&running.target, &store.items)), &note))
 }
 
-fn resume_row(store: &Store, line: &str, at: Option<chrono::NaiveDateTime>, lead: &str) -> Value {
-    let target = Target::Line(line.to_string());
-    let note = joined([Some(lead.to_string()), Some(clock::effect(&store.journal, &target, at, store.now, &store.items)), time_note(store, &target)]);
-    acting_row(&format!("{RESUME}{line}"), "play.circle", &format!("Resume: {line}"), &note)
-}
-
 fn previous_rows(store: &Store, today: NaiveDate) -> Vec<Value> {
     let Some(previous) = store.journal.previous_task(store.now) else {
         return Vec::new();
     };
     let since = format!("the clock was on it from {}", clock::clock_time(previous.at));
     match &previous.target {
-        Target::Line(line) => vec![resume_row(store, line, None, &since)],
+        Target::Line(line) => resume::previous_row(store, line, previous.at, &since).into_iter().collect(),
         Target::Item(id) => {
             let open = store.items.iter().find(|item| item.id == *id && item.is_open());
             open.map(|item| item_row(store, &Row { item, reason: Some(since) }, today)).into_iter().collect()
@@ -250,18 +244,6 @@ fn line_matches(search: &Search, line: &str) -> bool {
     let in_area = search.query.areas.is_empty() || areas.iter().any(|area| search.query.wants_area(area));
     let is_loose = search.query.kinds.is_empty() && search.query.projects.is_empty();
     in_area && is_loose && search.query.words.iter().all(|word| folded.contains(word))
-}
-
-fn resume_rows(store: &Store, search: &Search, typed: &Typed) -> Vec<Value> {
-    if search.flag.is_some() || search.query.is_empty() {
-        return Vec::new();
-    }
-    let since = store.now - Duration::days(LINES_BACK_DAYS);
-    let known = store.journal.lines_since(since).into_iter().filter_map(|change| match &change.target {
-        Target::Line(line) if line_matches(search, line) => Some(line.clone()),
-        _ => None,
-    });
-    known.map(|line| resume_row(store, &line, typed.at, "logged before")).collect()
 }
 
 fn start_row(store: &Store, typed: &Typed) -> Value {
@@ -370,11 +352,6 @@ fn timed(store: &Store, raw: &str) -> Typed {
     } else {
         typed
     }
-}
-
-fn known_line(store: &Store, line: &str) -> bool {
-    let target = Target::Line(line.to_string());
-    store.journal.transitions.iter().any(|change| change.target.same(&target))
 }
 
 fn draft_note(draft: &Draft) -> String {
@@ -556,7 +533,7 @@ fn clock_line(back: &str) -> &str {
 }
 
 fn start_rows(store: &Store, clocked: &Typed) -> Vec<Value> {
-    if known_line(store, &clocked.line) {
+    if resume::is_offered(store, &clocked.line) {
         return Vec::new();
     }
     std::iter::once(start_row(store, clocked)).chain(claim_rows(store, clocked)).collect()
@@ -627,7 +604,8 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     if search::lists_the_picks(&search) {
         rows.extend(next::waiting_row(store, today));
     }
-    rows.extend(resume_rows(store, &search, &clocked));
+    let resumed: Vec<Value> = resume::rows(store, &search, &clocked).into_iter().filter(|row| !rows.iter().any(|shown| shown["uid"] == row["uid"])).collect();
+    rows.extend(resumed);
     rows.extend(guide::rough(typed).into_iter().map(view_row));
     rows.extend(reminders::put_rows(typed));
     rows.extend(command_puts(typed));
@@ -834,6 +812,9 @@ fn item_of<'a>(store: &'a Store, id: &str) -> Result<&'a Item, String> {
 fn entries_of(store: &Store, view: &str, back: &str, today: NaiveDate) -> Result<(Vec<Entry>, String), String> {
     if reminders::is_menu(view) {
         return reminders::entries_of(store, view, back);
+    }
+    if resume::is_menu(view) {
+        return resume::entries_of(store, view, back);
     }
     if budgets::is_menu(view) {
         return budgets::entries_of(store, view);
@@ -1322,7 +1303,7 @@ fn extended_to(store: &Store, line: &str, uid: &str) -> Option<String> {
     if let Some(token) = uid.strip_prefix(PUT) {
         return Some(completed(line, token));
     }
-    if let Some(logged) = uid.strip_prefix(RESUME) {
+    if let Some(logged) = uid.strip_prefix(resume::ROW) {
         return Some(timed(logged));
     }
     store.items.iter().find(|item| item.id == uid).map(|item| timed(&item.text))
@@ -1565,7 +1546,7 @@ fn edit_all_view(store: &Store, back: &str, today: NaiveDate) -> Value {
 }
 
 fn is_menu(view: &str) -> bool {
-    view == ALL_VIEW || view.starts_with(ONE_VIEW) || reminders::is_menu(view) || budgets::is_menu(view)
+    view == ALL_VIEW || view.starts_with(ONE_VIEW) || reminders::is_menu(view) || budgets::is_menu(view) || resume::is_menu(view)
 }
 
 fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<Ids, String> {
@@ -1685,7 +1666,7 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
         SEARCH_VIEW if command_rows(store, &typed).is_some() => Ok(not_a_list(spot, &typed)),
         SEARCH_VIEW => menu_view(store, ALL_VIEW, &listed_line(store, &typed), today),
         next::VIEW => menu_view(store, ALL_VIEW, &next::everything(&typed), today),
-        view if budgets::is_menu(view) => Ok(not_a_list(spot, &typed)),
+        view if budgets::is_menu(view) || resume::is_menu(view) => Ok(not_a_list(spot, &typed)),
         view if takes_a_window(view) => Ok(retag_view(store, &time_back(spot, &typed))),
         view if takes_everything(view) => menu_view(store, ALL_VIEW, &every_open_item(store, &typed), today),
         view if is_menu(view) && spot.back.starts_with(FROM_BLOCKS) => Ok(without_the_line_break(spot, &typed)),
@@ -2057,7 +2038,7 @@ pub fn said(action: &Value) -> String {
 }
 
 fn moves_the_clock(selected: &str) -> bool {
-    matches!(selected, CLOCK | SPLIT | CLAIM_LINE | CLAIM_AWAKE_LINE | START_LINE) || selected.starts_with(RESUME)
+    matches!(selected, CLOCK | SPLIT | CLAIM_LINE | CLAIM_AWAKE_LINE | START_LINE)
 }
 
 fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) -> Result<Value, String> {
@@ -2090,7 +2071,7 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
             start_line(store, &clocked.line, since)?
         }
         START_LINE => start_line(store, &clocked.line, clocked.at)?,
-        line if line.starts_with(RESUME) => start_line(store, &line[RESUME.len()..], clocked.at)?,
+        line if resume::is_menu(line) => return menu_view(store, line, typed, today),
         id => return menu_view(store, &format!("{ONE_VIEW}{id}"), typed, today),
     };
     if moves_the_clock(spot.selected) {
@@ -2146,6 +2127,8 @@ pub fn shortcut(store: &mut Store, key: &str, spot: &Spot, today: NaiveDate) -> 
         (CAPTURE, SEARCH_VIEW) => enter_in_list(store, &Spot { selected: CAPTURE, ..*spot }, &typed, today),
         (START_LINE, SEARCH_VIEW) => started_as_typed(store, spot, &typed, today),
         (CAPTURE, next::VIEW) => next::menu(store, spot.selected, &typed, today),
+        (DROP, SEARCH_VIEW) if resume::is_menu(spot.selected) => resume::dropped_in(store, spot.selected, &typed, today),
+        (DROP, view) if resume::is_menu(view) => resume::dropped_in(store, view, spot.back, today),
         (key, _) if ITEM_KEYS.contains(&key) => acted_on_item(store, key, spot, &typed, today),
         _ => Ok(settled()),
     }
@@ -2176,6 +2159,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         RETAG_VIEW if spot.selected == SAVE => retagged(store, spot, today),
         reminders::ALL_VIEW => reminders::pick_all(store, spot, today),
         view if budgets::is_menu(view) && !spot.selected.is_empty() => budgets::pick(store, view, spot, today),
+        view if resume::is_menu(view) && !spot.selected.is_empty() => resume::pick(store, view, spot, today),
         view if view.starts_with(reminders::ONE) && !spot.selected.is_empty() => reminders::pick(store, &view[reminders::ONE.len()..], spot, today),
         view if view.starts_with(reminders::EDIT_VIEW) && spot.selected == SAVE => reminders::replaced(store, &view[reminders::EDIT_VIEW.len()..], spot, today),
         EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
@@ -2212,7 +2196,7 @@ mod tests {
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -2971,8 +2955,10 @@ mod tests {
         assert_eq!(row(&known, "line:mail #work")["meta.text"], "logged before  ·  from now  ·  0:30 today  ·  0:30 in all", "a resume row should show its time");
         let same = typed(&store, &spot("mail #work", "", "", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&same), ["line:mail #work", CAPTURE], "typing a known line whole should not offer to start it twice");
-        enter(&mut store, &spot("mail", "line:mail #work", "", ""), day(TODAY)).unwrap();
-        assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(line("mail #work")), "↩ on a resume row should start that line");
+        let menu = enter(&mut store, &spot("mail", "line:mail #work", "", ""), day(TODAY)).unwrap();
+        assert_eq!((heading(&menu).0, store.journal.running(store.now)), ("line:mail #work", None), "↩ on a resume row should open its menu, not start the clock");
+        enter(&mut store, &spot("", "start", "line:mail #work", "mail"), day(TODAY)).unwrap();
+        assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(line("mail #work")), "↩ ↩ on a resume row should start that line");
     }
 
     #[test]

@@ -171,7 +171,23 @@ An **area** is a tag that never finishes, and everything is grouped by area. A *
 Time is logged by switching. Starting anything ends whatever was running.
 
 - **On an item:** ↩ ↩, because "Start the clock" is the first menu entry. In `next` (chapter 11) one ↩ is enough. Starting also puts the item on today's list. Marking the running item done or dropping it stops the clock.
-- **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line logged in the last 30 days is offered as **Resume: coffee**. `#tags` on a free line count as areas. ⌥↩ starts the clock on the line from any row.
+- **On anything else:** type it. When the words match no item, the list ends with **Start the clock: coffee**. A free line clocked in the last 7 days is offered as **Resume: coffee**. `#tags` on a free line count as areas. ⌥↩ starts the clock on the line from any row.
+
+**Resume rows:** these rows clean themselves, and each has a menu.
+
+- A free line is offered for 7 days after the clock last started on it. Then it leaves the list; its logged time stays.
+- A line that repeats stays longer: one clocked in two different weeks of the last 30 days, such as `standup #work`, is offered as long as that holds. The row says "repeats".
+- ↩ on a Resume row opens its menu, so ↩ ↩ resumes the line. A time at the end of the typed line still says when: `coffee -20m` ↩ ↩.
+
+| Entry | Does |
+|---|---|
+| **Start the clock** | resumes the line and closes the panel |
+| **Keep it in the list** | the line stays offered however long ago it was clocked. The row says "kept". On a kept line the entry is **Stop keeping it** |
+| **Drop it from the list** | removes the line at once, kept or not, until the clock runs on it again. ⌘K on the row does the same without the menu |
+
+A line that has left the list can still be typed: the list then ends with **Start the clock: …**, which logs to the same line. From Alfred's own line, `ari coffee` ↩ on a Resume row still starts at once.
+
+**Example:** on Monday you clock `prod incident 4411 #work` once and `standup #work` as every week. Eight days later `#work` offers "Resume: standup #work" and not the incident.
 - **In the past:** put a time or a span at the end of the line, for example `mail 14:30`, `coffee -20m` or `-1h30m lunch`. Such a line is not offered as a new item, so with no matching item ↩ starts the clock. A time that has not happened yet is refused.
 - **Stop:** with nothing typed, the running task is the first row, and ↩ stops it. The task before it is the second row, so switching back takes two keys. There is also a stop hotkey.
 - **The panel closes** once the clock is started or stopped, whichever row or menu entry did it, and a notification says what happened ("Renew passport from 14:50", "Stopped parser · 0:45"). Everything else leaves it open; ⌘W closes it from anywhere.
@@ -318,7 +334,7 @@ A time at the **end** of a line still sets a past start for the clock, so `stand
 
 **Nudges:** `nudges` ↩ turns them on, and ↩ again turns them off. By default you get a notification every 15 minutes, 09:00–19:00 on weekdays, saying what the clock thinks you are doing, for example "Still on parser · 0:42?". You don't need to answer: ignoring a nudge means it is right. While nudges are on, the `nudges` row says whether one would come now, and why not if it wouldn't.
 
-**Menu bar:** with [SwiftBar](https://swiftbar.app) installed, `bar` ↩ installs the plugin. It shows the running task and its time, or unclaimed time that turns grey, yellow, orange and then red over the **Unclaimed ladder**. Its menu stops the clock, resumes recent tasks and lists reminders. Run `bar` again after you change the settings.
+**Menu bar:** with [SwiftBar](https://swiftbar.app) installed, `bar` ↩ installs the plugin. It shows the running task and its time, or unclaimed time that turns grey, yellow, orange and then red over the **Unclaimed ladder**. Its menu stops the clock, resumes recent tasks and lists reminders. Of the free lines it resumes only those the list offers as Resume rows (chapter 8). Run `bar` again after you change the settings.
 
 Notifications come from Alfred, so only Alfred needs permission under System Settings › Notifications.
 
@@ -401,6 +417,7 @@ Everything is in the data folder, with one record per line. You can edit any of 
 | `items.edn` | items |
 | `journal.edn` | clock transitions: to an item (`:item`), to a free line (`:line`) or to nothing (`:stop`) |
 | `budgets.edn` | budgets |
+| `resume.edn` | the free lines you keep among the Resume rows (`:kept`) and those you dropped (`:dropped`, with the moment) |
 | `reminders.edn` | reminders waiting. Each one also has a launchd agent |
 | `undo.edn` | the last 30 time edits |
 | `export/` | PDF, Markdown and Org exports |
