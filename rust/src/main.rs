@@ -119,7 +119,7 @@ fn nudge_command(store: &Store, word: &str) -> Result<String, String> {
     match word {
         "on" => nudge::turn_on(&chosen),
         "off" => nudge::turn_off(),
-        _ => Ok(nudge::message(&store.journal, &store.items, store.now, &chosen, nudge::idle()).unwrap_or_default()),
+        _ => Ok(nudge::message(&store.journal, &store.items, store.now, store.today(), &chosen, nudge::idle()).unwrap_or_default()),
     }
 }
 

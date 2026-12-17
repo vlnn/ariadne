@@ -339,7 +339,7 @@ fn special_rows(store: &Store, typed: &str) -> Option<Vec<Value>> {
         UNDO => return Some(vec![undo_row(store)]),
         "nudges" | "nudge" => {
             let chosen = crate::nudge::from_env();
-            let state = crate::nudge::right_now(&store.journal, &store.items, store.now, &chosen, Duration::zero());
+            let state = crate::nudge::right_now(&store.journal, &store.items, store.now, store.today(), &chosen, Duration::zero());
             return Some(vec![nudges_row(crate::nudge::installed(), &chosen, &state)]);
         }
         "bar" => return Some(vec![bar_row()]),

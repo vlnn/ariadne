@@ -414,6 +414,7 @@ pub const TOPICS: [Topic; 34] = [
         note: "type it: turn on or off a notification every few minutes saying what the clock thinks you are doing",
         article: &[
             "`nudges` ↩ turns nudges on, and ↩ again turns them off. A nudge is a notification saying what the clock thinks you are doing, such as “Still on parser · 0:42?”. There is nothing to answer: ignoring a nudge means it is right, and when it is wrong you switch.",
+            "When nothing is running, the nudge also names up to three things to take up: today's picks first, then what `next` lists, such as “Nothing running since 09:30. Next: Fix the tap · Water the fern.”",
             "By default one comes every 15 minutes, 09:00–19:00 on weekdays. The settings Nudge every, between and on weekends change that; turn nudges off and on again afterwards.",
             "While nudges are on, the `nudges` row says whether one would come now, and why not if it wouldn't.",
         ],
