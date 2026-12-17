@@ -1,7 +1,8 @@
 use crate::clock::{clock_time, hm, name};
 use crate::item::Item;
 use crate::journal::Journal;
-use chrono::{Datelike, Duration, NaiveDateTime, NaiveTime, Weekday};
+use crate::search;
+use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, NaiveTime, Weekday};
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -9,6 +10,9 @@ use std::process::Command;
 pub const BUNDLE_ID: &str = "me.vlnn.ariadne";
 const LABEL: &str = "me.vlnn.ariadne.nudge";
 const DEFAULT_EVERY: i64 = 15;
+const OFFERED: usize = 3;
+const PICKS: &str = "";
+const SUGGESTED: &str = "+sug";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
@@ -47,14 +51,29 @@ pub fn in_hours(now: NaiveDateTime, chosen: &Settings) -> bool {
     (chosen.weekends || !weekend) && chosen.since <= now.time() && now.time() < chosen.until
 }
 
-fn wording(journal: &Journal, items: &[Item], now: NaiveDateTime) -> String {
+fn waiting(items: &[Item], today: NaiveDate) -> Vec<&str> {
+    let listed = |words: &str| search::found(items, &search::parse(words, items), today);
+    listed(PICKS).into_iter().chain(listed(SUGGESTED)).map(|row| row.item.text.as_str()).take(OFFERED).collect()
+}
+
+fn offer(items: &[Item], today: NaiveDate) -> Option<String> {
+    let waiting = waiting(items, today);
+    (!waiting.is_empty()).then(|| format!("Next: {}.", waiting.join(" · ")))
+}
+
+fn idle_wording(journal: &Journal, now: NaiveDateTime) -> (String, &'static str) {
+    match journal.transitions.iter().rev().find(|change| change.at <= now) {
+        Some(last) if last.at.date() == now.date() => (format!("Nothing running since {}.", clock_time(last.at)), "Ignore if you're away."),
+        _ => ("Nothing logged today.".to_string(), "Open Ariadne to start."),
+    }
+}
+
+fn wording(journal: &Journal, items: &[Item], now: NaiveDateTime, today: NaiveDate) -> String {
     if let Some(running) = journal.running(now) {
         return format!("Still on {} · {}? Ignore to keep it.", name(&running.target, items), hm(running.length(now)));
     }
-    match journal.transitions.iter().rev().find(|change| change.at <= now) {
-        Some(last) if last.at.date() == now.date() => format!("Nothing running since {}. Ignore if you're away.", clock_time(last.at)),
-        _ => "Nothing logged today. Open Ariadne to start.".to_string(),
-    }
+    let (state, advice) = idle_wording(journal, now);
+    [Some(state), offer(items, today), Some(advice.to_string())].into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
 fn just_logged(journal: &Journal, now: NaiveDateTime, chosen: &Settings) -> bool {
@@ -75,14 +94,14 @@ pub fn quiet_reason(journal: &Journal, now: NaiveDateTime, chosen: &Settings, id
     just_logged(journal, now, chosen).then(|| format!("the clock changed less than {every} min ago"))
 }
 
-pub fn message(journal: &Journal, items: &[Item], now: NaiveDateTime, chosen: &Settings, idle: Duration) -> Option<String> {
-    quiet_reason(journal, now, chosen, idle).is_none().then(|| wording(journal, items, now))
+pub fn message(journal: &Journal, items: &[Item], now: NaiveDateTime, today: NaiveDate, chosen: &Settings, idle: Duration) -> Option<String> {
+    quiet_reason(journal, now, chosen, idle).is_none().then(|| wording(journal, items, now, today))
 }
 
-pub fn right_now(journal: &Journal, items: &[Item], now: NaiveDateTime, chosen: &Settings, idle: Duration) -> String {
+pub fn right_now(journal: &Journal, items: &[Item], now: NaiveDateTime, today: NaiveDate, chosen: &Settings, idle: Duration) -> String {
     match quiet_reason(journal, now, chosen, idle) {
         Some(reason) => format!("quiet right now: {reason}"),
-        None => format!("right now it would say: {}", wording(journal, items, now)),
+        None => format!("right now it would say: {}", wording(journal, items, now, today)),
     }
 }
 
@@ -148,6 +167,8 @@ pub fn turn_off() -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::item::fixtures::task;
+    use crate::item::Status;
     use crate::journal::fixtures::{at, journal, line};
     use crate::journal::Target;
 
@@ -169,7 +190,7 @@ mod tests {
         ] {
             let moved = |change: &crate::journal::Transition| crate::journal::Transition { at: change.at + (now.date() - change.at.date()), ..change.clone() };
             let shifted = Journal { dir: PathBuf::new(), transitions: journal.transitions.iter().map(moved).collect() };
-            assert_eq!(right_now(&shifted, &[], now, &defaults(), minutes(idle)), expected, "at {now} idle {idle} min it should read {expected:?}");
+            assert_eq!(right_now(&shifted, &[], now, now.date(), &defaults(), minutes(idle)), expected, "at {now} idle {idle} min it should read {expected:?}");
         }
     }
 
@@ -204,13 +225,47 @@ mod tests {
     fn says_what_it_thinks_you_are_doing() {
         let running = shifted(&[("09:00", line("parser"))]);
         let stopped = shifted(&[("09:00", line("parser")), ("09:30", Target::Stop)]);
-        let said = |journal: &Journal, now: &str, idle: i64| message(journal, &[], weekday(now), &defaults(), Duration::minutes(idle));
+        let said = |journal: &Journal, now: &str, idle: i64| message(journal, &[], weekday(now), weekday(now).date(), &defaults(), Duration::minutes(idle));
         assert_eq!(said(&running, "09:42", 0).as_deref(), Some("Still on parser · 0:42? Ignore to keep it."), "a running task should be asked about");
         assert_eq!(said(&stopped, "10:10", 0).as_deref(), Some("Nothing running since 09:30. Ignore if you're away."), "a gap should be pointed out");
         assert_eq!(said(&shifted(&[]), "10:10", 0).as_deref(), Some("Nothing logged today. Open Ariadne to start."), "an empty day should say so");
         assert_eq!(said(&running, "09:10", 0), None, "a switch less than an interval ago should stay quiet");
         assert_eq!(said(&running, "09:42", 20), None, "nobody at the keyboard should stay quiet");
         assert_eq!(said(&running, "20:00", 0), None, "outside the hours should stay quiet");
+    }
+
+    fn waiting_items(today: NaiveDate) -> Vec<Item> {
+        let on = |id: &str, area: &str, picked: Option<NaiveDate>| Item { today: picked, ..task(id, &[area], "2026-11-01") };
+        let finished = Item { status: Status::Done, ..on("finished", "work", Some(today)) };
+        let overdue = Item { due: Some(today - Duration::days(3)), ..on("overdue", "admin", None) };
+        vec![on("fern", "garden", None), overdue, on("carried", "home", Some(today - Duration::days(1))), finished, on("picked", "work", Some(today))]
+    }
+
+    #[test]
+    fn an_idle_nudge_suggests_what_to_take_up() {
+        let now = weekday("10:10");
+        let all = waiting_items(now.date());
+        let one = &all[..1];
+        let stopped = shifted(&[("09:00", line("parser")), ("09:30", Target::Stop)]);
+        let running = shifted(&[("09:00", line("parser"))]);
+        let unlogged = shifted(&[]);
+        for (journal, items, expected, why) in [
+            (&stopped, &all[..], "Nothing running since 09:30. Next: task picked · task carried · task overdue. Ignore if you're away.", "a gap should offer today's picks, then what waits, three at most"),
+            (&unlogged, &all[..], "Nothing logged today. Next: task picked · task carried · task overdue. Open Ariadne to start.", "an empty day should offer the same"),
+            (&stopped, one, "Nothing running since 09:30. Next: task fern. Ignore if you're away.", "a single waiting item should be offered alone"),
+            (&stopped, &all[3..4], "Nothing running since 09:30. Ignore if you're away.", "a finished pick should not be offered"),
+            (&running, &all[..], "Still on parser · 1:10? Ignore to keep it.", "a running task should not be interrupted with suggestions"),
+        ] {
+            assert_eq!(message(journal, items, now, now.date(), &defaults(), Duration::zero()).as_deref(), Some(expected), "{why}");
+        }
+    }
+
+    #[test]
+    fn the_nudges_row_previews_the_suggestions() {
+        let now = weekday("10:10");
+        let stopped = shifted(&[("09:00", line("parser")), ("09:30", Target::Stop)]);
+        let said = right_now(&stopped, &waiting_items(now.date())[..1], now, now.date(), &defaults(), Duration::zero());
+        assert_eq!(said, "right now it would say: Nothing running since 09:30. Next: task fern. Ignore if you're away.", "right_now should preview the suggestions a nudge would carry");
     }
 
     #[test]

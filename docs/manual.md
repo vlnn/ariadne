@@ -338,7 +338,7 @@ A time at the **end** of a line still sets a past start for the clock, so `stand
 
 ## 15. Nudges and the menu bar
 
-**Nudges:** `nudges` ↩ turns them on, and ↩ again turns them off. By default you get a notification every 15 minutes, 09:00–19:00 on weekdays, saying what the clock thinks you are doing, for example "Still on parser · 0:42?". You don't need to answer: ignoring a nudge means it is right. While nudges are on, the `nudges` row says whether one would come now, and why not if it wouldn't.
+**Nudges:** `nudges` ↩ turns them on, and ↩ again turns them off. By default you get a notification every 15 minutes, 09:00–19:00 on weekdays, saying what the clock thinks you are doing, for example "Still on parser · 0:42?". You don't need to answer: ignoring a nudge means it is right. When nothing is running, the nudge also names up to three things to take up, today's picks first and then what `next` lists: "Nothing running since 09:30. Next: Fix the tap · Water the fern. Ignore if you're away." While nudges are on, the `nudges` row says whether one would come now, and why not if it wouldn't.
 
 **Menu bar:** with [SwiftBar](https://swiftbar.app) installed, `bar` ↩ installs the plugin. It shows the running task and its time, or unclaimed time that turns grey, yellow, orange and then red over the **Unclaimed ladder**. Its menu stops the clock, resumes recent tasks and lists reminders. Of the free lines it resumes only those the list offers as Resume rows (chapter 8). Run `bar` again after you change the settings.
 
