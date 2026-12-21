@@ -511,18 +511,20 @@ pub const TOPICS: [Topic; 34] = [
     },
     Topic {
         title: "stats, board, timeline, glance, time, help or ?",
-        note: "type one and it is a row; ↩ opens it · words after it filter it: time yesterday · ? word or help word explains that word right in the list · ↩ on a help line opens its article",
+        note: "type one and it is a row; ↩ opens it · words after it filter it: time yesterday · ? word or help word explains that word right in the list · ↩ on a help line opens its article · with a chat model set, ? and a whole question is put to it",
         article: &[
             "Type a view's name and it is a row; ↩ opens it. Inside a view the line filters what it shows, and ⌃[ returns to the list and keeps that filter.",
             "The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as Time: yesterday, and ↩ opens the view already filtered.",
             "`stats` keeps the list and fills the pane with bars. `board` is a column per area, with cards to drag. `timeline` has weeks across and areas down. `glance` draws where the time went, and `time` lists the clock's blocks. `next` lists what waits to be taken up and has a topic of its own.",
             "`?` or `help` lists these lines. `? word` explains a word right in the list, above the usual rows. ↩ on a help line opens its article, like this one, and typing there searches the help again.",
+            "With a chat model server in the workflow's configuration, a question after `?` that no line holds word for word is put to the model, and so is one typed in the help. The list says Asking the chat model… and, a moment after you stop typing, shows up to three lines of this help, the best first. The model writes nothing of its own, and an answer is kept for the next time. `help` and words never reach the model, so a task that begins with help stays here.",
         ],
         examples: &[
             ("board ↩ #w", "only the areas that start with w"),
             ("board #w ↩", "the same in one line"),
             ("? undo", "the help on undo as the first row; ↩ opens its article"),
             ("? ↩ retag ↩", "the help narrowed to retagging, then that article"),
+            ("? how do I move a task to another day", "with a chat model set: the help lines it finds for the question"),
         ],
     },
 ];

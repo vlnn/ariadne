@@ -11,7 +11,8 @@
       "tick",
       "{var:view}",
       "{var:drawn}",
-      "{var:line}"
+      "{var:line}",
+      "{var:asked}"
     ],
     "interval": 30,
     "intervalmode": "delay"
@@ -31,6 +32,9 @@
       "default": ""
     },
     "drawn": {
+      "default": ""
+    },
+    "asked": {
       "default": ""
     },
     "dropped": {
@@ -99,6 +103,18 @@
       "scriptenv": true
     },
     "pdf_command": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "chat_url": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "chat_model": {
+      "src": "variable",
+      "scriptenv": true
+    },
+    "chat_key": {
       "src": "variable",
       "scriptenv": true
     },

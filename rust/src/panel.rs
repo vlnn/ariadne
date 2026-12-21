@@ -1,4 +1,5 @@
 use crate::amend;
+use crate::ask;
 use crate::board;
 use crate::capture::{self, Draft};
 use crate::charts;
@@ -79,6 +80,14 @@ const HELP_HINT: &str = "Type to narrow the help · ↩ opens a line's article �
 const ARTICLE: &str = "article:";
 const FROM_HELP: &str = "from:help";
 const ARTICLE_HINT: &str = "Type to search the help again · ⌃[ back";
+const ASKING: &str = "none:asking";
+const UNANSWERED: &str = "none:unanswered";
+const ASKING_TITLE: &str = "Asking the chat model…";
+const ASKING_NOTE: &str = "the help lines that answer will be here in a moment";
+const UNANSWERED_TITLE: &str = "The chat model did not answer";
+const NO_HELP: &str = "No help on that. ⌃[ goes back to the list";
+const ASKING_BEAT: u64 = 1;
+const BEAT: u64 = 30;
 const HELP_KEYS: &str = "↩ read more, with examples\ntype to narrow\n⌃[ back to the list";
 const ARTICLE_KEYS: &str = "type to search the help again\n⌃[ back";
 const VIEW_HINT: &str = "Filter with words, #area, !kind · {all} actions for these · ⌃[ back to the list";
@@ -474,7 +483,7 @@ fn command_rows(store: &Store, typed: &str) -> Option<(Vec<Value>, String)> {
 }
 
 fn is_its_own_command(store: &Store, typed: &str) -> bool {
-    reminders::rows(store, typed).is_some() || crate::budget::is_asked(typed) || special_rows(store, typed).is_some() || guide::exact(typed).is_some() || !help_rows(typed).is_empty()
+    reminders::rows(store, typed).is_some() || crate::budget::is_asked(typed) || special_rows(store, typed).is_some() || guide::exact(typed).is_some() || asks_help(store, typed)
 }
 
 // the filter a hotkey opened the panel with is not in the line: it joins what is typed, before a time at the end
@@ -590,7 +599,7 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let at_home = unscoped.flag.is_none() && unscoped.query.is_empty();
     let mut rows: Vec<Value> = guide::exact(typed).into_iter().map(view_row).collect();
     rows.extend(guide::with_filter(typed).map(|(view, filter)| filtered_view_row(view, filter)));
-    rows.extend(help_rows(typed));
+    rows.extend(help_rows(store, typed));
     rows.extend(budgets::hint_rows(typed));
     let puts = completions(store, typed, today);
     let lists_projects = puts.iter().any(|row| row["uid"].as_str().is_some_and(|uid| uid.starts_with("put:^")));
@@ -1392,8 +1401,51 @@ fn help_row(entry: &Entry) -> Value {
     row
 }
 
-fn help_rows(typed: &str) -> Vec<Value> {
-    asked_about(typed).map(help_about).unwrap_or_default().iter().map(help_row).collect()
+fn question_of(typed: &str) -> Option<&str> {
+    asked_about(typed).filter(|_| typed.trim_start().starts_with('?'))
+}
+
+fn in_full(entry: &Entry) -> String {
+    let examples = topic_of(&entry.key).map(|topic| topic.examples).unwrap_or_default();
+    let typed = examples.iter().map(|(typed, does)| format!("{}: {}", keys::spell(typed), keys::spell(does)));
+    [format!("{}. {}", entry.title, entry.note)].into_iter().chain(typed).collect::<Vec<_>>().join("\n")
+}
+
+pub fn help_lines() -> Vec<ask::Line> {
+    help_entries().iter().map(|entry| ask::Line { key: entry.key.clone(), text: in_full(entry) }).collect()
+}
+
+fn seconds(store: &Store) -> i64 {
+    store.now.and_utc().timestamp()
+}
+
+fn named(keys: &[String]) -> Vec<Value> {
+    let entries = help_entries();
+    keys.iter().filter_map(|key| entries.iter().find(|entry| entry.key == *key)).map(help_row).collect()
+}
+
+fn told_by_model(store: &Store, question: &str) -> Vec<Value> {
+    let Some(chat) = &store.chat else {
+        return Vec::new();
+    };
+    match ask::told(chat, &help_lines(), question, seconds(store)) {
+        ask::Told::Lines(keys) => named(&keys),
+        ask::Told::Waiting => vec![entry_row(&entry(ASKING, "sparkles", ASKING_TITLE, ASKING_NOTE))],
+        ask::Told::Failed(reason) => vec![entry_row(&entry(UNANSWERED, "exclamationmark.bubble", UNANSWERED_TITLE, &reason))],
+    }
+}
+
+fn help_rows(store: &Store, typed: &str) -> Vec<Value> {
+    let lines: Vec<Value> = asked_about(typed).map(help_about).unwrap_or_default().iter().map(help_row).collect();
+    match question_of(typed) {
+        Some(question) if lines.is_empty() => told_by_model(store, question),
+        _ => lines,
+    }
+}
+
+fn asks_help(store: &Store, typed: &str) -> bool {
+    let explained = asked_about(typed).is_some_and(|term| !help_about(term).is_empty());
+    explained || (store.chat.is_some() && question_of(typed).is_some())
 }
 
 fn topic_of(key: &str) -> Result<&'static Topic, String> {
@@ -1416,7 +1468,7 @@ fn article_view(key: &str, opened_from: &str) -> Result<Value, String> {
 
 fn typed_over_article(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Value {
     let (view, mut ids, hint) = match spot.back {
-        FROM_HELP => (HELP_VIEW, help_ids(text), HELP_HINT),
+        FROM_HELP => (HELP_VIEW, help_ids(store, text), HELP_HINT),
         _ => (SEARCH_VIEW, search_ids(store, text, today), SEARCH_HINT),
     };
     let rewritten = spot.typed.contains('\n').then(|| ("text".to_string(), json!(text)));
@@ -1433,16 +1485,17 @@ fn left_article(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
     }
 }
 
-fn help_ids(typed: &str) -> Ids {
-    let rows = help_about(typed).iter().map(help_row).collect();
-    let mut ids = list_ids(rows, "No help on that. ⌃[ goes back to the list");
+fn help_ids(store: &Store, typed: &str) -> Ids {
+    let lines: Vec<Value> = help_about(typed).iter().map(help_row).collect();
+    let rows = if lines.is_empty() && !typed.trim().is_empty() { told_by_model(store, typed) } else { lines };
+    let mut ids = list_ids(rows, NO_HELP);
     ids.insert("status".into(), status("Help", QUIET));
     ids
 }
 
 fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result<Ids, String> {
     match name {
-        HELP_VIEW => Ok(help_ids(filter)),
+        HELP_VIEW => Ok(help_ids(store, filter)),
         STATS_VIEW => Ok(stats_ids(store, filter, today)),
         next::VIEW => Ok(next::ids(store, filter, today)),
         TIME_VIEW => Ok(time_ids(store, filter)),
@@ -1709,14 +1762,53 @@ fn shows_now(store: &Store, line: &str) -> bool {
     window.since <= store.now && store.now < window.until
 }
 
-pub fn tick(store: &Store, view: &str, drawn: &str, line: &str) -> Value {
+fn is_asking(ids: &Ids) -> bool {
+    ids.get("items").and_then(|items| items.pointer("/data/src/0/uid")) == Some(&json!(ASKING))
+}
+
+fn lists_items(answer: &Value) -> Option<&Ids> {
+    answer.pointer("/update/ids").and_then(Value::as_object).filter(|ids| ids.contains_key("items"))
+}
+
+// with a chat model set: a question it is still reading is remembered in a variable, and the pulse quickens until a tick brings the answer
+pub fn with_pulse(mut answer: Value, typed: Option<&str>) -> Value {
+    let Some(asking) = lists_items(&answer).map(is_asking) else {
+        return answer;
+    };
+    let line = answer.pointer("/update/ids/query/text").and_then(Value::as_str).or(typed).unwrap_or_default().replace('\n', "");
+    answer["variables"]["asked"] = json!(if asking { line.as_str() } else { "" });
+    if asking {
+        answer["pulse"] = json!({ "interval": ASKING_BEAT });
+    }
+    answer
+}
+
+fn asked_again(store: &Store, view: &str, asked: &str) -> Option<Ids> {
+    let asks = !asked.is_empty() && matches!(view, SEARCH_VIEW | HELP_VIEW);
+    asks.then(|| retyped(store, &Spot { typed: asked, selected: "", view, back: "" }, asked, store.today()).ok()).flatten()
+}
+
+pub fn tick(store: &Store, view: &str, drawn: &str, line: &str, asked: &str) -> Value {
     let minute = clock::clock_time(store.now);
     let mut ids = Ids::new();
     ids.insert("o_clock".into(), json!({ "text": clock::status(&store.journal, &store.items, store.today_window(), store.now) }));
     if view == GLANCE_VIEW && drawn != minute && shows_now(store, line) {
         ids.insert("canvas".into(), json!({ "text": glance_page(store, line).0 }));
     }
-    json!({ "variables": { "drawn": minute }, "update": { "ids": ids } })
+    match asked_again(store, view, asked) {
+        Some(still) if is_asking(&still) => json!({ "variables": { "drawn": minute }, "update": { "ids": ids }, "pulse": { "interval": ASKING_BEAT } }),
+        Some(answer) => {
+            ids.extend(answer);
+            json!({ "variables": { "drawn": minute, "asked": "" }, "update": { "ids": ids }, "pulse": { "interval": BEAT } })
+        }
+        None => json!({ "variables": { "drawn": minute }, "update": { "ids": ids }, "pulse": { "interval": BEAT } }),
+    }
+}
+
+pub fn ask_help(store: &Store, question: &str) {
+    if let Some(chat) = &store.chat {
+        ask::work(chat, &help_lines(), question, seconds(store));
+    }
 }
 
 fn blocks_of_the_glance(store: &Store, line: &str, today: NaiveDate) -> Result<Value, String> {
@@ -2225,7 +2317,7 @@ mod tests {
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -3170,10 +3262,10 @@ mod tests {
     #[test]
     fn the_tick_redraws_a_glance_of_now_once_a_minute() {
         let store = day_of_work("tick");
-        let redrawn = tick(&store, GLANCE_VIEW, "14:59", "today");
+        let redrawn = tick(&store, GLANCE_VIEW, "14:59", "today", "");
         assert!(redrawn["update"]["ids"]["canvas"]["text"].is_string() && redrawn["variables"]["drawn"] == "15:00", "a new minute should redraw the glance and remember the minute");
         for (view, drawn, line, why) in [(GLANCE_VIEW, "15:00", "today", "the same minute"), (GLANCE_VIEW, "14:59", "yesterday", "a past window"), (TIME_VIEW, "14:59", "today", "another view"), ("", "", "", "the list")] {
-            let quiet = tick(&store, view, drawn, line);
+            let quiet = tick(&store, view, drawn, line, "");
             assert!(quiet["update"]["ids"]["canvas"].is_null() && quiet["update"]["ids"]["o_clock"]["text"].is_string(), "{why} should only refresh the clock line");
         }
     }
@@ -3354,7 +3446,7 @@ mod tests {
     #[test]
     fn the_tick_refreshes_only_the_clock_line() {
         let store = clocked("tick", &[("14:20", item("tap"))]);
-        let action = tick(&store, "", "", "");
+        let action = tick(&store, "", "", "", "");
         assert_eq!(action["update"], json!({ "ids": { "o_clock": { "text": "▶ task tap · 0:40 since 14:20  ·  0:40 logged today" } } }), "the tick should touch nothing but the clock line");
     }
 
@@ -3816,6 +3908,149 @@ mod tests {
         assert!(!STATS_KEYS.contains('⇥') && SEARCH_KEYS.contains('⇥'), "⇥ should be offered in the list only");
         for (keys, place) in [(SEARCH_KEYS, "the list"), (STATS_KEYS, "stats")] {
             assert!(keys.contains("{drop} drop") && keys.lines().count() == 3, "an item in {place} should name the drop key within the three lines the pane has");
+        }
+    }
+
+    const ASKED: &str = "? how do I add an idea";
+
+    fn with_a_model(name: &str) -> Store {
+        let mut store = store(name);
+        store.chat = ask::chat("http://localhost:8080", "oracle", "", store.dir.join("cache"));
+        store
+    }
+
+    fn model_says(store: &Store, question: &str, reply: Result<&str, &str>) {
+        let chat = store.chat.as_ref().unwrap();
+        let said = reply.map(|content| json!({ "choices": [{ "message": { "content": content } }] })).map_err(str::to_string);
+        ask::asked_with(chat, &help_lines(), &ask::normal(question), seconds(store), move |_, _| said.clone());
+    }
+
+    fn naming(titles: &[&str]) -> String {
+        let keys: Vec<String> = titles.iter().map(|title| format!("article:{}", topic_number(title))).collect();
+        json!({ "lines": keys }).to_string()
+    }
+
+    #[test]
+    fn the_model_is_shown_each_help_line_with_what_to_type() {
+        let lines = help_lines();
+        let undo = lines.iter().find(|line| line.key == format!("article:{}", topic_number("undo"))).unwrap();
+        let (topic, entries) = (&guide::TOPICS[topic_number("undo")], help_entries());
+        assert!(undo.text.starts_with(&format!("{}. {}", keys::spell(topic.title), keys::spell(topic.note))), "a line should be shown as the help lists it");
+        assert!(undo.text.contains(&format!("{}: {}", keys::spell(topic.examples[0].0), keys::spell(topic.examples[0].1))), "and with its examples of what to type");
+        assert_eq!(lines.len(), entries.len(), "every row of the help should be there to pick, the views too");
+        assert!(lines.iter().any(|line| line.text.starts_with("Board. ")), "a view is shown by its title and note");
+    }
+
+    #[test]
+    fn a_question_without_a_chat_model_lists_no_help() {
+        let store = store("ask-none");
+        assert_eq!(uids(&typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap()), [CAPTURE, START_LINE], "a setup without a chat model should answer as it did");
+    }
+
+    #[test]
+    fn a_question_no_line_holds_waits_for_the_model() {
+        let store = with_a_model("ask-wait");
+        let action = typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&action)[0], ASKING, "the first row should say that the model is being asked");
+        assert_eq!((row(&action, ASKING)["title.text"].as_str(), row(&action, ASKING)["d_keys"].as_str()), (Some(ASKING_TITLE), Some("")), "and offer no key");
+    }
+
+    #[test]
+    fn the_models_answer_is_help_lines_in_its_order() {
+        let store = with_a_model("ask-answer");
+        typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap();
+        model_says(&store, "how do I add an idea", Ok(&naming(&["A line of plain words", "!idea"])));
+        let action = typed(&store, &spot("?  How do I add an idea?", "", "", ""), day(TODAY)).unwrap();
+        let expected = [format!("article:{}", topic_number("A line of plain words")), format!("article:{}", topic_number("!idea"))];
+        assert_eq!(&uids(&action)[..2], expected, "the lines the model named should lead the list, the best first");
+        assert_eq!(row(&action, &expected[0])["d_keys"], HELP_KEYS, "and be help lines like any other: ↩ opens the article");
+    }
+
+    #[test]
+    fn words_that_a_line_holds_do_not_reach_the_model() {
+        let store = with_a_model("ask-words");
+        let action = typed(&store, &spot("? undo", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&action)[0], format!("article:{}", topic_number("undo")), "plain words should be answered at once");
+        assert!(!store.dir.join("cache").exists(), "and nothing should be asked");
+    }
+
+    #[test]
+    fn a_task_that_begins_with_help_never_reaches_the_model() {
+        let store = with_a_model("ask-task");
+        assert_eq!(uids(&typed(&store, &spot("help sara with jokes", "", "", ""), day(TODAY)).unwrap()), [CAPTURE, START_LINE], "only ? asks the model: help can begin a task");
+        assert!(!store.dir.join("cache").exists(), "a task's text should stay on this machine's disk");
+    }
+
+    #[test]
+    fn a_model_that_names_nothing_leaves_the_list_as_it_was() {
+        let store = with_a_model("ask-nothing");
+        typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap();
+        model_says(&store, "how do I add an idea", Ok(r#"{"lines": []}"#));
+        assert_eq!(uids(&typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap()), [CAPTURE, START_LINE], "no help found should list no help");
+    }
+
+    #[test]
+    fn a_model_that_fails_says_why() {
+        let store = with_a_model("ask-failed");
+        typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap();
+        model_says(&store, "how do I add an idea", Err("(7) Failed to connect to localhost port 8080"));
+        let action = typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap();
+        assert_eq!((uids(&action)[0].as_str(), row(&action, UNANSWERED)["title.text"].as_str()), (UNANSWERED, Some(UNANSWERED_TITLE)), "the first row should say that no answer came");
+        assert_eq!(row(&action, UNANSWERED)["meta.text"], "(7) Failed to connect to localhost port 8080", "with the reason under it");
+    }
+
+    #[test]
+    fn the_help_asks_the_model_when_no_line_holds_the_words() {
+        let store = with_a_model("ask-help");
+        let waiting = typed(&store, &spot("how do I add an idea", "", HELP_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&waiting), [ASKING], "the help should wait for the model instead of saying No help on that");
+        model_says(&store, "how do I add an idea", Ok(&naming(&["!idea"])));
+        let answered = typed(&store, &spot("how do I add an idea", "", HELP_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&answered), [format!("article:{}", topic_number("!idea"))], "and then list what it named");
+        model_says(&store, "zzz", Ok(r#"{"lines": []}"#));
+        typed(&store, &spot("zzz", "", HELP_VIEW, ""), day(TODAY)).unwrap();
+        model_says(&store, "zzz", Ok(r#"{"lines": []}"#));
+        let nothing = typed(&store, &spot("zzz", "", HELP_VIEW, ""), day(TODAY)).unwrap();
+        assert_eq!(nothing["update"]["ids"]["items"]["placeholder"], NO_HELP, "a model that names nothing should leave No help on that");
+    }
+
+    #[test]
+    fn return_on_the_waiting_row_does_nothing() {
+        let mut store = with_a_model("ask-enter");
+        let pressed = enter(&mut store, &spot(ASKED, ASKING, "", ""), day(TODAY)).unwrap();
+        assert_eq!(pressed, json!({ "update": { "ids": { "notice": { "text": "", "colour": QUIET } } } }), "there is nothing to open yet");
+    }
+
+    #[test]
+    fn a_waiting_list_quickens_the_pulse_and_remembers_the_question() {
+        let store = with_a_model("ask-pulse");
+        let waiting = with_pulse(typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap(), Some(ASKED));
+        assert_eq!((&waiting["pulse"], &waiting["variables"]["asked"]), (&json!({ "interval": ASKING_BEAT }), &json!(ASKED)), "the panel should look again every second, for this line");
+        let other = with_pulse(typed(&store, &spot("tap", "", "", ""), day(TODAY)).unwrap(), Some("tap"));
+        assert_eq!((&other["pulse"], &other["variables"]["asked"]), (&Value::Null, &json!("")), "another line should forget the question and leave the pulse alone");
+        let told = json!({ "update": { "ids": { "notice": { "text": "Done" } } } });
+        assert_eq!(with_pulse(told.clone(), Some("tap")), told, "an answer that lists nothing should pass as it is");
+    }
+
+    #[test]
+    fn a_tick_brings_the_answer_and_slows_the_pulse_again() {
+        let store = with_a_model("ask-tick");
+        typed(&store, &spot(ASKED, "", "", ""), day(TODAY)).unwrap();
+        let waiting = tick(&store, "", "", "", ASKED);
+        assert_eq!((uids_or_none(&waiting), &waiting["pulse"]), (None, &json!({ "interval": ASKING_BEAT })), "a tick before the answer should only keep looking");
+        model_says(&store, "how do I add an idea", Ok(&naming(&["!idea"])));
+        let arrived = tick(&store, "", "", "", ASKED);
+        assert_eq!(uids(&arrived)[0], format!("article:{}", topic_number("!idea")), "the tick after the answer should list it");
+        assert_eq!((&arrived["pulse"], &arrived["variables"]["asked"]), (&json!({ "interval": BEAT }), &json!("")), "and stop looking");
+        assert!(arrived["update"]["ids"]["o_clock"]["text"].is_string(), "the clock line should still be refreshed");
+    }
+
+    #[test]
+    fn a_tick_with_nothing_asked_keeps_the_slow_pulse() {
+        let store = with_a_model("ask-quiet");
+        for (view, asked) in [("", ""), (GLANCE_VIEW, ASKED), ("one:tap", ASKED)] {
+            let quiet = tick(&store, view, "", "", asked);
+            assert_eq!((uids_or_none(&quiet), &quiet["pulse"]), (None, &json!({ "interval": BEAT })), "{view:?} with {asked:?} should redraw no list");
         }
     }
 }
