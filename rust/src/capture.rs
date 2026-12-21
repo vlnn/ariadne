@@ -130,6 +130,7 @@ impl Draft {
             today: self.today.then_some(today),
             done: None,
             project: project.map(|project| project.id.clone()),
+            rank: None,
             extra: Vec::new(),
         }
     }

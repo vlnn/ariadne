@@ -113,7 +113,10 @@ def items():
         "events": [{"triggers": ["changed"], "action": "{file:actions/show-selected.json}"}],
         "cell": cell,
     }
+    # a page has one way to tell the helper anything: going to another address, which the helper reads for a drop on the board
+    went = script("moved", ["{value:canvas.src}", "{value:query.text}", "{var:view}", "{var:dropped}"], **{"async": True})
     canvas = {"id": "canvas", "type": "webkitview", "text": "", "opacity": 0.0, "openlinksexternally": False,
+              "events": [{"triggers": ["changed"], "action": went}],
               "accessibility": {"label": "Board, timeline or help article"}}
     dump("components/items.json", {"constraints": {"region": "centre"}, "type": "view", "layout": "stack", "components": [canvas, listing]})
 
@@ -185,7 +188,7 @@ def window():
         "log": {"level": "warning", "internal": True},
         "pulse": {"src": "scripts/ariadne", "args": ["ui", "tick", "{var:view}", "{var:drawn}", "{var:line}"], "interval": 30, "intervalmode": "delay"},
         "variablesconfig": {
-            "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "scope": {**SETTING, "default": ""}, "starts_in": {**SETTING, "default": ""},
+            "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "dropped": {"default": ""}, "scope": {**SETTING, "default": ""}, "starts_in": {**SETTING, "default": ""},
             "ariadne_dir": SETTING, "day_starts": SETTING, "tag_aliases": SETTING, "work_areas": SETTING, "nudge_every": SETTING, "nudge_hours": SETTING, "nudge_weekends": SETTING,
             "unclaimed_ladder": SETTING, "unclaimed_sounds": SETTING, "swiftbar_plugins": SETTING, "keyword": SETTING, "pdf_font": SETTING, "pdf_page": SETTING, "pdf_command": SETTING,
             **{"key_%s" % name: {**SETTING, "default": default} for name, default in KEYS.items()},

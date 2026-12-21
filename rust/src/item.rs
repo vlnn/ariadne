@@ -59,6 +59,7 @@ pub struct Item {
     pub today: Option<NaiveDate>,
     pub done: Option<NaiveDate>,
     pub project: Option<String>,
+    pub rank: Option<i64>,
     pub extra: Vec<(Edn, Edn)>,
 }
 
@@ -120,6 +121,7 @@ impl Item {
             "today" => self.today = Some(day_of(value)?),
             "done" => self.done = Some(day_of(value)?),
             "project" => self.project = Some(text_of(value)?),
+            "rank" => self.rank = Some(whole_of(value)?),
             _ => self.extra.push((key.clone(), value.clone())),
         }
         Ok(())
@@ -137,6 +139,7 @@ impl Item {
         let optional = [("due", self.due), ("today", self.today), ("done", self.done)];
         entries.extend(optional.into_iter().filter_map(|(name, day)| day.map(|day| (keyword(name), day_form(day)))));
         entries.extend(self.project.iter().map(|id| (keyword("project"), string(id))));
+        entries.extend(self.rank.map(|rank| (keyword("rank"), Edn::Int(rank))));
         entries.extend(self.extra.iter().cloned());
         Edn::Map(entries)
     }
@@ -154,6 +157,7 @@ fn blank_item() -> Item {
         today: None,
         done: None,
         project: None,
+        rank: None,
         extra: Vec::new(),
     }
 }
@@ -162,6 +166,13 @@ fn text_of(value: &Edn) -> Result<String, String> {
     match value {
         Edn::Str(text) => Ok(text.clone()),
         other => Err(format!("expected a string, found {other}")),
+    }
+}
+
+fn whole_of(value: &Edn) -> Result<i64, String> {
+    match value {
+        Edn::Int(number) => Ok(*number),
+        other => Err(format!("expected a whole number, found {other}")),
     }
 }
 
@@ -228,7 +239,7 @@ mod tests {
     use super::*;
     use crate::edn::parse;
 
-    const FULL: &str = r#"{:id "a1" :kind :idea :status :done :text "Learn org" :areas #{:study :tools} :created "2026-11-01" :due "2026-12-01" :today "2026-11-29" :done "2026-11-29" :project "p1" :note "kept"}"#;
+    const FULL: &str = r#"{:id "a1" :kind :idea :status :done :text "Learn org" :areas #{:study :tools} :created "2026-11-01" :due "2026-12-01" :today "2026-11-29" :done "2026-11-29" :project "p1" :rank 3 :note "kept"}"#;
 
     #[test]
     fn round_trips_every_field_and_unknown_keys() {
@@ -244,7 +255,7 @@ mod tests {
 
     #[test]
     fn rejects_broken_items() {
-        for source in [r#"{:text "no id"}"#, r#"{:id "a" :kind :chore}"#, r#"{:id "a" :due "soon"}"#, "[1]"] {
+        for source in [r#"{:text "no id"}"#, r#"{:id "a" :kind :chore}"#, r#"{:id "a" :due "soon"}"#, r#"{:id "a" :rank "first"}"#, "[1]"] {
             assert!(Item::from_edn(&parse(source).unwrap()).is_err(), "from_edn should reject {source}");
         }
     }

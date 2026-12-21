@@ -11,6 +11,26 @@
       "text": "",
       "opacity": 0.0,
       "openlinksexternally": false,
+      "events": [
+        {
+          "triggers": [
+            "changed"
+          ],
+          "action": {
+            "type": "script",
+            "src": "scripts/ariadne",
+            "args": [
+              "ui",
+              "moved",
+              "{value:canvas.src}",
+              "{value:query.text}",
+              "{var:view}",
+              "{var:dropped}"
+            ],
+            "async": true
+          }
+        }
+      ],
       "accessibility": {
         "label": "Board, timeline or help article"
       }

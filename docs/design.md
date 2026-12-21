@@ -39,8 +39,11 @@ data folder      items.edn  journal.edn  budgets.edn  resume.edn  reminders.edn 
 | `leave` | ⌃[ |
 | `tick` | every half minute, to refresh |
 | `earlier` / `later` | ⌥↑ / ⌥↓ |
+| `moved` | the canvas goes to another address |
 
 A hotkey can open the panel in a view instead of the list: it sets the workflow variable `starts_in` to the view's name, and `start` then draws that view. The fourth hotkey sets it to `next`.
+
+**Drops on the board.** A page in the canvas cannot call the helper. The board's script (`rust/src/board.js`) reports a drop by sending the web view to `about:blank?ariadne-drop=<stamp>&…`, with the card, where it came from and where it landed. The canvas's `changed` event runs `ui moved <address> <typed> <view> <dropped>`; `board.rs` reads the drop, changes the items, and the answer draws the board again. Every page the canvas draws fires that event, so `moved` answers `{}` to an address that is no drop, to a view that is not the board, and to a stamp it has acted on already, which the `dropped` variable holds.
 
 The answer is a JSON update of the panel's element ids. `view` and `back` are workflow variables that hold where the user is and the search to return to. ⇧↩ is caught through the search field's line break.
 
@@ -60,11 +63,11 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 |---|---|
 | Entry and CLI | `main.rs` |
 | Storage | `store.rs` (folder, open/save, migration from `~/areas`), `edn.rs`, `item.rs` |
-| Items | `capture.rs` (capture syntax), `search.rs`, `edit.rs` (edit line, bulk patch), `project.rs` |
+| Items | `capture.rs` (capture syntax), `search.rs`, `edit.rs` (edit line, bulk patch), `project.rs`, `board.rs` (the board's columns, and what a drop on it changes) |
 | Panel | `panel.rs` (what each key does in each view), `panel/reminders.rs`, `panel/budgets.rs`, `panel/next.rs` (the view of what waits), `panel/resume.rs` (the Resume rows and a line's menu), `view.rs`, `render.rs`, `line.rs` (`ari <text>` results), `recent.rs` |
 | Keys | `keys.rs`: the keys the configuration sets, spelled into the hints and the help |
 | Help | `guide.rs`: the `?` view. It is the source of truth for the help text: each `Topic` is a row (title and one line) and the article that ↩ opens (paragraphs and examples), drawn by `html.rs` |
-| Views | `charts.rs` (stats), `html.rs` (board, timeline), `glance.rs` |
+| Views | `charts.rs` (stats), `html.rs` (board, timeline), `board.js` (the board's drag and drop, built into the page), `glance.rs` |
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
 | Clock | `journal.rs` (transitions → blocks), `clock.rs` (start, stop, totals, tally import), `timewords.rs` (a time at either end of a line), `days.rs` (day start, windows), `gaps.rs` (unclaimed time, splits), `amend.rs` (block edits), `retag.rs`, `undo.rs`, `aliases.rs` |
 | Around the clock | `split.rs` (work against everything else), `budget.rs`, `resume.rs` (which free lines are offered again), `nudge.rs`, `bar.rs` (SwiftBar), `remind.rs` + `repeats.rs` (reminders, launchd agents) |
@@ -72,7 +75,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 
 ## Data model
 
-- **Item:** `:id :kind :status :text :areas :created`, optionally with `:due :done :today :project`. Untagged items are in `:inbox`. "Today" is the value of `:today`, not a flag.
+- **Item:** `:id :kind :status :text :areas :created`, optionally with `:due :done :today :project :rank`. `:rank` is an item's place among the cards around it on the board; items without one follow in the list's order. Untagged items are in `:inbox`. "Today" is the value of `:today`, not a flag.
 - **Journal:** an append-only list of transitions `{:at … :item id | :line "text #tags" | :stop true}`. A block runs from one transition to the next.
 - **Budget:** a period, a target (`#area`, `^project` or words) and a length. Matching happens at read time, so retagging a block moves its time.
 - **Reminder:** a line in `reminders.edn`, plus one launchd agent per reminder that runs Alfred's `remind` trigger. A missing line makes the agent remove itself.
@@ -87,6 +90,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
   | `wrapper.rs` | the shell wrapper, using a stand-in for cargo |
   | `leave.rs` | going back with ⌃[ |
   | `next.rs` | opening the panel in `next` through `starts_in` |
+  | `board.rs` | a drop reported by the canvas, down to the line written in `items.edn` |
   | `clock.rs` | the clock and the tally import, which is skipped without `sqlite3` |
   | `remind.rs` | setting and firing reminders against a scratch home folder |
 
@@ -146,6 +150,7 @@ These are proposals drawn from the current code and docs. None of them has been 
 - In `docs/testing.md`, C19b asks which stepping keys work. Settle that, then drop whichever pair doesn't.
 
 **Possible features**
-- Make done, drop and today changes on items undoable. Today `undo` covers only time edits.
+- Make done, drop and today changes on items undoable, and drops on the board with them. Today `undo` covers only time edits.
+- Use the board's order in the list and the exports too, or say in a row that an area has an order of its own.
 - Show budgets in the menu bar menu next to the running task.
 - Add a `+week` list for items due or done this week, to match the time windows.

@@ -164,7 +164,7 @@ An **area** is a tag that never finishes, and everything is grouped by area. A *
 - **Add to it:** `Buy timber ^shed`. A task with no `#area` takes the project's areas. A `^` that matches no project is refused.
 - **See it:** `^shed` lists the project and its open tasks. `^shed +done` lists the finished ones. The project's own menu has **Its tasks…**.
 - **Add to it from its menu:** ↩ on the project, ↩ on **Add a task…**, the first entry, type the task, ↩. The list of its tasks (`^shed` alone, or Its tasks…) has the same as a row under the project, **Add a task to …**. Areas, a kind and a due date can be typed as in any new item; with no area the task takes the project's.
-- **Move a task:** Edit…, then change the `^` word. For many tasks, use Edit all… with `^shed` or `^none`.
+- **Move a task:** Edit…, then change the `^` word. For many tasks, use Edit all… with `^shed` or `^none`. On the `board` (chapter 11), drag it onto the project or out of it.
 
 **Example:** after `Rebuild shed !project #home` and `Buy timber ^shed`, the search `!project` shows "Rebuild shed · 0 of 1 done".
 
@@ -251,11 +251,23 @@ A new item or a free line whose first word is a view's name, such as `board meet
 |---|---|
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
 | `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E ⌘K return here, not to the list |
-| `board` | one column per area with its open items; today's picks and overdue items are marked |
+| `board` | one column per area with its open items; today's picks and overdue items are marked. Its cards are dragged with the mouse to restructure the items |
 | `timeline` | weeks across, areas down: what was done and what is due when. Each column is a whole week, and this week is named |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 | `next` | what waits to be taken up: the suggestions with their reasons, and keys that act at once |
+
+**Board:** this view is for seeing everything open at once and putting it in shape, with the mouse. Every item is a card. A project is a card that holds its tasks of the same area; a task whose project is in another column is drawn on its own. Pick a card up and a blue line shows where it would land. Every drop is saved at once, and the bottom line says what it did.
+
+| Drop a card | And |
+|---|---|
+| in another column | it changes area: the area it came from is swapped for the new one, and its other areas stay. A project takes along the tasks drawn inside it |
+| on a project | it becomes one of the project's tasks, at the place of the blue line |
+| out of its project, anywhere else in a column | it leaves the project |
+| higher or lower | it keeps that place. A column ordered once stays in your order, and what is added later comes after it |
+| on **task**, **idea** or **project** above the columns | it becomes that kind. A task or an idea made a project leaves the project it was in |
+
+The order is the board's own: the list and the other views sort as before. The line filters the board while you drag, so `board #home` is the place to order one area and `board !idea` the place to sort the ideas out. `undo` does not take a drop back; drag the card back instead.
 
 **Next:** this view is for pulling the next thing to work on. It lists the suggestions of chapter 2 in their order: carried over, then due, then the oldest of each area. The keys act without a menu:
 
@@ -273,9 +285,9 @@ After ⌘T, ⌘D, ⌘K and an edit the view stays open with what still waits, so
 
 **Help articles:** every help row that is not a view has an article: the row's line, a few paragraphs and examples to type. ↩ on the row opens it, from the help and from a `? word` row in the list. The line stays as it was, so ⌃[ returns to the same rows, and typing over an article searches again where it was opened.
 
-**Example:** `board` ↩, then `#w` shows only the areas that start with w. `board #w` ↩ gets there in one line. `? retag` ↩ opens the article on retagging blocks. `next` ↩ ↩ starts the clock on the first item that waits; `next` ↩ ⌘K drops it instead.
+**Example:** `board` ↩, then `#w` shows only the areas that start with w. Dragging "Fix the tap" from `#home` onto "Rebuild shed" makes it a task of the shed. `board #w` ↩ gets there in one line. `? retag` ↩ opens the article on retagging blocks. `next` ↩ ↩ starts the clock on the first item that waits; `next` ↩ ⌘K drops it instead.
 
-> Help: `stats, board, timeline, glance, time, help or ?`, `next`
+> Help: `stats, board, timeline, glance, time, help or ?`, `Drag on the board`, `next`
 
 ## 12. The glance and the time view
 
@@ -440,6 +452,7 @@ Everything is in the data folder, with one record per line. You can edit any of 
 | `:created` `:due` `:done` | `"YYYY-MM-DD"` |
 | `:today` | the day the item was picked for |
 | `:project` | the id of the project the item belongs to |
+| `:rank` | the item's place among its neighbours on the board, a whole number; only items placed by hand have one |
 
 Keys that Ariadne doesn't know, such as `:note` or `:url`, are kept as they are.
 
