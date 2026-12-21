@@ -285,6 +285,14 @@ After ⌘T, ⌘D, ⌘K and an edit the view stays open with what still waits, so
 
 **Help articles:** every help row that is not a view has an article: the row's line, a few paragraphs and examples to type. ↩ on the row opens it, from the help and from a `? word` row in the list. The line stays as it was, so ⌃[ returns to the same rows, and typing over an article searches again where it was opened.
 
+**Asking a chat model:** if you run a local model (llama.cpp's `llama-server`, or any server with an OpenAI-compatible `/v1/chat/completions` that honours a JSON schema), set **Chat model server** to its address. A question after `?` that no help row holds word for word, such as `? how do I move a task to another day`, is then put to the model, and so is one typed in the help. The list leads with **Asking the chat model…**, and a moment after you stop typing it shows up to three help rows, the best first; ↩ on one opens its article.
+
+- The model can only name rows that exist, so it cannot invent a key or a command.
+- It is sent the question and the help's rows with their examples. Your items, areas and time never leave the helper.
+- Only `?` asks. `help word` and plain words are matched as before, so a task that begins with "help" is never sent.
+- An answer is kept until the help changes. A server that fails shows **The chat model did not answer** with the reason, and is tried again after a minute and a half.
+- **Chat model** names the model when the server serves several; leave it empty for a server with one. The rows and examples come to about 4,000 tokens, so a context of 8k is enough.
+
 **Example:** `board` ↩, then `#w` shows only the areas that start with w. Dragging "Fix the tap" from `#home` onto "Rebuild shed" makes it a task of the shed. `board #w` ↩ gets there in one line. `? retag` ↩ opens the article on retagging blocks. `next` ↩ ↩ starts the clock on the first item that waits; `next` ↩ ⌘K drops it instead.
 
 > Help: `stats, board, timeline, glance, time, help or ?`, `Drag on the board`, `next`
@@ -416,6 +424,7 @@ These settings are in Alfred › Workflows › Ariadne › Configure. In a termi
 | Keyword | `keyword` | `ari` |
 | Second hotkey's filter | `hotkey_filter` | `#w` |
 | PDF page size / font / send command | `pdf_page`, `pdf_font`, `pdf_command` | `a5`, Georgia, none |
+| Chat model server / model / API key | `chat_url`, `chat_model`, `chat_key` | none: no model is asked. `http://127.0.0.1:8080` asks a llama-server on this Mac (chapter 11) |
 | Key: capture the line / start the clock on the line / everything listed | `key_capture`, `key_start`, `key_all` | `⌘↩`, `⌥↩`, `⌘⇧↩` |
 | Key: done / today / edit / drop | `key_done`, `key_today`, `key_edit`, `key_drop` | `⌘D`, `⌘T`, `⌘E`, `⌘K` |
 | Key: back / close | `key_back`, `key_close` | `⌘.`, `⌘W` |

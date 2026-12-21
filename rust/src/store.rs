@@ -26,6 +26,7 @@ pub struct Store {
     pub resume: crate::resume::Marks,
     pub scope: String,
     pub work: crate::split::Areas,
+    pub chat: Option<crate::ask::Chat>,
 }
 
 pub fn data_dir() -> PathBuf {
@@ -87,7 +88,7 @@ impl Store {
         let journal = Journal::open(&dir)?;
         let reminders = crate::remind::Reminders::open(&dir)?;
         let data = dir.clone();
-        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), budgets: crate::budget::load(&data)?, resume: crate::resume::load(&data)?, scope: String::new(), work: crate::split::work_areas("", &Default::default()) })
+        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), budgets: crate::budget::load(&data)?, resume: crate::resume::load(&data)?, scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None })
     }
 
     pub fn today(&self) -> NaiveDate {

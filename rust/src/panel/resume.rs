@@ -139,7 +139,7 @@ mod tests {
         let mut resume = crate::resume::Marks::default();
         resume.keep("tea");
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items: vec![task("tap", &["home"], "2026-11-05")], journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume, scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir, items: vec![task("tap", &["home"], "2026-11-05")], journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume, scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
     }
 
     fn today() -> NaiveDate {

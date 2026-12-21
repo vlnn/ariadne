@@ -1,5 +1,6 @@
 mod aliases;
 mod amend;
+mod ask;
 mod bar;
 mod board;
 mod budget;
@@ -73,6 +74,12 @@ fn now() -> NaiveDateTime {
     pinned_now().unwrap_or_else(|| chrono::Local::now().naive_local())
 }
 
+fn chat_model() -> Option<ask::Chat> {
+    let setting = |name: &str| env::var(name).unwrap_or_default();
+    let folder = env::var_os("alfred_workflow_cache").map_or_else(env::temp_dir, std::path::PathBuf::from);
+    ask::chat(&setting("chat_url"), &setting("chat_model"), &setting("chat_key"), folder)
+}
+
 fn opened() -> Result<Store, String> {
     let starts = days::offset(&env::var("day_starts").unwrap_or_default());
     let dir = store::data_dir();
@@ -82,6 +89,7 @@ fn opened() -> Result<Store, String> {
     let mut store = Store::open(dir, now(), starts)?;
     store.aliases = aliases::parse(&env::var("tag_aliases").unwrap_or_default());
     store.work = split::work_areas(&env::var("work_areas").unwrap_or_default(), &store.aliases);
+    store.chat = chat_model();
     Ok(store)
 }
 
@@ -229,7 +237,7 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         "arrow-back" if arg(args, 0).is_empty() => Ok(serde_json::json!({})),
         "arrow-back" => Ok(left(&store, args)),
         "moved" => panel::moved(&mut store, arg(args, 0), &Spot { typed: arg(args, 1), selected: "", view: arg(args, 2), back: "" }, arg(args, 3), today),
-        "tick" => Ok(panel::tick(&store, arg(args, 0), arg(args, 1), arg(args, 2))),
+        "tick" => Ok(panel::tick(&store, arg(args, 0), arg(args, 1), arg(args, 2), arg(args, 3))),
         "earlier" => panel::step(&store, &spot, -1, today),
         "later" => panel::step(&store, &spot, 1, today),
         other => Err(format!("unknown ui action {other:?}")),
@@ -241,6 +249,10 @@ fn cli(args: &[String]) -> Result<String, String> {
     let today = store.today();
     let rest = |from: usize| args.get(from..).unwrap_or_default().join(" ");
     match arg(args, 0) {
+        "ask-help" => {
+            panel::ask_help(&store, &rest(1));
+            Ok(String::new())
+        }
         "add" => added(&mut store, &rest(1), today),
         "remind" => remind_command(&mut store, &args[1..]),
         "line" => Ok(line::listed(&store, &rest(1), today).to_string()),
@@ -262,6 +274,7 @@ fn main() -> ExitCode {
     if arg(&args, 0) == "ui" {
         let action = panel_action(arg(&args, 1), args.get(2..).unwrap_or_default());
         let answer = action.unwrap_or_else(|message| panel::failure(&message));
+        let answer = if chat_model().is_some() { panel::with_pulse(answer, typed_line(&args)) } else { answer };
         println!("{}", panel::with_hint(answer, typed_line(&args)));
         return ExitCode::SUCCESS;
     }

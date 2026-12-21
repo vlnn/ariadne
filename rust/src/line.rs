@@ -131,7 +131,7 @@ mod tests {
         let mut journal = journal(&[]);
         journal.dir = dir.clone();
         let items = vec![task("pass", &["admin"], "2026-11-20")];
-        Store { dir: dir.clone(), items, journal, now: at("15:00"), starts: Duration::zero(), aliases: Default::default(), reminders: crate::remind::Reminders::empty(&dir), power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir: dir.clone(), items, journal, now: at("15:00"), starts: Duration::zero(), aliases: Default::default(), reminders: crate::remind::Reminders::empty(&dir), power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
     }
 
     fn today() -> NaiveDate {

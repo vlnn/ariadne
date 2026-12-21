@@ -218,7 +218,7 @@ mod tests {
     fn store(entries: &[(&str, Target)], now: &str) -> Store {
         let mut tap = task("tap", &["home"], "2026-11-05");
         tap.text = "Fix the leaking kitchen tap".into();
-        Store { dir: PathBuf::from("/data"), items: vec![tap], journal: journal(entries), now: at(now), starts: Duration::zero(), aliases: Default::default(), reminders: Default::default(), power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()) }
+        Store { dir: PathBuf::from("/data"), items: vec![tap], journal: journal(entries), now: at(now), starts: Duration::zero(), aliases: Default::default(), reminders: Default::default(), power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
     }
 
     #[test]

@@ -1194,6 +1194,69 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<key>config</key>
 			<dict>
 				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string>http://127.0.0.1:8080</string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>A llama-server or another OpenAI-compatible server on this Mac. With it, a question after ? that no help line holds word for word is put to the model, which answers with lines of the help. Empty means no model is asked</string>
+			<key>label</key>
+			<string>Chat model server</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>chat_url</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string>the name or alias of a model</string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>The model the server should answer with, as the server names it. Empty leaves the choice to a server that serves one model</string>
+			<key>label</key>
+			<string>Chat model</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>chat_model</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string></string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Only if the server was started with a key</string>
+			<key>label</key>
+			<string>Chat server API key</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>chat_key</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
 				<string>⌘↩</string>
 				<key>placeholder</key>
 				<string>⌘↩</string>
@@ -1383,7 +1446,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.13.0</string>
+	<string>0.14.0</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>
