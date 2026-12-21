@@ -44,7 +44,7 @@ const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
 const TIME_VIEW: &str = "time";
 const BOARD_VIEW: &str = "board";
-const BOARD_HINT: &str = "Filter with words, #area, !kind · drag a card to move it · {all} actions for these · ⌃[ back to the list";
+const BOARD_HINT: &str = "Filter with words, #area, !kind · drag a card to move it, double-click it to edit · {all} actions for these · ⌃[ back to the list";
 const GLANCE_VIEW: &str = "glance";
 const RETAG_VIEW: &str = "retag";
 const FROM_GLANCE: &str = "from:glance";
@@ -111,6 +111,7 @@ const COMMANDS: [(&str, &str, &str); 4] = [
     ("bar", "menubar.rectangle", "install the SwiftBar plugin that shows the clock in the menu bar"),
 ];
 const FROM_STATS: &str = "from:stats ";
+const FROM_BOARD: &str = "from:board ";
 const FROM_MENU: &str = "menu:";
 const FROM_TASKS: &str = "tasks:";
 const FROM_BLOCKS: &str = "from:time ";
@@ -523,9 +524,9 @@ fn every_open_item(store: &Store, filter: &str) -> String {
     }
 }
 
-// stats and next keep their place: a menu or an edit opened there leads back there, with the view's filter
+// stats, next and the board keep their place: a menu or an edit opened there leads back there, with the view's filter
 fn list_view_behind(back: &str) -> Option<(&'static str, &str)> {
-    let ways = [(FROM_STATS, STATS_VIEW), (next::FROM, next::VIEW)];
+    let ways = [(FROM_STATS, STATS_VIEW), (next::FROM, next::VIEW), (FROM_BOARD, BOARD_VIEW)];
     ways.into_iter().find_map(|(way, view)| back.strip_prefix(way).map(|filter| (view, filter)))
 }
 
@@ -1218,19 +1219,39 @@ fn dropped(store: &mut Store, drop: &board::Drop, today: NaiveDate) -> Result<St
     told
 }
 
-// the canvas reports every page it goes to: only the board's own drops are acted on, and each one once
-pub fn moved(store: &mut Store, url: &str, spot: &Spot, last: &str, today: NaiveDate) -> Result<Value, String> {
-    let Some(asked) = board::asked(url).filter(|asked| spot.view == BOARD_VIEW && asked.stamp != last) else {
-        return Ok(nothing_to_do());
-    };
-    let told = dropped(store, &asked.drop, today);
-    let mut ids = board_ids(store, &spot.typed.replace('\n', ""), today, asked.scroll);
+fn edit_from_board(store: &Store, id: &str, filter: &str, today: NaiveDate) -> Result<Value, String> {
+    edit_view(store, id, &format!("{FROM_BOARD}{filter}"), today)
+}
+
+fn board_after(store: &Store, filter: &str, scroll: u32, told: Result<String, String>, today: NaiveDate) -> Value {
+    let mut ids = board_ids(store, filter, today, scroll);
     let notice = match &told {
         Ok(message) => status(message, "labelColor"),
         Err(problem) => status(problem, "systemRedColor"),
     };
     ids.insert("notice".into(), notice);
-    Ok(json!({ "variables": { "dropped": asked.stamp }, "update": { "ids": ids } }))
+    json!({ "update": { "ids": ids } })
+}
+
+fn granted(store: &mut Store, asked: &board::Asked, filter: &str, today: NaiveDate) -> Value {
+    let told = match &asked.wish {
+        board::Wish::Drop(drop) => dropped(store, drop, today),
+        board::Wish::Edit(id) => match edit_from_board(store, id, filter, today) {
+            Ok(editing) => return editing,
+            Err(problem) => Err(problem),
+        },
+    };
+    board_after(store, filter, asked.scroll, told, today)
+}
+
+// the canvas reports every page it goes to: only what the board's own page asks is acted on, and each time once
+pub fn moved(store: &mut Store, url: &str, spot: &Spot, last: &str, today: NaiveDate) -> Result<Value, String> {
+    let Some(asked) = board::asked(url).filter(|asked| spot.view == BOARD_VIEW && asked.stamp != last) else {
+        return Ok(nothing_to_do());
+    };
+    let mut answer = granted(store, &asked, &spot.typed.replace('\n', ""), today);
+    answer["variables"]["dropped"] = json!(asked.stamp);
+    Ok(answer)
 }
 
 fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
@@ -2718,10 +2739,32 @@ mod tests {
     }
 
     #[test]
+    fn a_double_click_on_the_board_edits_the_card_and_leads_back() {
+        let mut store = store("boardedit");
+        let opened = moved(&mut store, "about:blank?ariadne-drop=9&at=30&item=tap&edit=1", &spot("#h\n", "", "board", ""), "8", day(TODAY)).unwrap();
+        assert_eq!((opened["variables"].clone(), text_of(&opened, "query"), uids(&opened)), (json!({ "view": "edit:tap", "back": "from:board #h", "dropped": "9" }), "task tap #home", vec![SAVE.to_string()]), "a double click should put the card in the line, remember the board's filter and count as acted on");
+        assert_eq!(opened["update"]["ids"]["canvas"], json!({ "opacity": 0.0 }), "the board should give way to the edit");
+        let saved = enter(&mut store, &spot("Fix the tap #home", SAVE, "edit:tap", "from:board #h"), day(TODAY)).unwrap();
+        let page = saved["update"]["ids"]["canvas"]["text"].as_str().unwrap_or_default();
+        assert_eq!((saved["variables"]["view"].as_str(), text_of(&saved, "query"), text_of(&saved, "notice")), (Some("board"), "#h", "Saved: Fix the tap"), "saving should lead back to the board with its filter and say what was saved");
+        assert!(page.contains("</span>Fix the tap</div>"), "the board should show the new text");
+        let left = leave(&store, &spot("anything", SAVE, "edit:tap", "from:board #h"), day(TODAY));
+        assert_eq!((left["variables"]["view"].as_str(), text_of(&left, "query")), (Some("board"), "#h"), "cancelling should lead back to the board too");
+    }
+
+    #[test]
+    fn a_double_click_on_a_card_that_is_gone_draws_the_board_and_says_so() {
+        let mut store = store("boardeditgone");
+        let answer = moved(&mut store, "about:blank?ariadne-drop=9&item=ghost&edit=1", &spot("", "", "board", ""), "", day(TODAY)).unwrap();
+        assert_eq!((answer["update"]["ids"]["notice"]["colour"].as_str(), answer["variables"].clone()), (Some("systemRedColor"), json!({ "dropped": "9" })), "an edit that cannot open should say why in red and stay on the board");
+        assert!(answer["update"]["ids"]["canvas"]["text"].as_str().is_some_and(|page| page.contains("data-id=\"tap\"")), "the board should be drawn again, since the page has left it");
+    }
+
+    #[test]
     fn the_board_says_in_the_line_that_its_cards_can_be_dragged() {
         let store = store("boardhint");
         let opened = open_view(&store, "board", "", day(TODAY)).unwrap();
-        assert!(opened["update"]["ids"]["query"]["placeholder"].as_str().is_some_and(|hint| hint.contains("drag a card to move it")), "the board's hint should mention dragging");
+        assert!(opened["update"]["ids"]["query"]["placeholder"].as_str().is_some_and(|hint| hint.contains("drag a card to move it, double-click it to edit")), "the board's hint should mention dragging and editing");
     }
 
     #[test]

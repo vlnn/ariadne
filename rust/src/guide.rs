@@ -8,7 +8,7 @@ pub struct View {
 pub const VIEWS: [View; 7] = [
     View { name: "help", glyph: "questionmark.circle", title: "Help", note: "the keys, the filters and the views, as rows" },
     View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
-    View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items · drag a card to another area, into a project, up or down, or onto a kind" },
+    View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items · drag a card to another area, into a project, up or down, or onto a kind · double-click it to edit" },
     View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
     View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ↩ lists its blocks to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
@@ -493,13 +493,14 @@ pub const TOPICS: [Topic; 34] = [
     },
     Topic {
         title: "Drag on the board",
-        note: "with the mouse: a card to another area, into or out of a project, up or down, or onto task, idea or project above the columns · every drop is saved at once",
+        note: "with the mouse: a card to another area, into or out of a project, up or down, or onto task, idea or project above the columns · double-click a card to edit it",
         article: &[
             "The board is the one view worked with the mouse. Every item is a card, and a project is a card that holds its tasks of the same area. Pick a card up and a blue line shows where it would land.",
             "Dropped in another column, the card changes area: the area it was dragged from is swapped for the new one, and its other areas stay. A project takes along the tasks drawn inside it.",
             "Dropped on a project, the card becomes one of its tasks, at the place of the blue line. Dragged out of a project to anywhere else in a column, it leaves the project. A task whose project is in another column is drawn on its own, and it keeps its project when it moves.",
             "Dropped higher or lower, the card keeps that place. A column you have ordered once stays in your order, and what is added later comes after it. The order is the board's: the list and the other views sort as before.",
             "Dropped on task, idea or project above the columns, the card becomes that kind. A task or an idea made a project leaves the project it was in.",
+            "Double-click a card to change its text or anything else about it: the item comes into the line as with Edit…, ↩ saves, ⌃[ cancels, and both lead back to the board.",
             "The line still filters the board while you drag. The bottom line says what each drop did, and `undo` does not take a drop back: drag the card back instead.",
         ],
         examples: &[
