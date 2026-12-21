@@ -26,7 +26,7 @@ h1 { font-size: 11px; font-weight: 600; color: var(--soft); margin: 0 0 10px; le
 .item.picked .mark { color: #ff9f0a; }
 .item small { color: var(--soft); margin-left: .4em; white-space: nowrap; }
 .item.late small { color: var(--late); }
-.item[draggable] { cursor: grab; -webkit-user-select: none; }
+.item[draggable] { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-user-drag: element; }
 .item.project > .tasks { margin-left: 1.2em; min-height: 6px; }
 .item.project > .head { font-weight: 600; }
 .kinds { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; color: var(--soft); font-size: 11px; }
