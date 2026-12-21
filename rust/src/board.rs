@@ -62,11 +62,17 @@ pub enum Drop {
     Kind { item: String, kind: Kind },
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Wish {
+    Drop(Drop),
+    Edit(String),
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Asked {
     pub stamp: String,
     pub scroll: u32,
-    pub drop: Drop,
+    pub wish: Wish,
 }
 
 fn hex(byte: u8) -> Option<u8> {
@@ -105,12 +111,19 @@ fn drop_of(field: &dyn Fn(&str) -> String) -> Option<Drop> {
     }
 }
 
-// the board's page reports a drop by sending its web view to a URL that carries it
+fn wish_of(field: &dyn Fn(&str) -> String) -> Option<Wish> {
+    match field("edit").is_empty() {
+        true => drop_of(field).map(Wish::Drop),
+        false => Some(field("item")).filter(|id| !id.is_empty()).map(Wish::Edit),
+    }
+}
+
+// the board's page reports a drop or a double click by sending its web view to a URL that carries it
 pub fn asked(url: &str) -> Option<Asked> {
     let fields = fields(url);
     let field = |name: &str| fields.iter().find(|(key, _)| key == name).map(|(_, value)| value.clone()).unwrap_or_default();
     let stamp = Some(field(STAMP)).filter(|stamp| !stamp.is_empty())?;
-    Some(Asked { stamp, scroll: field("at").parse().unwrap_or(0), drop: drop_of(&field)? })
+    Some(Asked { stamp, scroll: field("at").parse().unwrap_or(0), wish: wish_of(&field)? })
 }
 
 fn found<'a>(items: &'a [Item], id: &str, gone: &str) -> Result<&'a Item, String> {
@@ -290,9 +303,11 @@ mod tests {
     #[test]
     fn reads_a_drop_from_the_url_the_page_goes_to() {
         let cases = [
-            ("about:blank?ariadne-drop=17&at=240&item=tap&from=home&under=&to=work&into=&before=mail", Some(Asked { stamp: "17".into(), scroll: 240, drop: placed("tap", "home", "", "work", "", "mail") })),
-            ("about:blank?ariadne-drop=18&item=tap&from=home&under=shed&to=d%C3%A9p%C3%B4t%20a&into=p1&before=", Some(Asked { stamp: "18".into(), scroll: 0, drop: placed("tap", "home", "shed", "dépôt a", "p1", "") })),
-            ("about:blank?ariadne-drop=19&at=3&item=tap&kind=idea", Some(Asked { stamp: "19".into(), scroll: 3, drop: Drop::Kind { item: "tap".into(), kind: Kind::Idea } })),
+            ("about:blank?ariadne-drop=17&at=240&item=tap&from=home&under=&to=work&into=&before=mail", Some(Asked { stamp: "17".into(), scroll: 240, wish: Wish::Drop(placed("tap", "home", "", "work", "", "mail")) })),
+            ("about:blank?ariadne-drop=18&item=tap&from=home&under=shed&to=d%C3%A9p%C3%B4t%20a&into=p1&before=", Some(Asked { stamp: "18".into(), scroll: 0, wish: Wish::Drop(placed("tap", "home", "shed", "dépôt a", "p1", "")) })),
+            ("about:blank?ariadne-drop=19&at=3&item=tap&kind=idea", Some(Asked { stamp: "19".into(), scroll: 3, wish: Wish::Drop(Drop::Kind { item: "tap".into(), kind: Kind::Idea }) })),
+            ("about:blank?ariadne-drop=23&at=40&item=tap&edit=1", Some(Asked { stamp: "23".into(), scroll: 40, wish: Wish::Edit("tap".into()) })),
+            ("about:blank?ariadne-drop=24&edit=1", None),
             ("about:blank?ariadne-drop=20&item=tap&kind=chore", None),
             ("about:blank?ariadne-drop=21&item=tap&from=home", None),
             ("about:blank?ariadne-drop=22&to=work", None),

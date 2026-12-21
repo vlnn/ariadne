@@ -267,6 +267,8 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | higher or lower | it keeps that place. A column ordered once stays in your order, and what is added later comes after it |
 | on **task**, **idea** or **project** above the columns | it becomes that kind. A task or an idea made a project leaves the project it was in |
 
+Double-click a card to edit it: the item comes into the line in capture syntax, as with Edit… (chapter 6). ↩ saves, ⌃[ cancels, and both lead back to the board with its filter.
+
 The order is the board's own: the list and the other views sort as before. The line filters the board while you drag, so `board #home` is the place to order one area and `board !idea` the place to sort the ideas out. `undo` does not take a drop back; drag the card back instead.
 
 **Next:** this view is for pulling the next thing to work on. It lists the suggestions of chapter 2 in their order: carried over, then due, then the oldest of each area. The keys act without a menu:

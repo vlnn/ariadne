@@ -95,6 +95,11 @@
     else if (list && !staysPut(list)) send(placeOf(list));
   });
 
+  document.addEventListener('dblclick', function (event) {
+    var card = closest(event.target, '.item');
+    if (card) send({ item: card.dataset.id, edit: 1 });
+  });
+
   document.addEventListener('dragend', function () {
     slot.remove();
     lit(null);
