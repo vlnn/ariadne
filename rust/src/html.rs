@@ -1,3 +1,4 @@
+use crate::board::{Card, Column};
 use crate::charts::{week_label, week_start};
 use crate::guide::Topic;
 use crate::item::{format_day, Item, Kind, Status};
@@ -9,6 +10,7 @@ use std::collections::BTreeSet;
 const WEEKS_BEFORE: u64 = 2;
 const WEEKS: usize = 6;
 const CELL_LIMIT: usize = 4;
+const BOARD_SCRIPT: &str = include_str!("board.js");
 const STYLE: &str = "
 :root { color-scheme: light dark; --ink: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7; --paper: #ffffff; --card: #f5f5f7; --late: #d70015; --done: #248a3d; --now: #fff4d6; }
 @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f7; --soft: #98989d; --line: #3a3a3c; --paper: #1c1c1e; --card: #2c2c2e; --late: #ff6961; --done: #30d158; --now: #3a3320; } }
@@ -24,6 +26,15 @@ h1 { font-size: 11px; font-weight: 600; color: var(--soft); margin: 0 0 10px; le
 .item.picked .mark { color: #ff9f0a; }
 .item small { color: var(--soft); margin-left: .4em; white-space: nowrap; }
 .item.late small { color: var(--late); }
+.item[draggable] { cursor: grab; -webkit-user-select: none; }
+.item.project > .tasks { margin-left: 1.2em; min-height: 6px; }
+.item.project > .head { font-weight: 600; }
+.kinds { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; color: var(--soft); font-size: 11px; }
+.kinds span { margin-right: 4px; }
+.kind { font-weight: 400; border: 1px dashed var(--line); border-radius: 6px; padding: 2px 8px; }
+.dragging .kind { color: var(--ink); border-color: var(--soft); }
+.kind.over { background: var(--now); border-style: solid; }
+.slot { height: 2px; margin: 1px 0; border-radius: 1px; background: #2a78d6; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
 th, td { border: 1px solid var(--line); padding: 4px 5px; vertical-align: top; text-align: left; font-weight: 400; }
 thead th { color: var(--soft); font-size: 11px; }
@@ -108,22 +119,62 @@ fn classes(item: &Item, today: NaiveDate) -> String {
     format!("item{picked}{late}")
 }
 
-fn board_item(item: &Item, today: NaiveDate) -> String {
+fn kind_mark(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Idea => "✦",
+        Kind::Project => "▸",
+        Kind::Task => "○",
+    }
+}
+
+fn card_line(item: &Item, today: NaiveDate) -> String {
     let due = item.due.map(|due| format!("<small>{}</small>", format_day(due))).unwrap_or_default();
-    format!("<div class=\"{}\"><span class=\"mark\">{}</span>{}{due}</div>", classes(item, today), mark(item, today), escaped(&item.text))
+    format!("<span class=\"mark\">{}</span>{}{due}", mark(item, today), escaped(&item.text))
 }
 
-fn board_column(area: &str, items: &[&Item], today: NaiveDate) -> String {
-    let lines: String = items.iter().map(|item| board_item(item, today)).collect();
-    format!("<section class=\"column\"><h2>#{}<span>{}</span></h2>{lines}</section>", escaped(area), items.len())
+fn card_open(item: &Item, today: NaiveDate, more: &str) -> String {
+    format!("<div class=\"{}{more}\" draggable=\"true\" data-id=\"{}\" data-kind=\"{}\">", classes(item, today), escaped(&item.id), item.kind.name())
 }
 
-pub fn board(overview: &Overview, lead: &str, today: NaiveDate) -> String {
+fn board_item(item: &Item, today: NaiveDate) -> String {
+    format!("{}{}</div>", card_open(item, today, ""), card_line(item, today))
+}
+
+fn board_project(card: &Card, today: NaiveDate) -> String {
+    let tasks: String = card.tasks.iter().map(|task| board_item(task, today)).collect();
+    let open = card_open(card.item, today, " project");
+    format!("{open}<div class=\"head\">{}</div><div class=\"cards tasks\" data-project=\"{}\">{tasks}</div></div>", card_line(card.item, today), escaped(&card.item.id))
+}
+
+fn board_card(card: &Card, today: NaiveDate) -> String {
+    match card.item.kind {
+        Kind::Project => board_project(card, today),
+        _ => board_item(card.item, today),
+    }
+}
+
+fn board_column(column: &Column, today: NaiveDate) -> String {
+    let cards: String = column.cards.iter().map(|card| board_card(card, today)).collect();
+    let area = escaped(column.area);
+    format!("<section class=\"column\" data-area=\"{area}\"><h2>#{area}<span>{}</span></h2><div class=\"cards\">{cards}</div></section>", column.count)
+}
+
+fn kind_targets() -> String {
+    let target = |kind: Kind| format!("<b class=\"kind\" data-kind=\"{0}\">{1} {0}</b>", kind.name(), kind_mark(kind));
+    format!("<div class=\"kinds\"><span>Drag a card to move it · drop it here to make it</span>{}</div>", [Kind::Task, Kind::Idea, Kind::Project].map(target).concat())
+}
+
+// a redrawn page opens where the one before it was scrolled to
+fn scrolled(to: u32) -> String {
+    if to == 0 { String::new() } else { format!("<script>scrollTo(0, {to});</script>") }
+}
+
+pub fn board(overview: &Overview, lead: &str, today: NaiveDate, scroll: u32) -> String {
     if overview.sections.is_empty() {
         return page(&overview.title, &format!("{lead}<p class=\"empty\">No open items match.</p>"));
     }
-    let columns: String = overview.sections.iter().map(|(area, items)| board_column(area, items, today)).collect();
-    page(&overview.title, &format!("{lead}<div class=\"board\">{columns}</div>"))
+    let columns: String = crate::board::columns(overview).iter().map(|column| board_column(column, today)).collect();
+    page(&overview.title, &format!("{lead}{}<div class=\"board\">{columns}</div><script>{BOARD_SCRIPT}</script>{}", kind_targets(), scrolled(scroll)))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -292,11 +343,28 @@ mod tests {
         let items = [picked, due("late", "home", "2026-11-20")];
         let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
         let overview = render::overview(&rows, &Query::default(), "Board".into());
-        let page = board(&overview, "", day(TODAY));
-        assert_eq!(page.matches("<section class=\"column\">").count(), 2, "board should have one column per area");
-        assert!(page.contains("<h2>#home<span>2</span></h2>"), "a column should show its area and count");
-        assert!(page.contains("class=\"item picked\"><span class=\"mark\">☀︎</span>task picked"), "today's picks should be marked on the board");
+        let page = board(&overview, "", day(TODAY), 0);
+        assert_eq!(page.matches("<section class=\"column\"").count(), 2, "board should have one column per area");
+        assert!(page.contains("<section class=\"column\" data-area=\"home\"><h2>#home<span>2</span></h2>"), "a column should name its area for a drop and show its count");
+        assert!(page.contains("class=\"item picked\" draggable=\"true\" data-id=\"picked\" data-kind=\"task\"><span class=\"mark\">☀︎</span>task picked"), "today's picks should be marked on the board, and every card should be one to drag");
         assert!(page.contains("class=\"item late\"") && page.contains("<small>2026-11-20</small>"), "overdue items should be marked and show their date");
+    }
+
+    #[test]
+    fn the_board_nests_tasks_in_their_project_and_offers_the_kinds() {
+        let shed = Item { kind: Kind::Project, ..task("shed", &["home"], "2026-11-01") };
+        let timber = Item { project: Some("shed".into()), ..task("timber", &["home"], "2026-11-02") };
+        let items = [shed, timber];
+        let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
+        let page = board(&render::overview(&rows, &Query::default(), "Board".into()), "", day(TODAY), 120);
+        let nested = "data-id=\"shed\" data-kind=\"project\"><div class=\"head\"><span class=\"mark\">▸</span>task shed</div><div class=\"cards tasks\" data-project=\"shed\"><div class=\"item\" draggable=\"true\" data-id=\"timber\"";
+        assert!(page.contains(nested), "a project should hold its tasks in a list a card can be dropped into: {page}");
+        for kind in ["task", "idea", "project"] {
+            assert!(page.contains(&format!("class=\"kind\" data-kind=\"{kind}\"")), "the board should offer {kind} to drop a card on");
+        }
+        assert!(page.contains("about:blank?ariadne-drop="), "the page should carry the script that reports a drop");
+        assert!(page.ends_with("<script>scrollTo(0, 120);</script></body></html>"), "a redrawn board should scroll back to where it was");
+        assert!(!board(&render::overview(&rows, &Query::default(), "Board".into()), "", day(TODAY), 0).contains("scrollTo"), "a board opened fresh should stay at the top");
     }
 
     #[test]
@@ -327,9 +395,9 @@ mod tests {
         let empty = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
         let pages = [
             ("the timeline", timeline(&refs, &Query::default(), "Timeline", "<p>lead</p>", day(TODAY)), "<table>"),
-            ("the board", board(&render::overview(&rows, &Query::default(), "Board".into()), "<p>lead</p>", day(TODAY)), "<div class=\"board\">"),
+            ("the board", board(&render::overview(&rows, &Query::default(), "Board".into()), "<p>lead</p>", day(TODAY), 0), "<div class=\"kinds\">"),
             ("an empty timeline", timeline(&[], &Query::default(), "Timeline", "<p>lead</p>", day(TODAY)), "<p class=\"empty\">"),
-            ("an empty board", board(&empty, "<p>lead</p>", day(TODAY)), "<p class=\"empty\">"),
+            ("an empty board", board(&empty, "<p>lead</p>", day(TODAY), 0), "<p class=\"empty\">"),
         ];
         for (name, page, body) in pages {
             assert!(page.contains(&format!("</h1><p>lead</p>{body}")), "{name} should put the lead between its title and its body: {page}");
@@ -339,7 +407,7 @@ mod tests {
     #[test]
     fn empty_views_say_so() {
         let overview = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
-        assert!(board(&overview, "", day(TODAY)).contains("No open items match."), "an empty board should say so");
+        assert!(board(&overview, "", day(TODAY), 0).contains("No open items match."), "an empty board should say so");
         assert!(timeline(&[], &Query::default(), "Timeline", "", day(TODAY)).contains("Nothing done or due matches."), "an empty timeline should say so");
     }
 }

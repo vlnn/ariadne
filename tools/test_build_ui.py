@@ -119,3 +119,10 @@ def test_the_arrows_step_back_and_enter(bundle):
     keys = shortcuts(bundle)
     assert keys["←"] == {"type": "script", "src": "scripts/ariadne", "args": ["ui", "arrow-back", "{var:view}", "{var:back}", "{value:query.text}"], "async": True}, "← should step back with the view, the way back and the line"
     assert keys["→"] == "{file:actions/enter.json}", "→ should enter like ↩"
+
+
+def test_the_canvas_tells_the_helper_where_its_page_went(bundle):
+    canvas = read(bundle, "components/items.json")["components"][0]
+    expected = {"type": "script", "src": "scripts/ariadne", "args": ["ui", "moved", "{value:canvas.src}", "{value:query.text}", "{var:view}", "{var:dropped}"], "async": True}
+    assert canvas["events"] == [{"triggers": ["changed"], "action": expected}], "a page the canvas goes to should reach the helper, with the line, the view and the last drop"
+    assert read(bundle, "ui.json")["variablesconfig"]["dropped"] == {"default": ""}, "the last drop acted on should be a variable the panel keeps"

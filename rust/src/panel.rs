@@ -1,4 +1,5 @@
 use crate::amend;
+use crate::board;
 use crate::capture::{self, Draft};
 use crate::charts;
 use crate::clock;
@@ -41,6 +42,8 @@ const EDIT_ALL_VIEW: &str = "editall";
 const HELP_VIEW: &str = "help";
 const STATS_VIEW: &str = "stats";
 const TIME_VIEW: &str = "time";
+const BOARD_VIEW: &str = "board";
+const BOARD_HINT: &str = "Filter with words, #area, !kind · drag a card to move it · {all} actions for these · ⌃[ back to the list";
 const GLANCE_VIEW: &str = "glance";
 const RETAG_VIEW: &str = "retag";
 const FROM_GLANCE: &str = "from:glance";
@@ -1188,13 +1191,37 @@ fn work_strip(store: &Store) -> String {
     split::strip(&[("Today", split_within(store, store.today_window())), ("This week", split_within(store, store.week_window()))], STRIP_COLOURS)
 }
 
-fn board_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
+fn board_ids(store: &Store, filter: &str, today: NaiveDate, scroll: u32) -> Ids {
     let search = search::widened(search::parse(filter, &store.items));
     let found = search::found(&store.items, &search, today);
     let title = format!("Board · {}", search::describe(&search));
-    let mut ids = canvas_ids(html::board(&render::overview(&found, &search.query, title.clone()), &work_strip(store), today));
+    let mut ids = canvas_ids(html::board(&render::overview(&found, &search.query, title.clone()), &work_strip(store), today, scroll));
     ids.insert("status".into(), status(&format!("{} items  ·  {title}", found.len()), QUIET));
     ids
+}
+
+fn dropped(store: &mut Store, drop: &board::Drop, today: NaiveDate) -> Result<String, String> {
+    let before = store.items.clone();
+    let told = board::apply(&mut store.items, drop, today).and_then(|message| store.save().map(|_| message));
+    if told.is_err() {
+        store.items = before;
+    }
+    told
+}
+
+// the canvas reports every page it goes to: only the board's own drops are acted on, and each one once
+pub fn moved(store: &mut Store, url: &str, spot: &Spot, last: &str, today: NaiveDate) -> Result<Value, String> {
+    let Some(asked) = board::asked(url).filter(|asked| spot.view == BOARD_VIEW && asked.stamp != last) else {
+        return Ok(nothing_to_do());
+    };
+    let told = dropped(store, &asked.drop, today);
+    let mut ids = board_ids(store, &spot.typed.replace('\n', ""), today, asked.scroll);
+    let notice = match &told {
+        Ok(message) => status(message, "labelColor"),
+        Err(problem) => status(problem, "systemRedColor"),
+    };
+    ids.insert("notice".into(), notice);
+    Ok(json!({ "variables": { "dropped": asked.stamp }, "update": { "ids": ids } }))
 }
 
 fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
@@ -1420,7 +1447,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
         next::VIEW => Ok(next::ids(store, filter, today)),
         TIME_VIEW => Ok(time_ids(store, filter)),
         GLANCE_VIEW => Ok(glance_ids(store, filter)),
-        "board" => Ok(board_ids(store, filter, today)),
+        BOARD_VIEW => Ok(board_ids(store, filter, today, 0)),
         "timeline" => Ok(timeline_ids(store, filter, today)),
         other => Err(format!("unknown view {other:?}")),
     }
@@ -1432,6 +1459,7 @@ fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Resul
         HELP_VIEW => HELP_HINT,
         TIME_VIEW | GLANCE_VIEW => TIME_HINT,
         next::VIEW => next::HINT,
+        BOARD_VIEW => BOARD_HINT,
         _ => VIEW_HINT,
     };
     ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
@@ -2551,6 +2579,57 @@ mod tests {
             let left = leave(&store, &spot("#w", "", name, ""), day(TODAY));
             assert_eq!((left["variables"].clone(), text_of(&left, "query")), (json!({ "view": "", "back": "" }), "#w"), "⎋ in {name} should return to the list with the same filter");
         }
+    }
+
+    fn areas_of(store: &Store, id: &str) -> Vec<String> {
+        store.items.iter().find(|item| item.id == id).unwrap().areas.iter().cloned().collect()
+    }
+
+    #[test]
+    fn a_drop_on_the_board_is_saved_and_the_board_is_drawn_again() {
+        let mut store = store("drop");
+        let url = "about:blank?ariadne-drop=7&at=90&item=tap&from=home&under=&to=work&into=&before=picked";
+        let answer = moved(&mut store, url, &spot("#w\n", "", "board", ""), "", day(TODAY)).unwrap();
+        let page = answer["update"]["ids"]["canvas"]["text"].as_str().unwrap();
+        assert_eq!((areas_of(&store, "tap"), text_of(&answer, "notice")), (vec!["work".to_string()], "Moved to #work: task tap"), "a drop should move the card and say so");
+        assert!(page.find("data-id=\"tap\"") < page.find("data-id=\"picked\"") && !page.contains("#home"), "the board should come back with the card where it was dropped, inside the line's filter");
+        assert!(page.contains("scrollTo(0, 90)"), "the board should come back where it was scrolled to");
+        assert_eq!(answer["variables"], json!({ "dropped": "7" }), "the drop's stamp should be remembered");
+        let reloaded = Store::open(store.dir.clone(), store.now, store.starts).unwrap();
+        assert_eq!(areas_of(&reloaded, "tap"), ["work"], "a drop should be written to the file");
+    }
+
+    #[test]
+    fn only_a_new_drop_on_the_board_is_acted_on() {
+        let drop = "about:blank?ariadne-drop=7&item=tap&from=home&under=&to=work&into=&before=";
+        let cases = [
+            ("a page that is no drop", "about:blank", "board", ""),
+            ("a page of another site", "https://example.com/?item=tap&to=work", "board", ""),
+            ("a drop that was already acted on", drop, "board", "7"),
+            ("a drop while another view is drawn", drop, "glance", ""),
+        ];
+        for (name, url, view, last) in cases {
+            let mut store = store("nodrop");
+            let answer = moved(&mut store, url, &spot("", "", view, ""), last, day(TODAY)).unwrap();
+            assert_eq!((answer, areas_of(&store, "tap")), (json!({}), vec!["home".to_string()]), "{name} should change nothing and draw nothing");
+        }
+    }
+
+    #[test]
+    fn a_drop_that_fails_draws_the_board_as_it_is_and_says_why() {
+        let mut store = store("baddrop");
+        let url = "about:blank?ariadne-drop=8&item=tap&from=home&under=&to=home&into=idea&before=";
+        let answer = moved(&mut store, url, &spot("", "", "board", ""), "7", day(TODAY)).unwrap();
+        assert_eq!(answer["update"]["ids"]["notice"], json!({ "text": "That project is not in the file any more", "colour": "systemRedColor" }), "a refused drop should say why in red");
+        assert!(answer["update"]["ids"]["canvas"]["text"].as_str().is_some_and(|page| page.contains("data-id=\"tap\"")), "the board should be drawn again, since the page has left it");
+        assert_eq!(store.items.iter().find(|item| item.id == "tap").unwrap().project, None, "a refused drop should leave the item alone");
+    }
+
+    #[test]
+    fn the_board_says_in_the_line_that_its_cards_can_be_dragged() {
+        let store = store("boardhint");
+        let opened = open_view(&store, "board", "", day(TODAY)).unwrap();
+        assert!(opened["update"]["ids"]["query"]["placeholder"].as_str().is_some_and(|hint| hint.contains("drag a card to move it")), "the board's hint should mention dragging");
     }
 
     #[test]

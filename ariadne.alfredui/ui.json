@@ -33,6 +33,9 @@
     "drawn": {
       "default": ""
     },
+    "dropped": {
+      "default": ""
+    },
     "scope": {
       "src": "variable",
       "scriptenv": true,

@@ -8,7 +8,7 @@ pub struct View {
 pub const VIEWS: [View; 7] = [
     View { name: "help", glyph: "questionmark.circle", title: "Help", note: "the keys, the filters and the views, as rows" },
     View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
-    View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items" },
+    View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items · drag a card to another area, into a project, up or down, or onto a kind" },
     View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
     View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ↩ lists its blocks to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
@@ -23,7 +23,7 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 33] = [
+pub const TOPICS: [Topic; 34] = [
     Topic {
         title: "Type to find items",
         note: "every word must appear in the text · with nothing typed: today's picks, then a row that counts what waits in next",
@@ -492,12 +492,30 @@ pub const TOPICS: [Topic; 33] = [
         ],
     },
     Topic {
+        title: "Drag on the board",
+        note: "with the mouse: a card to another area, into or out of a project, up or down, or onto task, idea or project above the columns · every drop is saved at once",
+        article: &[
+            "The board is the one view worked with the mouse. Every item is a card, and a project is a card that holds its tasks of the same area. Pick a card up and a blue line shows where it would land.",
+            "Dropped in another column, the card changes area: the area it was dragged from is swapped for the new one, and its other areas stay. A project takes along the tasks drawn inside it.",
+            "Dropped on a project, the card becomes one of its tasks, at the place of the blue line. Dragged out of a project to anywhere else in a column, it leaves the project. A task whose project is in another column is drawn on its own, and it keeps its project when it moves.",
+            "Dropped higher or lower, the card keeps that place. A column you have ordered once stays in your order, and what is added later comes after it. The order is the board's: the list and the other views sort as before.",
+            "Dropped on task, idea or project above the columns, the card becomes that kind. A task or an idea made a project leaves the project it was in.",
+            "The line still filters the board while you drag. The bottom line says what each drop did, and `undo` does not take a drop back: drag the card back instead.",
+        ],
+        examples: &[
+            ("board ↩", "the columns; drag a card from #home to #work and it is in #work"),
+            ("board #home ↩", "only #home; drag its cards up and down into the order you want"),
+            ("board !idea ↩", "only the ideas; drop one on task above the columns once it is something to do"),
+            ("^shed {all} board ↩", "the shed and its tasks; drag a task out of the project, or another one in"),
+        ],
+    },
+    Topic {
         title: "stats, board, timeline, glance, time, help or ?",
         note: "type one and it is a row; ↩ opens it · words after it filter it: time yesterday · ? word or help word explains that word right in the list · ↩ on a help line opens its article",
         article: &[
             "Type a view's name and it is a row; ↩ opens it. Inside a view the line filters what it shows, and ⌃[ returns to the list and keeps that filter.",
             "The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as Time: yesterday, and ↩ opens the view already filtered.",
-            "`stats` keeps the list and fills the pane with bars. `board` is a column per area. `timeline` has weeks across and areas down. `glance` draws where the time went, and `time` lists the clock's blocks. `next` lists what waits to be taken up and has a topic of its own.",
+            "`stats` keeps the list and fills the pane with bars. `board` is a column per area, with cards to drag. `timeline` has weeks across and areas down. `glance` draws where the time went, and `time` lists the clock's blocks. `next` lists what waits to be taken up and has a topic of its own.",
             "`?` or `help` lists these lines. `? word` explains a word right in the list, above the usual rows. ↩ on a help line opens its article, like this one, and typing there searches the help again.",
         ],
         examples: &[

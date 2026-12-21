@@ -1,6 +1,7 @@
 mod aliases;
 mod amend;
 mod bar;
+mod board;
 mod budget;
 mod capture;
 mod charts;
@@ -188,7 +189,7 @@ fn left(store: &Store, args: &[String]) -> Value {
 
 fn typed_line(args: &[String]) -> Option<&str> {
     match arg(args, 1) {
-        "tick" => None,
+        "tick" | "moved" => None,
         "leave" | "arrow-back" => args.get(4).map(String::as_str),
         _ => args.get(2).map(String::as_str),
     }
@@ -227,6 +228,7 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         "leave" => Ok(left(&store, args)),
         "arrow-back" if arg(args, 0).is_empty() => Ok(serde_json::json!({})),
         "arrow-back" => Ok(left(&store, args)),
+        "moved" => panel::moved(&mut store, arg(args, 0), &Spot { typed: arg(args, 1), selected: "", view: arg(args, 2), back: "" }, arg(args, 3), today),
         "tick" => Ok(panel::tick(&store, arg(args, 0), arg(args, 1), arg(args, 2))),
         "earlier" => panel::step(&store, &spot, -1, today),
         "later" => panel::step(&store, &spot, 1, today),
