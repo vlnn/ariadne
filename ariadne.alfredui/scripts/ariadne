@@ -1,5 +1,5 @@
 #!/bin/sh
-version=0.14.2
+version=0.14.3
 here=${0%/*}
 root=$here/../..
 build=${alfred_workflow_cache:-$root/.build}
