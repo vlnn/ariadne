@@ -47,7 +47,7 @@ pub const TOPICS: [Topic; 34] = [
             "`#` lists the areas with their counts, `^` the projects with their progress, `!` the three kinds and `+` the five lists. Letters after the symbol narrow the choices. ↩ on a choice completes it in the line, so you never have to remember how an area or a project is spelled.",
             "⇥ does the same without leaving the line, and ⌃I is the same key: it extends the line to the selected row, or to the first row that can be taken. On a choice that completes the last word, so `#w` ⇥ becomes `#work`. On an item, or a line logged on the clock, the line becomes its text, with a time at the end kept.",
             "Areas with nothing open are offered too, after the ones in use: areas that only finished items have, and tags used only on the clock.",
-            "This works on the last word of the line in the list, so it also completes a new item. In Edit… and Edit all… the line is typed out in full.",
+            "This works on the last word of the line in the list, so it also completes a new item. In Edit… and Edit all… the words are typed out in full.",
         ],
         examples: &[
             ("#", "every area as “N open · N today”, then every open item"),
@@ -203,14 +203,14 @@ pub const TOPICS: [Topic; 34] = [
     },
     Topic {
         title: "Edit…",
-        note: "the item comes into the line as text #areas due:… and ↩ saves · for a list: #area adds, -#area removes, !kind, due:+3, due:none",
+        note: "the item opens in a field of its own as text #areas due:… · there ← → move the cursor, ↩ saves, ⎋ cancels · for a list: #area adds, -#area removes, !kind, due:+3, due:none",
         article: &[
-            "Edit… puts the item into the line in capture syntax. Change it, then ↩ saves and ⌃[ cancels. The line is the whole item: an area or a due date removed from the line is removed from the item.",
+            "Edit… opens the item in a field of its own, over the panel, written in capture syntax. It is an ordinary text field: ← and → move the cursor, ↩ saves and ⎋ cancels, and the panel behind stays as it was. Under the field a line says what ↩ will save, or why it cannot be saved yet. The field is the whole item: an area or a due date removed from it is removed from the item.",
             "Edit all…, in the {all} menu, takes a change and applies it to everything listed. `#area` adds an area and `-#area` removes one, `!idea` `!project` `!task` set the kind, `due:+3` or a date sets the due date and `due:none` clears it, `!today` puts the items on today's list, `^shed` moves them into a project and `^none` out of one.",
             "The row says what will change, and on how many items, before you press ↩. Words that mean nothing here are named as ignored.",
         ],
         examples: &[
-            ("passport {edit}", "the line becomes `Renew passport #admin due:2026-12-15`, ready to change"),
+            ("passport {edit}", "a field opens with `Renew passport #admin due:2026-12-15`, ready to change"),
             ("!idea {all} Edit all… #someday -#inbox", "“Change 5 items · add #someday · remove #inbox”"),
             ("#home {all} Edit all… due:none", "clears the due date of every #home item listed"),
         ],
@@ -475,7 +475,7 @@ pub const TOPICS: [Topic; 34] = [
         title: "{close}",
         note: "close the panel from anywhere",
         article: &[
-            "{close} closes the panel from any view, menu or edit, without stepping back first. ⎋ closes it too, from anywhere. Nothing is lost: the line only searches, and an edit that was not saved with ↩ changes nothing.",
+            "{close} closes the panel from any view, menu or edit, without stepping back first. ⎋ closes it too, from anywhere but the field of Edit…, where it cancels the edit. Nothing is lost: the line only searches, and an edit that was not saved with ↩ changes nothing.",
             "The panel also closes by itself once the clock is started or stopped.",
         ],
         examples: &[],
@@ -484,7 +484,7 @@ pub const TOPICS: [Topic; 34] = [
         title: "⌃[",
         note: "one step back from a menu, an edit, the help or a view · ← does the same · in the list ⌃[ closes the panel and ← does nothing · ⎋ always closes it",
         article: &[
-            "⌃[ goes one step back, and ← and {back} do the same, while → enters like ↩. The two arrows do not move the cursor in the line. One step back leads from a menu or an edit to where it was opened, the list, stats or `next`, with the line as it was, from a view to the menu that opened it, or else to the list with the view's filter kept in the line, and from a help article to the help.",
+            "⌃[ goes one step back, and ← and {back} do the same, while → enters like ↩. The two arrows do not move the cursor in the line; in the field of Edit… they do. One step back leads from a menu, Edit all… or a block's edit to where it was opened, the list, stats or `next`, with the line as it was, from a view to the menu that opened it, or else to the list with the view's filter kept in the line, and from a help article to the help.",
             "Two steps back are remembered where a view opened another: the blocks listed from the glance return to the glance, and a block's edit or a retag returns to the time view. A project's tasks, opened from its menu, return to that menu while the line is as it was. In the list itself ⌃[ closes the panel, and ⎋ closes it from anywhere.",
         ],
         examples: &[
@@ -501,7 +501,7 @@ pub const TOPICS: [Topic; 34] = [
             "Dropped on a project, the card becomes one of its tasks, at the place of the blue line. Dragged out of a project to anywhere else in a column, it leaves the project. A task whose project is in another column is drawn on its own, and it keeps its project when it moves.",
             "Dropped higher or lower, the card keeps that place. A column you have ordered once stays in your order, and what is added later comes after it. The order is the board's: the list and the other views sort as before.",
             "Dropped on task, idea or project above the columns, the card becomes that kind. A task or an idea made a project leaves the project it was in.",
-            "Double-click a card to change its text or anything else about it: the item comes into the line as with Edit…, ↩ saves, ⌃[ cancels, and both lead back to the board.",
+            "Double-click a card to change its text or anything else about it: the item opens in the field of Edit…, over the board, where ↩ saves and ⎋ cancels, and the board stays behind it.",
             "The line still filters the board while you drag. The bottom line says what each drop did, and `undo` does not take a drop back: drag the card back instead.",
         ],
         examples: &[

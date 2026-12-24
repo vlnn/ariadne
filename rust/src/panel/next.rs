@@ -189,7 +189,7 @@ mod tests {
         assert_eq!((place(&menu), text_of(&menu, "status")), (("one:carried", "from:next #home", ""), "Actions for: task carried"), "⌘↩ should open the item's menu and remember next with its filter");
         let returns = [
             ("leaving the menu", leave(&store, &spot("", "", "one:carried", "from:next #home"), today())),
-            ("saving an edit", enter(&mut store, &spot("task carried #home", "save", "edit:carried", "from:next #home"), today()).unwrap()),
+            ("saving an edit", crate::panel::draft::saved(&mut store, "carried", "task carried #home", "from:next #home", today())),
             ("an entry", enter(&mut store, &spot("", "today", "one:carried", "from:next #home"), today()).unwrap()),
         ];
         for (what, back) in returns {

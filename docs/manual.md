@@ -35,10 +35,10 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 | ⌥↩ | start the clock on the line, whatever row is selected |
 | ⌘D ⌘T ⌘E ⌘K | on an item: mark done or reopen, put on or take off today's list, edit, drop |
 | ⌘⇧↩ | menu for everything listed |
-| ← | one step back, like ⌃[; in the list it does nothing. ← and → do not move the cursor in the line |
+| ← | one step back, like ⌃[; in the list it does nothing. ← and → do not move the cursor in the line, but they do in the field of Edit… (chapter 6) |
 | ⌃[ or ⌘. | one step back: from a menu, an edit, the help or a view to where it was opened |
 | ⌥↑ ⌥↓ or ⌃, ⌃. | in the glance and the time view: one day, week or month earlier or later |
-| ⎋ | close the panel from anywhere. ⌃[ goes one step back |
+| ⎋ | close the panel from anywhere; in the field of Edit… it cancels the edit. ⌃[ goes one step back |
 
 The ⌘ keys and ⌥↩ are defaults: each is a setting (chapter 17), for when another app already takes the key. The panel's hints and its help name the keys as you set them; this manual names the defaults.
 
@@ -138,7 +138,7 @@ Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send 
 
 ## 6. Editing items
 
-**Edit…** puts the item into the line in capture syntax. Change it, then ↩ saves or ⌃[ cancels. Anything you remove from the line is removed from the item.
+**Edit…** opens the item in a field of its own, over the panel, in capture syntax. It is an ordinary text field: ← and → move the cursor, ↩ saves and ⎋ cancels, and the panel behind stays as it was. The line under the field says what ↩ will save, or why it cannot be saved yet. Anything you remove from the field is removed from the item.
 
 **Edit all…** takes a change, not a whole item, and applies it to everything listed:
 
@@ -267,7 +267,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | higher or lower | it keeps that place. A column ordered once stays in your order, and what is added later comes after it |
 | on **task**, **idea** or **project** above the columns | it becomes that kind. A task or an idea made a project leaves the project it was in |
 
-Double-click a card to edit it: the item comes into the line in capture syntax, as with Edit… (chapter 6). ↩ saves, ⌃[ cancels, and both lead back to the board with its filter.
+Double-click a card to edit it: the item opens in the field of Edit… (chapter 6), over the board. ↩ saves and draws the board again with its filter; ⎋ cancels and leaves the board as it was.
 
 The order is the board's own: the list and the other views sort as before. The line filters the board while you drag, so `board #home` is the place to order one area and `board !idea` the place to sort the ideas out. `undo` does not take a drop back; drag the card back instead.
 
