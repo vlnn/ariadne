@@ -29,9 +29,13 @@ pub struct Store {
     pub chat: Option<crate::ask::Chat>,
 }
 
-pub fn data_dir() -> PathBuf {
+fn own_dir() -> PathBuf {
     let configured = env::var("ariadne_dir").ok().filter(|dir| !dir.trim().is_empty());
     expand_home(configured.as_deref().unwrap_or(DEFAULT_DIR).trim())
+}
+
+pub fn data_dir() -> PathBuf {
+    crate::demo::chosen(own_dir())
 }
 
 fn stranded_in(dir: &Path, default_dir: &Path, old_dir: &Path) -> Option<String> {
@@ -89,6 +93,14 @@ impl Store {
         let reminders = crate::remind::Reminders::open(&dir)?;
         let data = dir.clone();
         Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), budgets: crate::budget::load(&data)?, resume: crate::resume::load(&data)?, scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None })
+    }
+
+    // the settings stay: only what the folder holds is read again
+    pub fn reopen(&mut self, dir: PathBuf) -> Result<(), String> {
+        let fresh = Store::open(dir, self.now, self.starts)?;
+        (self.dir, self.items, self.journal) = (fresh.dir, fresh.items, fresh.journal);
+        (self.reminders, self.budgets, self.resume) = (fresh.reminders, fresh.budgets, fresh.resume);
+        Ok(())
     }
 
     pub fn today(&self) -> NaiveDate {

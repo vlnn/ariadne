@@ -20,6 +20,7 @@ Every chapter has an example and ends with the matching rows of the built-in hel
 16. [Without the panel](#16-without-the-panel)
 17. [Configuration](#17-configuration)
 18. [Your data](#18-your-data)
+19. [The demo](#19-the-demo)
 
 ---
 
@@ -241,7 +242,7 @@ With nothing typed, two more rows follow. **Start the clock on it again** resume
 
 Type a view's name and it shows up as a row; ↩ opens it. Inside a view, the line filters what it shows. ⌃[ returns to the list and keeps that filter.
 
-The command words are offered the same way from their first two letters: `bu` offers `budget`, `un` `undo`, `nu` `nudges` and `ba` `bar`, and ↩ or ⇥ on the offer completes the word.
+The command words are offered the same way from their first two letters: `bu` offers `budget`, `un` `undo`, `nu` `nudges`, `ba` `bar` and `de` `demo`, and ↩ or ⇥ on the offer completes the word.
 
 The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as **Time: yesterday**, and ↩ opens the view already filtered. This works from Alfred's own line too: `ari glance week` ↩ opens the panel on that row. `help word` is the exception, since it explains the word in the list. `next` takes no filter this way either: a line that begins with "next" and goes on, such as `next steps for the parser`, is more often a new item, so the filter is typed inside the view.
 
@@ -376,7 +377,7 @@ Notifications come from Alfred, so only Alfred needs permission under System Set
 
 | Row | ↩ |
 |---|---|
-| Capture, Start the clock, claims, Remind, Budget, Stop, undo | does it |
+| Capture, Start the clock, claims, Remind, Budget, Stop, undo, demo | does it |
 | an existing open item | starts the clock on it, from the time in the line if there is one |
 | a finished item, or an item with a time that has not happened yet | opens the panel with the line |
 | a `#`, `^` or budget choice | completes the line |
@@ -403,6 +404,7 @@ ariadne clock stop
 ariadne remind +15m tea
 ariadne budget week "#lexer" 10h
 ariadne undo
+ariadne demo on                               # made-up data to try things on; demo off returns
 ariadne import-tally ~/path/to/tally.db       # safe to run again
 ```
 
@@ -468,3 +470,30 @@ Everything is in the data folder, with one record per line. You can edit any of 
 Keys that Ariadne doesn't know, such as `:note` or `:url`, are kept as they are.
 
 **Example:** add `:note "ask about the express fee"` to an item. It survives every later action. If `items.edn` doesn't parse, the panel names the file and writes nothing.
+
+## 19. The demo
+
+`demo` ↩ switches to made-up data that shows every feature, so anything in this manual can be tried without touching your own. Your files wait as they are; `demo` ↩ again returns to them.
+
+The demo holds:
+
+- **Items:** some forty, in `#home`, `#work`, `#lexer`, `#admin`, `#someday` and the inbox: tasks, ideas and two projects with tasks done and open, picks for today, one carried over from yesterday, due and overdue items, finished items in each of the last five weeks, and dropped ones.
+- **Time:** five weeks of days on items and free lines, with gaps left untracked. The clock runs on "Fix the parser error messages", and "mail #work" before it waits to be switched back to.
+- **Around the clock:** a budget a day, a week and a month; four reminders, one of them with its next firing skipped; Resume lines that repeat, two that are kept and one that was dropped; one block edit for `undo` to take back.
+
+The examples of this manual find what they name there: `passport`, `#home !idea paint`, `^shed`, `budget`, `rem water`, `glance week #work`.
+
+While the demo is on, everything reads and writes it: the panel, Alfred's line, the menu bar, nudges and the terminal. The bottom right says "Demo data", and with nothing typed the list ends with the row `demo`, which puts the word in the line.
+
+| Inside the demo | Does |
+|---|---|
+| `demo` ↩ | **Leave the demo:** your own data is back. The demo goes, with whatever you changed in it |
+| `demo` ↓ ↩ | **Make the demo anew:** fresh made-up data, counted from now. Use it for a demo left on overnight, whose clock is still running and whose picks are yesterday's |
+
+- **Reminders:** the demo's are only listed and never fire. Your own keep firing while the demo is on, and are the one part of your data that changes meanwhile: a reminder that fires once is gone when you return.
+- **Where it is:** a folder named `demo` inside the data folder, with the same files as your own (chapter 18) and a `demo.edn` that says when it was made. A folder of yours with that name is never touched: the switch is refused until you move it.
+- **Terminal:** `ariadne demo` says which data is in use; `ariadne demo on`, `off` and `anew` switch.
+
+**Example:** `demo` ↩, then `glance month` ↩ draws five weeks of made-up days. `demo` ↩ brings your own list back.
+
+> Help: `demo`

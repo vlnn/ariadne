@@ -158,6 +158,7 @@ R12. `? rem` shows the help line on reminders above the list.
 ## Data and edges
 
 35. Open `items.edn`: one map per line. Add `:note "hand edit"` to an item and change another's `:today` to yesterday. Reopen the panel: the second item leads the suggestions with "carried over from …". After any action the `:note` is still in the file.
+35a. **Demo:** `demo` ↩ ↩: the bottom left says "Demo data · 40 items and 5 weeks of time…", the list leads with "▶ Fix the parser error messages", ends with a `demo` row and has "Demo data" at the bottom right. `glance month`, `board`, `timeline` and `stats` all have something to draw, and the menu bar shows the demo's task. `demo` ↩: "Leave the demo" is first and says when the demo was made; ↩ and your own list is back, with `items.edn` as it was. Things to judge by eye: the masks icon of the rows, and whether the month's calendar looks like a month someone lived.
 36. Remove the closing `]` from `items.edn` and reopen: a red line names the file and nothing is overwritten. Restore it.
 37a. → on a row opens its menu and → on an entry does it; ← steps back, also with words typed in the line, and does nothing in the list. `^project`, →, Board of its tasks, →, then ←: the project's menu is back; ← again: the list.
 37. ⌃[ in the search closes the panel; in a menu it only goes back. ⎋ closes the panel in both. In a project's menu, Its tasks…, then ⌃[: the project's menu is back. A project's menu lists Stats, Board, Timeline, Glance and Time of its tasks, and ↩ on one opens that view for the project.

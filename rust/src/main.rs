@@ -8,6 +8,7 @@ mod capture;
 mod charts;
 mod clock;
 mod days;
+mod demo;
 mod edit;
 mod edn;
 mod export;
@@ -61,6 +62,7 @@ const USAGE: &str = "usage:
   ariadne import-tally <path/to/tally.db>
   ariadne nudge [on|off]           what a nudge would say now; or install or remove the launchd agent
   ariadne bar <plugin>|install     the SwiftBar menu; or write the plugin into SwiftBar's folder
+  ariadne demo [on|off|anew]       which data is in use; or switch to made-up data that shows every feature, back, or make it afresh
 search: words, #area, !idea, !project, !fri (due by), +today, +all, +sug, +done, +dropped; empty lists today's picks";
 
 fn pinned_now() -> Option<NaiveDateTime> {
@@ -128,11 +130,23 @@ fn waiting(store: &Store) -> String {
     store.reminders.pending.iter().map(told).collect::<Vec<_>>().join("\n")
 }
 
-fn fired(store: &mut Store, word: &str) -> Result<String, String> {
+// an agent of launchd fires a reminder of your own, whichever data is in use
+fn fired(store: &Store, word: &str) -> Result<String, String> {
     if let Some(id) = word.strip_prefix(remind::SHOW) {
         return Ok(store.reminders.find(id).map(|reminder| reminder.text.clone()).unwrap_or_default());
     }
-    remind::fire(&mut store.reminders, word, store.now)
+    let mut own = remind::Reminders::open(demo::own(&store.dir))?;
+    remind::fire(&mut own, word, store.now)
+}
+
+fn demo_command(store: &mut Store, word: &str) -> Result<String, String> {
+    match word {
+        "" => Ok(demo::state(store)),
+        "on" => demo::enter(store),
+        "off" => demo::leave(store),
+        "anew" => demo::renew(store),
+        other => Err(format!("unknown demo command {other:?}: demo on, demo off or demo anew")),
+    }
 }
 
 fn reminded(store: &mut Store, line: &str) -> Result<String, String> {
@@ -265,6 +279,7 @@ fn cli(args: &[String]) -> Result<String, String> {
         "import-tally" => clock::import_tally(&mut store.journal, std::path::Path::new(arg(args, 1)), &store.items, &store.aliases),
         "nudge" => nudge_command(&store, arg(args, 1)),
         "bar" => bar_command(&store, arg(args, 1)),
+        "demo" => demo_command(&mut store, arg(args, 1)),
         "list" => Ok(render::markdown(&overview(&store, &rest(1), today)).trim_end().to_string()),
         "export" => export::write(&store.dir, &overview(&store, &rest(2), today), arg(args, 1)).map(|path| path.display().to_string()),
         _ => Err(USAGE.into()),

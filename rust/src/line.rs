@@ -4,7 +4,7 @@ use crate::timewords;
 use chrono::NaiveDate;
 use serde_json::{json, Value};
 
-const ACTIONS: [&str; 12] = ["capture", "clock", "start-line", "claim-line", "claim-awake-line", "split", "undo", "nudges-on", "nudges-off", "bar-install", "remind", "budget"];
+const ACTIONS: [&str; 15] = ["capture", "clock", "start-line", "claim-line", "claim-awake-line", "split", "undo", "nudges-on", "nudges-off", "bar-install", "demo-on", "demo-off", "demo-anew", "remind", "budget"];
 const PANEL: &str = "panel";
 const ACT: &str = "act";
 const SEPARATOR: char = '\t';
