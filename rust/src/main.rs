@@ -197,7 +197,7 @@ fn left(store: &Store, args: &[String]) -> Value {
 
 fn typed_line(args: &[String]) -> Option<&str> {
     match arg(args, 1) {
-        "tick" | "moved" => None,
+        "tick" | "moved" | "draft" | "draft-save" => None,
         "leave" | "arrow-back" => args.get(4).map(String::as_str),
         _ => args.get(2).map(String::as_str),
     }
@@ -231,6 +231,8 @@ fn panel_action(verb: &str, args: &[String]) -> Result<Value, String> {
         "typed" => panel::edited(&mut store, &spot, today),
         "enter" => panel::enter(&mut store, &spot, today),
         "tab" => panel::tab(&store, &spot, today),
+        "draft" => Ok(panel::draft::typed(&store, arg(args, 0), today)),
+        "draft-save" => Ok(panel::draft::saved(&mut store, arg(args, 1), arg(args, 0), arg(args, 2), today)),
         key if panel::is_key(key) => panel::shortcut(&mut store, key, &spot, today),
         "all" => panel::all(&store, &spot, today),
         "leave" => Ok(left(&store, args)),

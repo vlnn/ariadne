@@ -27,6 +27,7 @@ use chrono::{Days, Duration, NaiveDate};
 use serde_json::{json, Map, Value};
 
 mod budgets;
+pub mod draft;
 mod next;
 mod reminders;
 mod resume;
@@ -35,7 +36,6 @@ pub const CAPTURE: &str = "capture";
 const SEARCH_VIEW: &str = "";
 const ALL_VIEW: &str = "all";
 const ONE_VIEW: &str = "one:";
-const EDIT_VIEW: &str = "edit:";
 const ADD_VIEW: &str = "add:";
 const ADD_TASK: &str = "add-task:";
 const ADD_TASK_KEYS: &str = "↩ type the task\n⎋ close";
@@ -73,7 +73,6 @@ const SAVE: &str = "save";
 const NOTHING: &str = "none";
 const SEARCH_HINT: &str = "Search · #area ^project !idea +today +all +done · ? for help · or type a new item";
 const MENU_HINT: &str = "Pick what to do · type to narrow · → do it · ← back";
-const EDIT_HINT: &str = "Change the line · ↩ saves · ⌃[ cancels";
 const ADD_HINT: &str = "Type the task, with #area, !kind, due:+3 if you like · ↩ adds it · ⌃[ cancels";
 const EDIT_ALL_HINT: &str = "#area adds · -#area removes · !idea !project !task · due:+3 · due:none · !today";
 const HELP_HINT: &str = "Type to narrow the help · ↩ opens a line's article · ⌃[ back to the list";
@@ -1219,9 +1218,6 @@ fn dropped(store: &mut Store, drop: &board::Drop, today: NaiveDate) -> Result<St
     told
 }
 
-fn edit_from_board(store: &Store, id: &str, filter: &str, today: NaiveDate) -> Result<Value, String> {
-    edit_view(store, id, &format!("{FROM_BOARD}{filter}"), today)
-}
 
 fn board_after(store: &Store, filter: &str, scroll: u32, told: Result<String, String>, today: NaiveDate) -> Value {
     let mut ids = board_ids(store, filter, today, scroll);
@@ -1233,10 +1229,16 @@ fn board_after(store: &Store, filter: &str, scroll: u32, told: Result<String, St
     json!({ "update": { "ids": ids } })
 }
 
+// the page has left the board to report the double click, and ⎋ only closes the sheet: the board is drawn again behind it
+fn edit_from_board(store: &Store, id: &str, asked: &board::Asked, filter: &str, today: NaiveDate) -> Result<Value, String> {
+    let sheet = draft::opened(store, id, &format!("{FROM_BOARD}{filter}"), today)?;
+    Ok(draft::over(board_after(store, filter, asked.scroll, Ok(String::new()), today), sheet))
+}
+
 fn granted(store: &mut Store, asked: &board::Asked, filter: &str, today: NaiveDate) -> Value {
     let told = match &asked.wish {
         board::Wish::Drop(drop) => dropped(store, drop, today),
-        board::Wish::Edit(id) => match edit_from_board(store, id, filter, today) {
+        board::Wish::Edit(id) => match edit_from_board(store, id, asked, filter, today) {
             Ok(editing) => return editing,
             Err(problem) => Err(problem),
         },
@@ -1555,24 +1557,6 @@ fn unsaveable(title: &str, note: &str) -> Value {
     entry_row(&entry(NOTHING, "pencil", title, note))
 }
 
-fn edit_row(store: &Store, draft: &Draft) -> Value {
-    if draft.text.is_empty() {
-        return unsaveable("Nothing to save yet", "the line needs some text");
-    }
-    match in_project(store, draft) {
-        Ok(project) => save_row(&format!("Save: {}", draft.text), &joined([Some(draft_note(draft).replacen("new ", "", 1)), project])),
-        Err(problem) => unsaveable("That cannot be saved", &problem),
-    }
-}
-
-fn edit_ids(store: &Store, line: &str, today: NaiveDate) -> Ids {
-    let draft = capture::parse(line, today);
-    let row = edit_row(store, &draft);
-    let mut ids = list_ids(vec![row], "");
-    ids.insert("status".into(), status("Editing one item", QUIET));
-    ids
-}
-
 // the line of a new task with its project's marker, unless the line names a project itself
 fn line_in_project(project: &Item, line: &str, today: NaiveDate) -> String {
     match capture::parse(line, today).project {
@@ -1614,14 +1598,6 @@ fn added(store: &mut Store, view: &str, spot: &Spot, today: NaiveDate) -> Result
     Ok(search_view(store, &marker, today, Some(&message)))
 }
 
-fn edit_view(store: &Store, id: &str, back: &str, today: NaiveDate) -> Result<Value, String> {
-    let line = edit::line_of(item_of(store, id)?, &store.items, today);
-    let mut ids = edit_ids(store, &line, today);
-    ids.insert("query".into(), json!({ "text": line, "placeholder": EDIT_HINT }));
-    ids.insert("notice".into(), status("", "labelColor"));
-    Ok(action(&format!("{EDIT_VIEW}{id}"), back, ids))
-}
-
 fn patch_row(store: &Store, patch: &Patch, number: usize) -> Value {
     if let Err(problem) = patch.link(&store.items) {
         return unsaveable("That cannot be done", &problem);
@@ -1656,7 +1632,6 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
     match spot.view {
         SEARCH_VIEW => Ok(search_ids(store, text, today)),
         EDIT_ALL_VIEW => Ok(edit_all_ids(store, spot.back, text, today)),
-        view if view.starts_with(EDIT_VIEW) => Ok(edit_ids(store, text, today)),
         view if view.starts_with(ADD_VIEW) => add_ids(store, view, text, today),
         view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
         view if view.starts_with(reminders::EDIT_VIEW) => Ok(reminders::edit_ids(store, text)),
@@ -2042,7 +2017,7 @@ fn pick_for_one(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> R
     match spot.selected {
         "every" => menu_view(store, ALL_VIEW, &everything_behind(store, spot.back), today),
         "copy" => copied(store, id, spot.back, today),
-        "edit" => edit_view(store, id, spot.back, today),
+        "edit" => draft::opened(store, id, spot.back, today),
         "add" => add_view(store, id, spot.back, today),
         "tasks" => tasks_view(store, id, spot.back, today),
         "start" | "claim" | "claim-awake" => {
@@ -2085,18 +2060,6 @@ fn pick_for_found(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Va
 fn captured(store: &mut Store, line: &str, today: NaiveDate) -> Result<Value, String> {
     let message = capture::record(store, &search::parse(line, &store.items).words, today)?;
     Ok(search_view(store, "", today, Some(&message)))
-}
-
-fn saved(store: &mut Store, id: &str, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
-    let line = spot.typed.replace('\n', "");
-    let link = project::resolve(&store.items, capture::parse(&line, today).project.as_deref())?;
-    let aliases = store.aliases.clone();
-    let item = store.find_mut(id)?;
-    edit::rewrite(item, &line, link, today)?;
-    item.areas = crate::aliases::areas(std::mem::take(&mut item.areas), &aliases);
-    let message = format!("Saved: {}", item.text);
-    store.save()?;
-    Ok(returned(store, spot.back, today, Some(&message)))
 }
 
 fn saved_all(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, String> {
@@ -2305,7 +2268,6 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         view if view.starts_with(reminders::ONE) && !spot.selected.is_empty() => reminders::pick(store, &view[reminders::ONE.len()..], spot, today),
         view if view.starts_with(reminders::EDIT_VIEW) && spot.selected == SAVE => reminders::replaced(store, &view[reminders::EDIT_VIEW.len()..], spot, today),
         EDIT_ALL_VIEW if spot.selected == SAVE => saved_all(store, spot, today),
-        view if view.starts_with(EDIT_VIEW) && spot.selected == SAVE => saved(store, &view[EDIT_VIEW.len()..], spot, today),
         view if view.starts_with(ADD_VIEW) && spot.selected == SAVE => added(store, view, spot, today),
         view if view.starts_with(ONE_VIEW) && !spot.selected.is_empty() => pick_for_one(store, &view[ONE_VIEW.len()..], spot, today),
         _ => Ok(settled()),
@@ -2739,17 +2701,17 @@ mod tests {
     }
 
     #[test]
-    fn a_double_click_on_the_board_edits_the_card_and_leads_back() {
+    fn a_double_click_on_the_board_opens_the_edit_sheet_over_it_and_saving_leads_back() {
         let mut store = store("boardedit");
         let opened = moved(&mut store, "about:blank?ariadne-drop=9&at=30&item=tap&edit=1", &spot("#h\n", "", "board", ""), "8", day(TODAY)).unwrap();
-        assert_eq!((opened["variables"].clone(), text_of(&opened, "query"), uids(&opened)), (json!({ "view": "edit:tap", "back": "from:board #h", "dropped": "9" }), "task tap #home", vec![SAVE.to_string()]), "a double click should put the card in the line, remember the board's filter and count as acted on");
-        assert_eq!(opened["update"]["ids"]["canvas"], json!({ "opacity": 0.0 }), "the board should give way to the edit");
-        let saved = enter(&mut store, &spot("Fix the tap #home", SAVE, "edit:tap", "from:board #h"), day(TODAY)).unwrap();
+        assert_eq!((opened["sheet"]["id"].as_str(), opened["variables"].clone()), (Some(draft::SHEET), json!({ draft::BACK: "from:board #h", "dropped": "9" })), "a double click should open the edit sheet, remember the board's filter and count as acted on");
+        assert!(opened["sheet"]["root"]["components"].as_array().unwrap().iter().any(|part| part["text"] == "task tap #home"), "the sheet's field should hold the card");
+        assert!(opened["update"]["ids"]["canvas"]["text"].as_str().is_some_and(|page| page.contains("data-id=\"tap\"")), "the board should be drawn again behind the sheet, since the page has left it and ⎋ only closes the sheet");
+        assert_eq!((text_of(&opened, "notice"), opened.pointer("/update/ids/query")), ("", None), "the board's notice should be clear and its line untouched");
+        let saved = draft::saved(&mut store, "tap", "Fix the tap #home", "from:board #h", day(TODAY));
         let page = saved["update"]["ids"]["canvas"]["text"].as_str().unwrap_or_default();
         assert_eq!((saved["variables"]["view"].as_str(), text_of(&saved, "query"), text_of(&saved, "notice")), (Some("board"), "#h", "Saved: Fix the tap"), "saving should lead back to the board with its filter and say what was saved");
         assert!(page.contains("</span>Fix the tap</div>"), "the board should show the new text");
-        let left = leave(&store, &spot("anything", SAVE, "edit:tap", "from:board #h"), day(TODAY));
-        assert_eq!((left["variables"]["view"].as_str(), text_of(&left, "query")), (Some("board"), "#h"), "cancelling should lead back to the board too");
     }
 
     #[test]
@@ -2791,28 +2753,11 @@ mod tests {
     }
 
     #[test]
-    fn edit_brings_the_item_into_the_line_and_saves_it() {
+    fn edit_opens_a_sheet_over_the_menu_and_leaves_the_panel_as_it_is() {
         let mut store = store("edit");
         let opened = enter(&mut store, &spot("", "edit", "one:tap", "task"), day(TODAY)).unwrap();
-        assert_eq!((opened["variables"].clone(), text_of(&opened, "query")), (json!({ "view": "edit:tap", "back": "task" }), "task tap #home"), "Edit… should put the item in the line");
-        assert_eq!(uids(&opened), [SAVE], "the edit view should offer to save");
-        let preview = typed(&store, &spot("Fix the tap #home #plumbing !project", "save", "edit:tap", "task"), day(TODAY)).unwrap();
-        let row = &preview["update"]["ids"]["items"]["data"]["src"][0];
-        assert_eq!((row["title.text"].as_str().unwrap(), row["meta.text"].as_str().unwrap()), ("Save: Fix the tap", "project in #home #plumbing"), "typing should preview what will be saved");
-        let saved = enter(&mut store, &spot("Fix the tap #home #plumbing !project", "save", "edit:tap", "task"), day(TODAY)).unwrap();
-        let item = &store.items[4];
-        assert_eq!((item.text.as_str(), item.kind, item.areas.len()), ("Fix the tap", Kind::Project, 2), "saving should rewrite the item");
-        assert_eq!((text_of(&saved, "notice"), text_of(&saved, "query")), ("Saved: Fix the tap", "task"), "saving should report and return to the search");
-        assert_eq!(Store::open(store.dir.clone(), store.now, store.starts).unwrap().items, store.items, "saving should write the file");
-    }
-
-    #[test]
-    fn an_edit_without_text_cannot_be_saved() {
-        let mut store = store("blank");
-        let preview = typed(&store, &spot("#home", "save", "edit:tap", ""), day(TODAY)).unwrap();
-        assert_eq!(uids(&preview), [NOTHING], "a line without text should offer nothing to save");
-        let pressed = enter(&mut store, &spot("#home", NOTHING, "edit:tap", ""), day(TODAY)).unwrap();
-        assert_eq!((pressed, store.items[4].text.as_str()), (settled(), "task tap"), "↩ on it should change nothing");
+        assert_eq!((opened["sheet"]["id"].as_str(), opened["variables"].clone()), (Some(draft::SHEET), json!({ draft::BACK: "task" })), "Edit… should open the sheet and remember the search to return to");
+        assert!(opened.pointer("/update/ids/query").is_none() && opened.pointer("/update/ids/items").is_none(), "the panel's own line and list should stay as they are behind the sheet");
     }
 
     #[test]
@@ -2844,7 +2789,6 @@ mod tests {
             ("\n", "view:glance", "all", "task", "↩ in the menu for everything listed should open the view it is on"),
             ("\n", "all-done", "all", "task", "↩ on a batch entry should do it"),
             ("\n", "today", "one:tap", "task", "↩ in an item's menu should do the entry it is on"),
-            ("task tap\n #home", "save", "edit:tap", "task", "↩ while editing should save the edit"),
         ];
         for (line, selected, view, back, why) in cases {
             let unbroken = line.replace('\n', "");
@@ -2907,9 +2851,8 @@ mod tests {
         let mut store = store("hints");
         let placeholder = |action: &Value| action["update"]["ids"]["query"]["placeholder"].as_str().unwrap().to_string();
         let menu = enter(&mut store, &spot("", "tap", "", ""), day(TODAY)).unwrap();
-        let edit = enter(&mut store, &spot("", "edit", "one:tap", ""), day(TODAY)).unwrap();
         let back = leave(&store, &spot("", "", "one:tap", ""), day(TODAY));
-        assert_eq!([placeholder(&menu), placeholder(&edit), placeholder(&back)], [MENU_HINT, EDIT_HINT, SEARCH_HINT], "each view should say what the line is for");
+        assert_eq!([placeholder(&menu), placeholder(&back)], [MENU_HINT, SEARCH_HINT], "each view should say what the line is for");
     }
 
     fn clocked(name: &str, entries: &[(&str, Target)]) -> Store {
@@ -3055,7 +2998,7 @@ mod tests {
 
     #[test]
     fn the_line_keys_do_nothing_outside_the_list() {
-        for (key, view) in [(CAPTURE, "one:tap"), (START_LINE, "one:tap"), (CAPTURE, TIME_VIEW), (START_LINE, "edit:tap"), (CAPTURE, ALL_VIEW)] {
+        for (key, view) in [(CAPTURE, "one:tap"), (START_LINE, "one:tap"), (CAPTURE, TIME_VIEW), (START_LINE, EDIT_ALL_VIEW), (CAPTURE, ALL_VIEW)] {
             let mut store = store("keyelsewhere");
             let action = shortcut(&mut store, key, &spot("coffee", "", view, ""), day(TODAY)).unwrap();
             assert_eq!(action, settled(), "{key} in the view {view:?} should do nothing");
@@ -3086,8 +3029,7 @@ mod tests {
     fn command_e_opens_the_edit_of_the_selected_item() {
         let mut store = store("itemkeyedit");
         let action = shortcut(&mut store, "edit", &spot("task", "tap", "", ""), day(TODAY)).unwrap();
-        assert_eq!(action["variables"], json!({ "view": "edit:tap", "back": "task" }), "⌘E should open the edit, with the search to return to");
-        assert_eq!(text_of(&action, "query"), "task tap #home", "⌘E should put the item in the line");
+        assert_eq!((action["sheet"]["id"].as_str(), action["variables"].clone()), (Some(draft::SHEET), json!({ draft::BACK: "task" })), "⌘E should open the edit sheet, with the search to return to");
     }
 
     #[test]
@@ -3113,7 +3055,7 @@ mod tests {
 
     #[test]
     fn the_item_keys_do_nothing_where_no_item_is_in_hand() {
-        for view in [TIME_VIEW, GLANCE_VIEW, ALL_VIEW, "edit:tap", "block:2026-11-29T09:00:00", HELP_VIEW] {
+        for view in [TIME_VIEW, GLANCE_VIEW, ALL_VIEW, EDIT_ALL_VIEW, "block:2026-11-29T09:00:00", HELP_VIEW] {
             let mut store = store("itemkeysnowhere");
             let action = shortcut(&mut store, "done", &spot("", "tap", view, ""), day(TODAY)).unwrap();
             assert_eq!(action, settled(), "⌘D in the view {view:?} should do nothing");
@@ -3595,7 +3537,7 @@ mod tests {
             assert_eq!(text_of(&answer, "notice"), format!("Nothing to extend “{line}” to"), "{why}");
             assert!(answer["update"]["ids"]["query"].is_null(), "the line should stay as typed");
         }
-        assert_eq!(tab(&store, &spot("#w", "", "edit:tap", ""), day(TODAY)).unwrap(), json!({}), "⇥ should extend only in the list");
+        assert_eq!(tab(&store, &spot("#w", "", EDIT_ALL_VIEW, ""), day(TODAY)).unwrap(), json!({}), "⇥ should extend only in the list");
     }
 
     #[test]
@@ -3604,7 +3546,7 @@ mod tests {
         let cases = [
             ("#w\t", "", "#work ", "a typed tab should extend the line in the list"),
             ("zzz\t", "", "zzz", "a tab with nothing to extend should be taken out of the line"),
-            ("#w\t", "edit:tap", "#w", "a tab outside the list should be taken out of the line"),
+            ("#w\t", EDIT_ALL_VIEW, "#w", "a tab outside the list should be taken out of the line"),
         ];
         for (line, view, expected, why) in cases {
             let answer = typed(&store, &spot(line, "", view, ""), day(TODAY)).unwrap();
@@ -3774,15 +3716,8 @@ mod tests {
     }
 
     #[test]
-    fn editing_keeps_moves_or_removes_the_project() {
+    fn edit_all_moves_items_into_a_project_or_out_of_it() {
         let mut store = with_project("edit-project");
-        let opened = enter(&mut store, &spot("", "edit", "one:tap", ""), day(TODAY)).unwrap();
-        assert_eq!(text_of(&opened, "query"), "task tap #home ^rebuild-shed", "the edit line should carry the project marker");
-        assert_eq!(row(&opened, SAVE)["meta.text"], "task in #home  ·  in ^Rebuild shed", "the preview should name the project");
-        enter(&mut store, &spot("task tap #home", SAVE, "edit:tap", ""), day(TODAY)).unwrap();
-        assert_eq!(store.items[4].project, None, "saving without the marker should take the task out");
-        let refused = typed(&store, &spot("task tap ^yacht", SAVE, "edit:tap", ""), day(TODAY)).unwrap();
-        assert_eq!(row(&refused, NOTHING)["title.text"], "That cannot be saved", "an unknown project should not be saveable");
         enter(&mut store, &spot("^shed", SAVE, "editall", "!idea"), day(TODAY)).unwrap();
         assert_eq!(store.items[2].project.as_deref(), Some("shed"), "Edit all… with a marker should move every listed item into the project");
         enter(&mut store, &spot("^none", SAVE, "editall", "!idea"), day(TODAY)).unwrap();
@@ -3857,7 +3792,7 @@ mod tests {
     #[test]
     fn command_shift_enter_does_nothing_where_shift_enter_does_nothing() {
         let store = store("inertall");
-        for (view, back) in [(HELP_VIEW, ""), ("edit:tap", "task"), (EDIT_ALL_VIEW, "task"), ("block:2026-11-29T09:00", "yesterday"), (RETAG_VIEW, "yesterday"), ("remedit:r1", "reminders")] {
+        for (view, back) in [(HELP_VIEW, ""), (EDIT_ALL_VIEW, "task"), ("block:2026-11-29T09:00", "yesterday"), (RETAG_VIEW, "yesterday"), ("remedit:r1", "reminders")] {
             assert_eq!(all(&store, &spot("task tap", "", view, back), day(TODAY)).unwrap(), json!({}), "⌘⇧↩ in {view:?} should do nothing");
         }
     }
@@ -3894,7 +3829,7 @@ mod tests {
             ("leaving the menu", leave(&store, &spot("", "", "one:tap", "from:stats #home"), day(TODAY))),
             ("an entry", enter(&mut store, &spot("", "today", "one:tap", "from:stats #home"), day(TODAY)).unwrap()),
             ("⌘T", shortcut(&mut store, "today", &spot("#home", "tap", STATS_VIEW, ""), day(TODAY)).unwrap()),
-            ("saving an edit", enter(&mut store, &spot("task tap #home", SAVE, "edit:tap", "from:stats #home"), day(TODAY)).unwrap()),
+            ("saving an edit", draft::saved(&mut store, "tap", "task tap #home", "from:stats #home", day(TODAY))),
         ];
         for (what, back) in returns {
             assert_eq!((heading(&back).0, text_of(&back, "query"), uids(&back)), (STATS_VIEW, "#home", vec!["tap".to_string(), "idea".to_string()]), "{what} should return to stats with its filter");

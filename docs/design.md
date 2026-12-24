@@ -35,6 +35,7 @@ data folder      items.edn  journal.edn  budgets.edn  resume.edn  reminders.edn 
 | `start` | the panel opens |
 | `typed` | a key is typed |
 | `enter` | ↩ |
+| `draft` / `draft-save` | a key typed / ↩ in the field of Edit… |
 | `all` | ⇧↩ |
 | `leave` | ⌃[ |
 | `tick` | every half minute, to refresh |
@@ -43,7 +44,9 @@ data folder      items.edn  journal.edn  budgets.edn  resume.edn  reminders.edn 
 
 A hotkey can open the panel in a view instead of the list: it sets the workflow variable `starts_in` to the view's name, and `start` then draws that view. The fourth hotkey sets it to `next`.
 
-**Drops on the board.** A page in the canvas cannot call the helper. The board's script (`rust/src/board.js`) reports a drop by sending the web view to `about:blank?ariadne-drop=<stamp>&…`, with the card, where it came from and where it landed. A double click on a card goes the same way, with `edit=1`, and opens the item's edit with the board to return to. The canvas's `changed` event runs `ui moved <address> <typed> <view> <dropped>`; `board.rs` reads the drop, changes the items, and the answer draws the board again. Every page the canvas draws fires that event, so `moved` answers `{}` to an address that is no drop, to a view that is not the board, and to a stamp it has acted on already, which the `dropped` variable holds.
+**The edit sheet.** Edit… answers with a `sheet` command, and `panel/draft.rs` writes the sheet's whole view tree: a caption, a text field, a note and the keys. A sheet has a tree of its own, so the panel's shortcuts, the arrows among them, do not reach the field. The field's `changed` event runs `ui draft <text>`, which rewrites the note, and its `actioned` event runs `ui draft-save <text> <item> <back>`, which saves, closes the sheet and returns to `back`; a line that cannot be saved leaves the sheet open and says why in the note. ⎋ closes the sheet without the helper. `back` travels in the `draft_back` variable, set when the sheet opens, because the view behind the sheet does not change. The other views that take a written line (Edit all…, a project's new task, a block's edit, a retag, a reminder's edit) still write in the panel's line.
+
+**Drops on the board.** A page in the canvas cannot call the helper. The board's script (`rust/src/board.js`) reports a drop by sending the web view to `about:blank?ariadne-drop=<stamp>&…`, with the card, where it came from and where it landed. A double click on a card goes the same way, with `edit=1`, and opens the item's edit sheet over the board, which is drawn again behind it because the page has left it. The canvas's `changed` event runs `ui moved <address> <typed> <view> <dropped>`; `board.rs` reads the drop, changes the items, and the answer draws the board again. Every page the canvas draws fires that event, so `moved` answers `{}` to an address that is no drop, to a view that is not the board, and to a stamp it has acted on already, which the `dropped` variable holds.
 
 The answer is a JSON update of the panel's element ids. `view` and `back` are workflow variables that hold where the user is and the search to return to. ⇧↩ is caught through the search field's line break.
 

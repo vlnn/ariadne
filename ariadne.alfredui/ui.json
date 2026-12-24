@@ -40,6 +40,9 @@
     "dropped": {
       "default": ""
     },
+    "draft_back": {
+      "default": ""
+    },
     "scope": {
       "src": "variable",
       "scriptenv": true,

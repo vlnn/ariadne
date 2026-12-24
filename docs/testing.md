@@ -46,7 +46,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 13. ↩, ↓, ↩ (the second entry): bottom left says "Off today's list: Try the panel", and the row loses "today".
 14. ↩, ↓ ↓, ↩ (Mark done): the item leaves the open list. `+done` shows it first; its menu starts with Reopen. Reopen it.
 15. ↩, Copy its text, then paste somewhere: the item's text.
-15a. **Item keys:** with the item selected in the list, ⌘T: "On today's list: Try the panel", and the line still holds `try`. ⌘T again takes it off. ⌘E: the item is in the line to edit; ⌃[ cancels. ⌘D: "Done: Try the panel"; on `+done`, ⌘D on it says "Reopened: …". ↩ on the item, then ⌘D inside its menu marks it done too; reopen it. Type new words so that Capture is selected and press ⌘D: a red "Select an item first…" and nothing is captured. If any of the three keys does something else in the field (⌘E and ⌘T have meanings in macOS text fields), note which.
+15a. **Item keys:** with the item selected in the list, ⌘T: "On today's list: Try the panel", and the line still holds `try`. ⌘T again takes it off. ⌘E: the item opens in the edit sheet; ⎋ cancels. ⌘D: "Done: Try the panel"; on `+done`, ⌘D on it says "Reopened: …". ↩ on the item, then ⌘D inside its menu marks it done too; reopen it. Type new words so that Capture is selected and press ⌘D: a red "Select an item first…" and nothing is captured. If any of the three keys does something else in the field (⌘E and ⌘T have meanings in macOS text fields), note which.
 
 ## Menu for everything listed (⌘⇧↩)
 
@@ -59,8 +59,9 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 
 ## Editing
 
-22. ↩ on an item, Edit…. The line holds the item, e.g. `Try the panel #test due:2026-12-01`; the only row reads "Save: Try the panel".
-23. Change the text, add `#extra`, delete the `due:` word. The row previews "task in #extra #test". ↩: bottom left says "Saved: …", and the list shows the new text, both areas, no due date. ⌃[ instead of ↩ changes nothing.
+22. ↩ on an item, Edit…. A sheet comes down over the panel with one text field that has the focus and holds the item, e.g. `Try the panel #test due:2026-12-01`; under it "Save: Try the panel · task in #test". This is the first sheet the panel opens inside Alfred: if none appears, or the field has no focus, note it and stop here.
+22a. In the field, ← and → move the cursor one character and neither closes the sheet nor saves; ⌥← ⌥→ step by a word; ↑ ↓ do not move the list behind. If an arrow steps back or opens a menu, the panel's keys reach the sheet: note which.
+23. Change the text, add `#extra`, delete the `due:` word. The line under the field previews "task in #extra #test". ↩: the sheet closes, bottom left says "Saved: …", and the list shows the new text, both areas, no due date. Empty the field but for `#test` and ↩: the sheet stays, with a red line and a sound. ⎋ instead of ↩ closes the sheet only, changes nothing, and leaves the panel where it was; a second ⎋ closes the panel.
 24. Delete all the text in an edit: the row says "Nothing to save yet" and ↩ does nothing.
 25. `!idea`, ⌘⇧↩, Edit all…. The row asks what to change. Type `#someday -#inbox due:none`: it reads "Change N items" with "add #someday · remove #inbox · clear the due date". ↩, then check `#someday` lists them and `items.edn` shows the new areas.
 26. ⌘⇧↩, Copy their text, paste somewhere: one line per listed item.
@@ -78,7 +79,7 @@ Run in order; each step sets up the next. About twenty minutes. `cargo test` in 
 29d. Drag an idea onto **task** above the columns: its mark changes and the bottom line reads "Now a task: …". Drag a project onto a project: the line shows only the top level of the column, never the inside of the other project.
 29e. Type `#w` in the board and drag a card inside what is left: the board comes back still filtered. Scroll a long board down, drop a card: the board comes back at the same place. After a drop, type a letter: does it reach the line, or does the board keep the keyboard until the line is clicked?
 29f. Open `glance`, `timeline` and a help article after a drop: each draws as before and the bottom line stays quiet.
-29g. Double-click a card: the board gives way to the edit, with the item in the line. Can you type at once, or does the line need a click first? Change the text, ↩: the board is back with its filter and the new text, and the bottom line reads "Saved: …". Double-click again, ⌃[: the board is back unchanged. Double-click a column's heading: nothing happens.
+29g. Double-click a card: the edit sheet comes down over the board, which stays drawn behind it at the same scroll, with the item in the field. Can you type at once, or does the field need a click first? Change the text, ↩: the sheet closes, the board shows its filter and the new text, and the bottom line reads "Saved: …". Double-click again, ⎋: the sheet closes and the board is unchanged, not blank. Double-click a column's heading: nothing happens.
 29a. **A view and its filter in one line:** type `time yesterday`: the first row is "Time: yesterday" and it is selected. ↩: the time view opens with `yesterday` in the line and yesterday's blocks listed. ⌃[, then `glance week #work` ↩: the glance draws the week for `#work`, and ⌥↑ steps to last week. From Alfred's own line, `ari glance week` shows "Glance: week" first; ↩ opens the panel on that row and a second ↩ opens the glance.
 30. Type `timeline`, ↩: weeks across, each headed with its first and last day ("Nov 23–29"), this week tinted and headed "This week", areas down, finished items ticked in green, overdue in red, "N undated" beside an area. ⌘⇧↩ there opens the menu for those items.
 31. `#home`, ⌘⇧↩, "Board of these": the board opens already filtered to `#home`.
@@ -90,7 +91,7 @@ P1. Capture `Rebuild shed !project #home`. Then type `Buy timber ^shed`: the cap
 P2. Type `Buy sail ^yacht`: the row says no project matches, and ↩ does nothing.
 P3. `^shed`: the project first with "0 of 1 done", then its task with "^Rebuild shed". `!project` lists only projects.
 P4. ↩ on the project, "Its tasks…": the line becomes `^rebuild-shed` and lists the same. A row "Add a task to Rebuild shed…" sits under the project; ↩ on it opens the same empty line. ↩ on the project again: "Add a task…" is the first entry, above Start the clock. ↩ on it: the line empties and one row waits for text. Type `buy paint`: the row reads "Add to Rebuild shed: buy paint". ↩: the project's tasks are listed with the new one, and ⌃[ from the empty line adds nothing.
-P5. ↩ on the task, Edit…: the line ends with `^rebuild-shed`. Delete that word, ↩: the task no longer shows the project. Put it back with ⌘⇧↩ on a search that lists it, Edit all…, `^shed`.
+P5. ↩ on the task, Edit…: the field ends with `^rebuild-shed`. Delete that word, ↩: the task no longer shows the project. Put it back with ⌘⇧↩ on a search that lists it, Edit all…, `^shed`.
 P6. Mark the task done: the project row reads "1 of 1 done". With time logged on the task, the project's details in the right pane end with "h:mm on its tasks".
 P7. `items.edn`: the task has `:project "<the project's id>"`.
 
