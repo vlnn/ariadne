@@ -6,6 +6,7 @@ use crate::charts;
 use crate::clock;
 use crate::edit::{self, Patch};
 use crate::days::{self, Window};
+use crate::demo;
 use crate::export::{self, Delivery};
 use crate::gaps;
 use crate::glance;
@@ -55,6 +56,12 @@ const SPLIT: &str = "split";
 const NUDGES_ON: &str = "nudges-on";
 const NUDGES_OFF: &str = "nudges-off";
 const BAR_INSTALL: &str = "bar-install";
+const DEMO: &str = "demo";
+const DEMO_ON: &str = "demo-on";
+const DEMO_OFF: &str = "demo-off";
+const DEMO_ANEW: &str = "demo-anew";
+const DEMO_GLYPH: &str = "theatermasks";
+const DEMO_NAME: &str = "Demo data";
 const PUT: &str = "put:";
 const PUT_KEYS: &str = "↩ or ⇥ put it in the line\n⎋ close";
 const NOTHING_OPEN: &str = "nothing open";
@@ -103,11 +110,12 @@ const ITEM_KEYS: [&str; 4] = ["done", "today", "edit", DROP];
 const NO_ITEM: &str = "Select an item first: {done}, {today}, {edit} and {drop} act on an item";
 const MENU_KEYS: &str = "↩ do it\n↑ ↓ choose, type to narrow\n⌃[ back to the list";
 const NOTHING_SELECTED: &str = "Nothing is selected";
-const COMMANDS: [(&str, &str, &str); 4] = [
+const COMMANDS: [(&str, &str, &str); 5] = [
     ("budget", "gauge", "the budgets with the time logged so far · or set one: budget week #area 10h"),
     ("undo", "arrow.uturn.backward", "take back the last edit of a block or the last claim"),
     ("nudges", "bell", "turn on or off a notification saying what the clock thinks you are doing"),
     ("bar", "menubar.rectangle", "install the SwiftBar plugin that shows the clock in the menu bar"),
+    (DEMO, DEMO_GLYPH, "switch to made-up data that shows every feature, and back to your own"),
 ];
 const FROM_STATS: &str = "from:stats ";
 const FROM_BOARD: &str = "from:board ";
@@ -334,8 +342,34 @@ fn bar_row() -> Value {
     acting_row(BAR_INSTALL, "menubar.rectangle", "Install the menu bar plugin", "needs SwiftBar: the running task and its time, or the unclaimed counter, in the menu bar")
 }
 
+fn demo_rows(store: &Store) -> Vec<Value> {
+    if !demo::is_on(&store.dir) {
+        return vec![acting_row(DEMO_ON, DEMO_GLYPH, "Switch to the demo", "made-up items, weeks of time, budgets and reminders that show every feature  ·  your own data waits untouched")];
+    }
+    let made = demo::made(&store.dir).map_or_else(String::new, |made| format!("  ·  made {}", made.format("%a %-d %b")));
+    vec![
+        acting_row(DEMO_OFF, "arrow.uturn.backward", "Leave the demo", &format!("back to your own data  ·  what you changed in the demo goes with it{made}")),
+        acting_row(DEMO_ANEW, DEMO_GLYPH, "Make the demo anew", "fresh made-up data, counted from now  ·  what you changed in the demo is lost"),
+    ]
+}
+
+// with nothing typed, the demo's list ends by saying whose data this is and how to leave it
+fn demo_put(store: &Store) -> Option<Value> {
+    demo::is_on(&store.dir).then(|| put_row(DEMO, DEMO_GLYPH, "this is the demo: nothing here is yours  ·  ↩ puts the word in the line, to leave it or make it anew"))
+}
+
+fn found_status(store: &Store, found: usize, search: &Search) -> String {
+    let told = format!("{found} found  ·  {}", search::describe(search));
+    if demo::is_on(&store.dir) {
+        format!("{DEMO_NAME}  ·  {told}")
+    } else {
+        told
+    }
+}
+
 fn special_rows(store: &Store, typed: &str) -> Option<Vec<Value>> {
     match typed.trim() {
+        DEMO => return Some(demo_rows(store)),
         UNDO => return Some(vec![undo_row(store)]),
         "nudges" | "nudge" => {
             let chosen = crate::nudge::from_env();
@@ -625,8 +659,9 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     let has_words = !unscoped.query.words.is_empty();
     let free_text = search::draft(&search::parse(typed_within, &store.items), today).filter(|_| guide::exact(typed).is_none() && has_words);
     rows.extend(free_text.iter().flat_map(|draft| new_line_rows(store, draft, &clocked)));
+    rows.extend(demo_put(store).filter(|_| at_home));
     let mut ids = list_ids(rows, empty_note(&search));
-    ids.insert("status".into(), status(&format!("{} found  ·  {}", found.len(), search::describe(&search)), QUIET));
+    ids.insert("status".into(), status(&found_status(store, found.len(), &search), QUIET));
     ids
 }
 
@@ -2166,6 +2201,9 @@ fn enter_in_list(store: &mut Store, spot: &Spot, typed: &str, today: NaiveDate) 
         NUDGES_ON => crate::nudge::turn_on(&crate::nudge::from_env())?,
         NUDGES_OFF => crate::nudge::turn_off()?,
         BAR_INSTALL => crate::bar::install()?,
+        DEMO_ON => demo::enter(store)?,
+        DEMO_OFF => demo::leave(store)?,
+        DEMO_ANEW => demo::renew(store)?,
         SPLIT => claim_split(store, typed)?,
         CLAIM_LINE => {
             let since = gap(store);
@@ -2813,12 +2851,12 @@ mod tests {
     fn a_begun_command_word_is_offered_to_complete() {
         let mut fresh = store("commandput");
         let store = store("commandwords");
-        for (line, word) in [("bu", "budget"), ("budg", "budget"), ("un", "undo"), ("nu", "nudges"), ("nudg", "nudges"), ("ba", "bar")] {
+        for (line, word) in [("bu", "budget"), ("budg", "budget"), ("un", "undo"), ("nu", "nudges"), ("nudg", "nudges"), ("ba", "bar"), ("de", "demo"), ("dem", "demo")] {
             let rows = typed(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
             assert!(uids(&rows).contains(&format!("put:{word}")), "{line:?} should offer {word}, got {:?}", uids(&rows));
             assert!(uids(&rows).contains(&CAPTURE.to_string()), "{line:?} should stay capturable as an item");
         }
-        for line in ["b", "budget", "bar", "bark", "bu now", "undo"] {
+        for line in ["b", "budget", "bar", "bark", "bu now", "undo", "d", "demo", "demolish"] {
             let rows = typed(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
             assert!(!uids(&rows).iter().any(|uid| COMMANDS.iter().any(|(word, ..)| *uid == format!("put:{word}"))), "{line:?} should offer no command word, got {:?}", uids(&rows));
         }
@@ -3429,6 +3467,28 @@ mod tests {
     }
 
     #[test]
+    fn demo_offers_the_switch_and_inside_it_the_way_back_first() {
+        let mut store = store("demo-rows");
+        store.save().unwrap();
+        let own_items = store.items.len();
+        let offered = typed(&store, &spot(" demo ", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!((uids(&offered), offered["update"]["ids"]["items"]["data"]["src"][0]["title.text"].as_str()), (vec![DEMO_ON.to_string()], Some("Switch to the demo")), "on your own data demo should offer the switch and nothing else");
+        let entered = enter(&mut store, &spot("demo", DEMO_ON, "", ""), day(TODAY)).unwrap();
+        assert!(text_of(&entered, "notice").starts_with("Demo data") && text_of(&entered, "status").starts_with("Demo data  ·  "), "↩ should answer with the demo's list, named as such in both bottom corners");
+        assert_eq!((uids(&entered).first().map(String::as_str), uids(&entered).last().map(String::as_str)), (Some(CLOCK), Some("put:demo")), "the demo's list should lead with its running clock and end with the word that leaves it");
+        let inside = typed(&store, &spot("demo", "", "", ""), day(TODAY)).unwrap();
+        assert_eq!(uids(&inside), [DEMO_OFF, DEMO_ANEW], "inside the demo the way back should come first, then making it anew");
+        assert!(inside["update"]["ids"]["items"]["data"]["src"][0]["meta.text"].as_str().unwrap().contains("made Sun 29 Nov"), "the way back should say when the demo was made");
+        let searched = typed(&store, &spot("tap", "", "", ""), day(TODAY)).unwrap();
+        assert!(!uids(&searched).contains(&"put:demo".to_string()) && text_of(&searched, "status").starts_with("Demo data  ·  "), "a search in the demo should keep its name in the corner without the row");
+        let anew = enter(&mut store, &spot("demo", DEMO_ANEW, "", ""), day(TODAY)).unwrap();
+        assert!(text_of(&anew, "notice").starts_with("Demo data"), "making it anew should answer as the switch does");
+        let left = enter(&mut store, &spot("demo", DEMO_OFF, "", ""), day(TODAY)).unwrap();
+        assert_eq!((text_of(&left, "notice"), store.items.len()), ("Back to your own data", own_items), "↩ on the way back should return your own items");
+        assert!(!uids(&left).contains(&"put:demo".to_string()) && !text_of(&left, "status").contains("Demo"), "your own list should not speak of the demo");
+    }
+
+    #[test]
     fn the_tick_refreshes_only_the_clock_line() {
         let store = clocked("tick", &[("14:20", item("tap"))]);
         let action = tick(&store, "", "", "", "");
@@ -3782,7 +3842,7 @@ mod tests {
     #[test]
     fn shift_enter_on_a_line_that_lists_no_items_says_so() {
         let store = store("commandall");
-        for line in ["budget", "budget week #lexer 10h", "undo", "nudges", "bar", "+15m tea", "lunch 30, mail"] {
+        for line in ["budget", "budget week #lexer 10h", "undo", "nudges", "bar", "demo", "+15m tea", "lunch 30, mail"] {
             let pressed = all(&store, &spot(line, "", "", ""), day(TODAY)).unwrap();
             assert!(pressed.get("variables").is_none(), "⌘⇧↩ on {line:?} should not open the menu for items");
             assert_eq!(text_of(&pressed, "notice"), keys::spell(NOT_A_LIST), "⌘⇧↩ on {line:?} should say that no items are listed");

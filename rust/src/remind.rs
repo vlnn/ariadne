@@ -148,6 +148,11 @@ fn folded(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
+// the demo's reminders are only listed: launchd runs your own
+fn agents_for(dir: &Path) -> Option<PathBuf> {
+    (!crate::demo::is_on(dir)).then(|| crate::store::expand_home("~/Library/LaunchAgents"))
+}
+
 impl Reminders {
     #[cfg(test)]
     pub fn empty(dir: &Path) -> Reminders {
@@ -161,7 +166,7 @@ impl Reminders {
             Err(error) if error.kind() == ErrorKind::NotFound => Vec::new(),
             Err(error) => return Err(format!("{}: {error}", path.display())),
         };
-        Ok(Reminders { dir: dir.to_path_buf(), pending, agents: Some(crate::store::expand_home("~/Library/LaunchAgents")) })
+        Ok(Reminders { dir: dir.to_path_buf(), pending, agents: agents_for(dir) })
     }
 
     pub fn save(&self) -> Result<(), String> {

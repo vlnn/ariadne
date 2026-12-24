@@ -25,6 +25,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 - **Install:** get `Ariadne-<version>.alfredworkflow` from the releases (or `make package`) and open it. Type `ari` ↩; the first launch takes about a minute. Give the four hotkeys a key, since Alfred clears hotkeys on import.
 - **Data:** `~/ariadne/` by default. You can change it under **Data folder** in the workflow configuration.
 - **Help:** type `?` in the panel.
+- **Try it first:** type `demo` ↩ for made-up data that shows every feature; `demo` ↩ again returns to your own.
 
 ## Docs
 

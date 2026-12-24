@@ -26,6 +26,7 @@ rust/ ariadne    ui <verb> …   → JSON for the panel
    │
    ▼
 data folder      items.edn  journal.edn  budgets.edn  resume.edn  reminders.edn  undo.edn  export/
+                 demo/ (the same files, made up, and the data for as long as it is there)
 ```
 
 **Panel protocol.** Each key the panel handles runs `ariadne ui <verb> <typed> <selected> <view> <back>`. The verbs are:
@@ -74,6 +75,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 | Exports | `export.rs`, `pdf.rs`, `render.rs` (Markdown, Org) |
 | Clock | `journal.rs` (transitions → blocks), `clock.rs` (start, stop, totals, tally import), `timewords.rs` (a time at either end of a line), `days.rs` (day start, windows), `gaps.rs` (unclaimed time, splits), `amend.rs` (block edits), `retag.rs`, `undo.rs`, `aliases.rs` |
 | Around the clock | `split.rs` (work against everything else), `budget.rs`, `resume.rs` (which free lines are offered again), `nudge.rs`, `bar.rs` (SwiftBar), `remind.rs` + `repeats.rs` (reminders, launchd agents) |
+| Demo | `demo.rs` (which folder is the data, and the switch), `demo/seed.rs` (the made-up items, days and what is around the clock, as tables) |
 | OS boundary | `system.rs` |
 
 ## Data model
@@ -82,6 +84,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 - **Journal:** an append-only list of transitions `{:at … :item id | :line "text #tags" | :stop true}`. A block runs from one transition to the next.
 - **Budget:** a period, a target (`#area`, `^project` or words) and a length. Matching happens at read time, so retagging a block moves its time.
 - **Reminder:** a line in `reminders.edn`, plus one launchd agent per reminder that runs Alfred's `remind` trigger. A missing line makes the agent remove itself.
+- **Demo:** the folder `demo` inside the data folder, with the same files and a `demo.edn` that marks it. While the mark is there, `store::data_dir` answers with that folder, so every entry point reads and writes the demo. It is made through the same functions that capture, budget, remind and amend, with dates counted back from now. Its reminders get no launchd agents, and an agent that fires always reads your own `reminders.edn`.
 - **Day:** `day_starts` decides which calendar day the small hours belong to, for both the clock and "today".
 
 ## Testing
@@ -96,6 +99,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
   | `board.rs` | a drop reported by the canvas, down to the line written in `items.edn` |
   | `clock.rs` | the clock and the tally import, which is skipped without `sqlite3` |
   | `remind.rs` | setting and firing reminders against a scratch home folder |
+  | `demo.rs` | switching to the demo and back from the terminal, the panel and Alfred's line, at any hour, with your own data and reminders left as they were |
 
 - `ARIADNE_NOW` / `ARIADNE_TODAY` pin the clock, and `ariadne_system=off` disables OS calls outside tests.
 - `pytest tools` tests the release tools, the generated panel and the hotkeys' wiring in `info.plist`.

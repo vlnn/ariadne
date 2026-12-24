@@ -23,7 +23,7 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 34] = [
+pub const TOPICS: [Topic; 35] = [
     Topic {
         title: "Type to find items",
         note: "every word must appear in the text · with nothing typed: today's picks, then a row that counts what waits in next",
@@ -432,6 +432,22 @@ pub const TOPICS: [Topic; 34] = [
             "Run `bar` again after changing the ladder or its sounds.",
         ],
         examples: &[("bar ↩", "installs or refreshes the plugin")],
+    },
+    Topic {
+        title: "demo",
+        note: "type it: switch to made-up data that shows every feature, and back to your own",
+        article: &[
+            "`demo` ↩ switches to the demo: a few dozen made-up items in several areas and two projects, five weeks of logged time with the clock running, budgets, reminders, Resume lines and one block edit waiting for `undo`. Every view has something to draw, and the examples of this help and of the manual find what they name, so anything can be tried without touching your own data.",
+            "While the demo is on, everything reads and writes it: the panel, Alfred's line, the menu bar and the terminal. The bottom right says Demo data, and with nothing typed the list ends with the word `demo`. Your own files are not read or written meanwhile, with one exception: your own reminders keep firing. The demo's reminders are only listed and never fire.",
+            "Inside the demo, `demo` ↩ leaves it: your own data is back as you left it, and the demo goes, with whatever you changed in it. The second row, Make the demo anew, throws the changes away and counts the made-up days from now, for a demo left on overnight.",
+            "The demo is a folder named demo inside your data folder, with the same files as your own, so it can be read to see how each feature is stored. A folder of yours with that name is never touched: the switch is refused until it is moved.",
+        ],
+        examples: &[
+            ("demo ↩", "switches to the demo; the list then leads with its running clock"),
+            ("glance month", "inside the demo: five weeks of made-up days, as a calendar"),
+            ("demo ↩", "inside the demo: back to your own data"),
+            ("demo ↓ ↩", "inside the demo: makes it anew, counted from now"),
+        ],
     },
     Topic {
         title: "⌥↑  ⌥↓  or  ⌃,  ⌃.",
