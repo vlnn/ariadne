@@ -1329,9 +1329,9 @@ fn timeline_after(store: &Store, filter: &str, look: &str, told: Result<String, 
     json!({ "update": { "ids": ids } })
 }
 
-fn days_moved(store: &mut Store, days: &timeline::Days) -> Result<String, String> {
+fn changed_on_the_timeline(store: &mut Store, change: impl FnOnce(&mut [Item]) -> Result<String, String>) -> Result<String, String> {
     let before = store.items.clone();
-    let told = timeline::apply(&mut store.items, days).and_then(|message| store.save().map(|_| message));
+    let told = change(&mut store.items).and_then(|message| store.save().map(|_| message));
     if told.is_err() {
         store.items = before;
     }
@@ -1340,7 +1340,8 @@ fn days_moved(store: &mut Store, days: &timeline::Days) -> Result<String, String
 
 fn granted_on_the_timeline(store: &mut Store, asked: &timeline::Asked, filter: &str, today: NaiveDate) -> Value {
     let told = match &asked.wish {
-        timeline::Wish::Move(days) => days_moved(store, days),
+        timeline::Wish::Move(days) => changed_on_the_timeline(store, |items| timeline::apply(items, days)),
+        timeline::Wish::Retag(retag) => changed_on_the_timeline(store, |items| timeline::retag(items, retag)),
         timeline::Wish::Edit(id) => match draft::opened(store, id, &format!("{}{filter}", timeline::FROM), today) {
             Ok(sheet) => return draft::over(timeline_after(store, filter, &asked.look, Ok(String::new())), sheet),
             Err(problem) => Err(problem),
@@ -2774,6 +2775,17 @@ mod tests {
     }
 
     #[test]
+    fn a_bar_dropped_in_another_row_of_the_timeline_changes_its_area() {
+        let mut store = store("timelineretag");
+        let url = "about:blank?ariadne-drop=9&item=tap&retag=1&from=home&to=admin";
+        let answer = moved(&mut store, url, &spot("", "", "timeline", ""), "", day(TODAY)).unwrap();
+        let areas: Vec<&String> = store.items.iter().find(|item| item.id == "tap").unwrap().areas.iter().collect();
+        assert_eq!((areas, text_of(&answer, "notice")), (vec![&"admin".to_string()], "Moved to #admin: task tap"), "the drop should swap the area and say so");
+        assert!(timeline_page(&answer).contains(r#""areas":["admin"],"begins":"2026-11-05""#), "the page should come back with the item in its new row");
+        assert_eq!(Store::open(store.dir.clone(), store.now, store.starts).unwrap().items, store.items, "the new area should be saved");
+    }
+
+    #[test]
     fn a_drag_that_cannot_be_is_refused_and_says_why() {
         let mut store = store("timelinebad");
         let before = store.items.clone();
@@ -2804,7 +2816,7 @@ mod tests {
             let stepped = step(&store, &spot(typed, "", "timeline", ""), by, day(TODAY)).unwrap();
             assert_eq!((stepped["variables"]["line"].as_str(), text_of(&stepped, "query")), (Some(line), line), "a step from {typed:?} should put {line:?} in the line");
         }
-        assert!(asked["update"]["ids"]["query"]["placeholder"].as_str().is_some_and(|hint| hint.contains("drag a bar or its ends")), "the timeline's hint should mention dragging");
+        assert!(asked["update"]["ids"]["query"]["placeholder"].as_str().is_some_and(|hint| hint.contains("drag a bar to another row")), "the timeline's hint should mention dragging");
     }
 
     fn areas_of(store: &Store, id: &str) -> Vec<String> {
