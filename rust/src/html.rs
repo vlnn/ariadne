@@ -228,12 +228,6 @@ mod tests {
         item
     }
 
-    fn done(id: &str, area: &str, done: &str) -> Item {
-        let mut item = task(id, &[area], "2026-11-01");
-        item.toggle_done(day(done));
-        item
-    }
-
     #[test]
     fn escapes_markup_in_item_text() {
         assert_eq!(escaped("a <b> & \"c\""), "a &lt;b&gt; &amp; &quot;c&quot;", "escaped should neutralise HTML");

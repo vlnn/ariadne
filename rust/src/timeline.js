@@ -248,6 +248,12 @@
     });
   }
 
+  function dropPlace() {
+    var lane = drag.lane, y = laneY(lane), tall = Math.max(LANE_MIN, STRIP + lane.height * ROW + PAD), sp = drag.span;
+    box(LABEL, y, W - LABEL, tall, colours.accent, 0.14);
+    var x0 = Math.max(x(sp.from) + 1, LABEL), x1 = Math.min(Math.max(x(sp.to) - 1, x0 + 4), W);
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = colours.accent; ctx.lineWidth = 1.5; ctx.strokeRect(x0, Math.min(Math.max(drag.y - BAR / 2, y + 2), y + tall - BAR - 2), x1 - x0, BAR); ctx.setLineDash([]);
+  }
   function draw() {
     var ratio = window.devicePixelRatio || 1, frame = canvas.parentNode.getBoundingClientRect();
     W = Math.floor(frame.width); H = Math.floor(frame.height);
@@ -262,6 +268,7 @@
     grid(labels);
     shown.forEach(function (lane) { if (lane.reminders) reminders(lane); else strip(lane); });
     spans.forEach(function (sp) { if (sp.drawn && sp.lane.shown) bar(sp, view); });
+    if (drag && drag.moved && drag.lane) dropPlace();
     box(x(now), HEAD, 1.5, H - HEAD, colours.accent, 1);
     ctx.restore();
     if (!shown.length) { ctx.textAlign = 'center'; text('Nothing in this stretch of time', (W + LABEL) / 2, (H + HEAD) / 2, colours.soft, '13px -apple-system, sans-serif'); ctx.textAlign = 'left'; }
@@ -332,7 +339,14 @@
     if (Math.abs(p.x - hit.x0) <= EDGE) return 'start';
     return p.x <= hit.bar1 ? 'move' : '';
   }
+  function laneAt(y) {
+    return lanes.filter(function (lane) { return lane.shown && !lane.reminders && y >= laneY(lane) && y < laneY(lane) + Math.max(LANE_MIN, STRIP + lane.height * ROW + PAD); })[0];
+  }
+  function areaOf(lane) { return lane.name === INBOX && !D.areas.some(function (area) { return area.name === INBOX; }) ? '' : lane.name; }
   function dragged(p) {
+    var over = drag.grip === 'move' && p.y >= HEAD ? laneAt(p.y) : null;
+    drag.lane = over && over !== drag.span.lane ? over : null;
+    if (drag.lane) { drag.from = drag.span.from; drag.to = drag.span.to; drag.due = drag.span.due; drag.bad = false; drag.note = '#' + drag.span.lane.name + ' → #' + drag.lane.name; drag.x = p.x; drag.y = p.y; return; }
     var sp = drag.span, by = Math.round((p.x - drag.x0) / (state.ppm * DAY)) * DAY, note = [];
     var begins = dayOf(sp.item.begins), due = sp.item.due ? dayOf(sp.item.due) : null;
     drag.start = drag.grip === 'due' ? null : begins + by;
@@ -349,18 +363,18 @@
 
   canvas.addEventListener('pointerdown', function (event) {
     var p = at(event), hit = hitAt(p), kind = grip(hit, p);
-    drag = kind ? { grip: kind, span: hit.span, x0: p.x, moved: false } : { pan: true, x0: p.x, y0: p.y, left: state.left, scroll: state.scroll, hit: hit, moved: false };
+    drag = kind ? { grip: kind, span: hit.span, x0: p.x, y0: p.y, moved: false } : { pan: true, x0: p.x, y0: p.y, left: state.left, scroll: state.scroll, hit: hit, moved: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', function (event) {
     var p = at(event);
     if (!drag) {
       var hit = hitAt(p), kind = grip(hit, p);
-      canvas.style.cursor = kind === 'move' ? 'grab' : kind ? 'ew-resize' : hit ? 'pointer' : 'default';
+      canvas.style.cursor = kind === 'move' ? 'move' : kind ? 'ew-resize' : hit ? 'pointer' : 'default';
       if (hit !== hover) { hover = hit; info.textContent = describe(hit); }
       return;
     }
-    if (!drag.moved && Math.abs(p.x - drag.x0) + Math.abs(p.y - (drag.y0 || p.y)) < 4) return;
+    if (!drag.moved && Math.abs(p.x - drag.x0) + Math.abs(p.y - drag.y0) < 4) return;
     drag.moved = true;
     if (drag.pan) { state.left = drag.left - (p.x - drag.x0) / state.ppm; state.scroll = drag.scroll - (p.y - drag.y0); changed(); }
     else { dragged(p); info.textContent = sp_text(drag); draw(); }
@@ -375,6 +389,7 @@
       info.textContent = describe(hit && hit.span ? hit : null); remember(); return draw();
     }
     if (done.pan) return;
+    if (done.lane) return send({ item: done.span.item.id, retag: 1, from: areaOf(done.span.lane), to: areaOf(done.lane) });
     var fields = { item: done.span.item.id };
     if (done.start !== null && done.start !== dayOf(done.span.item.begins)) fields.start = iso(done.start);
     if (done.dueDay !== null && (!done.span.item.due || done.dueDay !== dayOf(done.span.item.due))) fields.due = iso(done.dueDay);
@@ -382,14 +397,26 @@
     send(fields);
   });
   canvas.addEventListener('dblclick', function (event) { var hit = hitAt(at(event)); if (hit && hit.span) send({ item: hit.span.item.id, edit: 1 }); });
+  function zoomTo(ppm, px) {
+    var under = state.left + (px - LABEL) / state.ppm;
+    state.ppm = Math.min(60, Math.max(0.0003, ppm));
+    state.left = under - (px - LABEL) / state.ppm;
+  }
+  // WebKit reports a trackpad pinch as gesture events, not as a wheel with the control key down
+  var pinch = null;
+  document.addEventListener('gesturestart', function (event) { event.preventDefault(); pinch = { ppm: state.ppm, x: at(event).x }; drag = null; });
+  document.addEventListener('gesturechange', function (event) {
+    event.preventDefault();
+    if (!pinch) return;
+    zoomTo(pinch.ppm * event.scale, Math.max(pinch.x, LABEL)); changed();
+  });
+  document.addEventListener('gestureend', function (event) { event.preventDefault(); pinch = null; });
   canvas.addEventListener('wheel', function (event) {
     event.preventDefault();
     var p = at(event);
-    if (event.ctrlKey || event.metaKey) {
-      var under = state.left + (p.x - LABEL) / state.ppm;
-      state.ppm = Math.min(60, Math.max(0.0003, state.ppm * Math.exp(-event.deltaY * 0.01)));
-      state.left = under - (p.x - LABEL) / state.ppm;
-    } else { state.left += (event.deltaX + (event.shiftKey ? event.deltaY : 0)) / state.ppm; state.scroll += event.shiftKey ? 0 : event.deltaY; }
+    if (pinch) return;
+    if (event.ctrlKey || event.metaKey) zoomTo(state.ppm * Math.exp(-event.deltaY * 0.01), p.x);
+    else { state.left += (event.deltaX + (event.shiftKey ? event.deltaY : 0)) / state.ppm; state.scroll += event.shiftKey ? 0 : event.deltaY; }
     changed();
   }, { passive: false });
 

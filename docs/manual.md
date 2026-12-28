@@ -255,7 +255,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
 | `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E ⌘K return here, not to the list |
 | `board` | one column per area with its open items; today's picks and overdue items are marked. Its cards are dragged with the mouse to restructure the items |
-| `timeline` | time across, areas down, from an hour to a year: a bar per item from its start day to its due day, shaded where the clock was on it. Bars are dragged with the mouse to move their days (see below) |
+| `timeline` | time across, areas down, from an hour to a year: a bar per item from its start day to its due day, shaded where the clock was on it. Bars are dragged with the mouse to another area or to other days (see below) |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 | `next` | what waits to be taken up: the suggestions with their reasons, and keys that act at once |
@@ -325,7 +325,8 @@ The pages:
 - **Reminders** have a row of their own.
 - **Only what touches the time on screen is drawn.** A row with nothing in view is gone. With less than a day on screen, only items the clock was on in that stretch keep their bars.
 - **Moving around:** drag the background or scroll sideways to move through time, pinch or ⌘-scroll to zoom from years down to minutes, and use Hour, Day, Week, Month, Year and ‹ Today › on the page. A window word first in the line (`timeline week`, `timeline 2026-12`) goes there, and ⌥↑ ⌥↓ step it, into the future too.
-- **Changing days:** drag a bar's left end to set its start day, its right end to set its due day, or the bar itself to move both. A label follows the pointer with the new days, and nothing is saved until the button is released. Double-click a bar to open its edit sheet.
+- **Changing area:** drag a bar up or down into another row. The row lights up and a label names both areas; on release the area it was dragged from is swapped for the new one and its other areas stay, as on the board. A project takes along its tasks in the row it leaves. Only rows on screen can be dropped on.
+- **Changing days:** drag a bar's right end to set its due day, its left end to set its start day, or the bar along its row to move both. A label follows the pointer with the new days, and nothing is saved until the button is released. Double-click a bar to open its edit sheet.
 - **Switches:** Done hides finished items. Open items with no due date and no time logged are hidden until "Undated, not started" is ticked.
 
 **Work and other:** every glance page has a bar under the total that sets the time in your work areas against everything else, with both times and their shares. The board and the timeline lead with the same bar for today and for this week. What counts as work is the **Work areas** setting, `#work` and `#w` by default; a block counts when any of its areas is one of them. In the glance the bar follows the filter; on the board and the timeline it counts all the time logged.
