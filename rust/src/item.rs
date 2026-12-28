@@ -55,6 +55,7 @@ pub struct Item {
     pub areas: BTreeSet<String>,
     pub status: Status,
     pub created: NaiveDate,
+    pub start: Option<NaiveDate>,
     pub due: Option<NaiveDate>,
     pub today: Option<NaiveDate>,
     pub done: Option<NaiveDate>,
@@ -64,6 +65,10 @@ pub struct Item {
 }
 
 impl Item {
+    pub fn begins(&self) -> NaiveDate {
+        self.start.unwrap_or(self.created)
+    }
+
     pub fn is_open(&self) -> bool {
         self.status == Status::Open
     }
@@ -117,6 +122,7 @@ impl Item {
             "status" => self.status = named(value, Status::from_name)?,
             "areas" => self.areas = areas_of(value)?,
             "created" => self.created = day_of(value)?,
+            "start" => self.start = Some(day_of(value)?),
             "due" => self.due = Some(day_of(value)?),
             "today" => self.today = Some(day_of(value)?),
             "done" => self.done = Some(day_of(value)?),
@@ -136,7 +142,7 @@ impl Item {
             (keyword("areas"), Edn::Set(self.areas.iter().map(|area| keyword(area)).collect())),
             (keyword("created"), day_form(self.created)),
         ];
-        let optional = [("due", self.due), ("today", self.today), ("done", self.done)];
+        let optional = [("start", self.start), ("due", self.due), ("today", self.today), ("done", self.done)];
         entries.extend(optional.into_iter().filter_map(|(name, day)| day.map(|day| (keyword(name), day_form(day)))));
         entries.extend(self.project.iter().map(|id| (keyword("project"), string(id))));
         entries.extend(self.rank.map(|rank| (keyword("rank"), Edn::Int(rank))));
@@ -153,6 +159,7 @@ fn blank_item() -> Item {
         areas: BTreeSet::new(),
         status: Status::Open,
         created: NaiveDate::MIN,
+        start: None,
         due: None,
         today: None,
         done: None,
@@ -240,6 +247,17 @@ mod tests {
     use crate::edn::parse;
 
     const FULL: &str = r#"{:id "a1" :kind :idea :status :done :text "Learn org" :areas #{:study :tools} :created "2026-11-01" :due "2026-12-01" :today "2026-11-29" :done "2026-11-29" :project "p1" :rank 3 :note "kept"}"#;
+
+    #[test]
+    fn an_item_begins_on_its_start_day_or_the_day_it_was_written_down() {
+        let plain = task("a", &["home"], "2026-11-01");
+        let planned = Item { start: Some(day("2026-11-10")), ..plain.clone() };
+        assert_eq!((plain.begins(), planned.begins()), (day("2026-11-01"), day("2026-11-10")), "an item without a start day should begin when it was created");
+        let stored = planned.to_edn().to_string();
+        assert!(stored.contains(r#":created "2026-11-01" :start "2026-11-10""#), "the start day should be stored after the creation day: {stored}");
+        assert_eq!(Item::from_edn(&parse(&stored).unwrap()).unwrap(), planned, "a stored start day should be read back");
+        assert!(!plain.to_edn().to_string().contains(":start"), "an item without a start day should store none");
+    }
 
     #[test]
     fn round_trips_every_field_and_unknown_keys() {

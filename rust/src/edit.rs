@@ -1,4 +1,4 @@
-use crate::capture::{self, area_name, due_day, kind_name, project_name};
+use crate::capture::{self, area_name, due_day, kind_name, project_name, start_day};
 use crate::project;
 use crate::item::{format_day, Item, Kind, INBOX};
 use chrono::NaiveDate;
@@ -7,9 +7,10 @@ use std::collections::BTreeSet;
 pub fn line_of(item: &Item, items: &[Item], today: NaiveDate) -> String {
     let areas = item.areas.iter().map(|area| format!("#{area}")).chain(project::of(items, item).map(project::marker));
     let kind = (item.kind != Kind::Task).then(|| format!("!{}", item.kind.name()));
+    let start = item.start.map(|start| format!("{}{}", capture::START, format_day(start)));
     let due = item.due.map(|due| format!("due:{}", format_day(due)));
     let picked = item.is_picked_for(today).then(|| "!today".to_string());
-    let markers = areas.chain([kind, due, picked].into_iter().flatten());
+    let markers = areas.chain([kind, start, due, picked].into_iter().flatten());
     std::iter::once(item.text.clone()).chain(markers).collect::<Vec<_>>().join(" ")
 }
 
@@ -39,6 +40,7 @@ pub fn rewrite(item: &mut Item, line: &str, link: Option<String>, today: NaiveDa
     item.kind = draft.kind;
     item.areas = or_inbox(draft.areas);
     item.due = draft.due;
+    item.start = draft.start;
     item.project = link.filter(|id| item.kind != Kind::Project && *id != item.id);
     Ok(())
 }
@@ -49,6 +51,7 @@ pub struct Patch {
     pub remove: BTreeSet<String>,
     pub kind: Option<Kind>,
     pub due: Option<Option<NaiveDate>>,
+    pub start: Option<Option<NaiveDate>>,
     pub today: bool,
     pub project: Option<Option<String>>,
     pub ignored: Vec<String>,
@@ -69,6 +72,10 @@ pub fn parse_patch(line: &str, today: NaiveDate) -> Patch {
             patch.kind = Some(kind);
         } else if word == "due:none" || word == "!none" {
             patch.due = Some(None);
+        } else if word == "start:none" {
+            patch.start = Some(None);
+        } else if let Some(day) = start_day(word, today) {
+            patch.start = Some(Some(day));
         } else if let Some(day) = due_day(word, today) {
             patch.due = Some(Some(day));
         } else if word == capture::PICK {
@@ -89,16 +96,17 @@ fn tagged(sign: &str, areas: &BTreeSet<String>) -> Option<String> {
 
 impl Patch {
     pub fn is_empty(&self) -> bool {
-        self.add.is_empty() && self.remove.is_empty() && self.kind.is_none() && self.due.is_none() && !self.today && self.project.is_none()
+        self.add.is_empty() && self.remove.is_empty() && self.kind.is_none() && self.due.is_none() && self.start.is_none() && !self.today && self.project.is_none()
     }
 
     pub fn describe(&self) -> String {
         let kind = self.kind.map(|kind| format!("make {}", kind.name()));
         let due = self.due.map(|due| due.map_or("clear the due date".to_string(), |day| format!("due {}", format_day(day))));
+        let start = self.start.map(|start| start.map_or("start when it was written down".to_string(), |day| format!("start {}", format_day(day))));
         let today = self.today.then(|| "put on today's list".to_string());
         let project = self.project.as_ref().map(|project| project.as_ref().map_or("take out of its project".to_string(), |name| format!("into project ^{name}")));
         let ignored = (!self.ignored.is_empty()).then(|| format!("ignored: {}", self.ignored.join(" ")));
-        let parts = [tagged("add", &self.add), tagged("remove", &self.remove), kind, due, today, project, ignored];
+        let parts = [tagged("add", &self.add), tagged("remove", &self.remove), kind, start, due, today, project, ignored];
         parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ")
     }
 
@@ -114,6 +122,7 @@ impl Patch {
         item.areas = or_inbox(kept);
         item.kind = self.kind.unwrap_or(item.kind);
         item.due = self.due.unwrap_or(item.due);
+        item.start = self.start.unwrap_or(item.start);
         if self.today {
             item.today = Some(today);
         }
@@ -143,6 +152,22 @@ mod tests {
     fn writes_an_item_as_a_capture_line() {
         assert_eq!(line_of(&full(), &[], day(TODAY)), "Pay bill #admin #home !project due:2026-12-01 !today", "line_of should spell every editable field");
         assert_eq!(line_of(&task("b", &["work"], TODAY), &[], day(TODAY)), "task b #work", "line_of should leave defaults out");
+    }
+
+    #[test]
+    fn the_start_day_is_written_edited_and_patched_like_the_due_day() {
+        let mut item = Item { start: Some(day("2026-11-20")), ..full() };
+        let line = line_of(&item, &[], day(TODAY));
+        assert!(line.contains("start:2026-11-20 due:2026-12-01"), "line_of should spell the start day before the due day: {line}");
+        rewrite(&mut item, "Pay bill #home start:2026-11-25", None, day(TODAY)).unwrap();
+        assert_eq!((item.start, item.due), (Some(day("2026-11-25")), None), "rewrite should take the start day from the line and clear a due day it no longer names");
+        let patch = parse_patch("start:2026-12-02", day(TODAY));
+        assert_eq!(patch.describe(), "start 2026-12-02", "a patch should say which start day it sets");
+        patch.apply(&mut item, &None, day(TODAY));
+        assert_eq!(item.start, Some(day("2026-12-02")), "a patch should set the start day");
+        let cleared = parse_patch("start:none", day(TODAY));
+        cleared.apply(&mut item, &None, day(TODAY));
+        assert_eq!((item.start, cleared.describe().as_str()), (None, "start when it was written down"), "start:none should clear the start day and say so");
     }
 
     #[test]
@@ -180,6 +205,7 @@ mod tests {
             remove: BTreeSet::from(["inbox".to_string()]),
             kind: Some(Kind::Idea),
             due: Some(Some(day("2026-12-01"))),
+            start: None,
             today: true,
             project: None,
             ignored: vec!["stray".to_string()],

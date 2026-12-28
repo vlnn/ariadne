@@ -9,6 +9,7 @@ pub struct Draft {
     pub kind: Kind,
     pub areas: BTreeSet<String>,
     pub due: Option<NaiveDate>,
+    pub start: Option<NaiveDate>,
     pub today: bool,
     pub project: Option<String>,
 }
@@ -17,6 +18,7 @@ enum Token {
     Area(String),
     Kind(Kind),
     Due(NaiveDate),
+    Start(NaiveDate),
     Today,
     Project(String),
     Word(String),
@@ -52,6 +54,13 @@ pub const PICK: &str = "!today";
 fn due_spec(word: &str) -> Option<&str> {
     let short = word.strip_prefix('!').filter(|_| word != PICK);
     word.strip_prefix("due:").or(short)
+}
+
+pub const START: &str = "start:";
+
+// "start:mon" says when the work is meant to begin; without one an item begins the day it was written down
+pub fn start_day(word: &str, today: NaiveDate) -> Option<NaiveDate> {
+    due_day(&format!("due:{}", word.strip_prefix(START)?), today)
 }
 
 pub fn is_due_marker(word: &str) -> bool {
@@ -90,19 +99,21 @@ fn classify(word: &str, today: NaiveDate) -> Token {
     area_name(word)
         .map(Token::Area)
         .or_else(|| kind_name(word).map(Token::Kind))
+        .or_else(|| start_day(word, today).map(Token::Start))
         .or_else(|| due_day(word, today).map(Token::Due))
         .or_else(|| project_name(word).map(Token::Project))
         .unwrap_or_else(|| Token::Word(word.to_string()))
 }
 
 pub fn parse(line: &str, today: NaiveDate) -> Draft {
-    let mut draft = Draft { text: String::new(), kind: Kind::Task, areas: BTreeSet::new(), due: None, today: false, project: None };
+    let mut draft = Draft { text: String::new(), kind: Kind::Task, areas: BTreeSet::new(), due: None, start: None, today: false, project: None };
     let mut words = Vec::new();
     for word in line.split_whitespace() {
         match classify(word, today) {
             Token::Area(area) => drop(draft.areas.insert(area)),
             Token::Kind(kind) => draft.kind = kind,
             Token::Due(day) => draft.due = Some(day),
+            Token::Start(day) => draft.start = Some(day),
             Token::Today => draft.today = true,
             Token::Project(name) => draft.project = Some(name),
             Token::Word(word) => words.push(word),
@@ -126,6 +137,7 @@ impl Draft {
             areas: if self.areas.is_empty() { project.map_or_else(|| or_inbox(BTreeSet::new()), |project| project.areas.clone()) } else { self.areas },
             status: Status::Open,
             created: today,
+            start: self.start,
             due: self.due,
             today: self.today.then_some(today),
             done: None,
@@ -197,6 +209,21 @@ mod tests {
     }
 
     #[test]
+    fn a_start_marker_sets_the_day_the_work_begins() {
+        let today = day("2026-11-29");
+        for (line, start, due, text) in [
+            ("Pour the footing start:+2 due:+5", Some("2026-12-01"), Some("2026-12-04"), "Pour the footing"),
+            ("Pour the footing start:mon", Some("2026-11-30"), None, "Pour the footing"),
+            ("start:2026-12-24 Wrap gifts", Some("2026-12-24"), None, "Wrap gifts"),
+            ("start: the engine", None, None, "start: the engine"),
+            ("start:soon", None, None, "start:soon"),
+        ] {
+            let draft = parse(line, today);
+            assert_eq!((draft.start, draft.due, draft.text.as_str()), (start.map(day), due.map(day), text), "{line:?} should give that start, due day and text");
+        }
+    }
+
+    #[test]
     fn splits_markers_from_text() {
         let draft = parse("Renew #Admin passport !project due:2026-12-15 #home !today", day("2026-11-29"));
         let expected = Draft {
@@ -204,6 +231,7 @@ mod tests {
             kind: Kind::Project,
             areas: areas(&["admin", "home"]),
             due: Some(day("2026-12-15")),
+            start: None,
             today: true,
             project: None,
         };

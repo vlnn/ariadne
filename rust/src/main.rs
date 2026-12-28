@@ -34,6 +34,7 @@ mod search;
 mod split;
 mod store;
 mod system;
+mod timeline;
 mod timewords;
 mod undo;
 mod view;

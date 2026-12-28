@@ -88,6 +88,7 @@ When the line is plain words, the list ends with **Capture: …**, with a previe
 | `due:2026-12-15` `due:today` `due:tomorrow` `due:+3` | due date |
 | `due:fri` `due:friday` `due:week` | due on the coming day of that name, today included; `week` is this week's Sunday |
 | `!fri` `!week` `!tomorrow` `!+3` `!2026-12-24` | short for `due:` with the same day. `!today` is the exception: it is the pick for today, not a due date |
+| `start:mon` `start:+2` `start:2026-12-24` | the day the work is meant to begin, with the same days as `due:`. Without one an item begins the day it was written down |
 | `!today` | put it on today's list |
 | `^shed` | put it in the project whose name contains "shed" |
 
@@ -148,6 +149,7 @@ Exports are grouped by area and saved in `<data folder>/export/`. If **PDF send 
 | `#area` / `-#area` | add / remove an area |
 | `!idea` `!project` `!task` | set the kind. `!i` `!p` `!t` for short |
 | `due:+3` `due:fri` `!fri` `!week` `due:2026-12-24` / `due:none` `!none` | set / clear the due date |
+| `start:mon` `start:2026-12-24` / `start:none` | set / clear the start day |
 | `!today` | put on today's list |
 | `^shed` / `^none` | move into / out of a project |
 
@@ -253,7 +255,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
 | `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E ⌘K return here, not to the list |
 | `board` | one column per area with its open items; today's picks and overdue items are marked. Its cards are dragged with the mouse to restructure the items |
-| `timeline` | weeks across, areas down: what was done and what is due when. Each column is a whole week, and this week is named |
+| `timeline` | time across, areas down, from an hour to a year: a bar per item from its start day to its due day, shaded where the clock was on it. Bars are dragged with the mouse to move their days (see below) |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 | `next` | what waits to be taken up: the suggestions with their reasons, and keys that act at once |
@@ -314,6 +316,17 @@ The pages:
 
 - **The glance:** a day is a timeline to the minute with bars by area, project and task. A week has one lane per day. A month is a calendar shaded by hours. Each area keeps the same colour on every page.
 - **The time view:** the blocks, newest first, with totals in the pane.
+
+**The timeline** (`timeline`) draws every item the line's filter keeps as a bar, in the row of each of its areas:
+
+- **A bar** runs from the item's start day to its due day, or to the day it was done. Its tick is the due date, and the red part after it is how long it has been overdue. A done item is struck through.
+- **The stronger shade inside a bar** is tracked time: the exact stretch the clock was on the item, or, from the week scale outwards, the days it was worked on.
+- **The strip along the top of a row** holds clock time with no bar to sit on, such as `lunch #break`. From the week scale outwards it is one bar per day with the area's total.
+- **Reminders** have a row of their own.
+- **Only what touches the time on screen is drawn.** A row with nothing in view is gone. With less than a day on screen, only items the clock was on in that stretch keep their bars.
+- **Moving around:** drag the background or scroll sideways to move through time, pinch or ⌘-scroll to zoom from years down to minutes, and use Hour, Day, Week, Month, Year and ‹ Today › on the page. A window word first in the line (`timeline week`, `timeline 2026-12`) goes there, and ⌥↑ ⌥↓ step it, into the future too.
+- **Changing days:** drag a bar's left end to set its start day, its right end to set its due day, or the bar itself to move both. A label follows the pointer with the new days, and nothing is saved until the button is released. Double-click a bar to open its edit sheet.
+- **Switches:** Done hides finished items. Open items with no due date and no time logged are hidden until "Undated, not started" is ticked.
 
 **Work and other:** every glance page has a bar under the total that sets the time in your work areas against everything else, with both times and their shares. The board and the timeline lead with the same bar for today and for this week. What counts as work is the **Work areas** setting, `#work` and `#w` by default; a block counts when any of its areas is one of them. In the glance the bar follows the filter; on the board and the timeline it counts all the time logged.
 
