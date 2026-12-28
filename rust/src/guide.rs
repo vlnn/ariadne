@@ -9,7 +9,7 @@ pub const VIEWS: [View; 7] = [
     View { name: "help", glyph: "questionmark.circle", title: "Help", note: "the keys, the filters and the views, as rows" },
     View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
     View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items · drag a card to another area, into a project, up or down, or onto a kind · double-click it to edit" },
-    View { name: "timeline", glyph: "calendar", title: "Timeline", note: "weeks across, areas down: what was done and what is due when" },
+    View { name: "timeline", glyph: "calendar", title: "Timeline", note: "time across, areas down, from an hour to a year: a bar per item from its start to its due day, shaded where the clock was on it · drag a bar or its ends to move its days, double-click it to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ↩ lists its blocks to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
     View { name: "next", glyph: "arrow.right.circle", title: "Next", note: "what waits to be taken up: carried over, then due, then the oldest of each area · ↩ starts the clock at once · {today} today · {done} done · {drop} drop" },
@@ -129,7 +129,7 @@ pub const TOPICS: [Topic; 35] = [
         note: "its last row captures it as a new item: text #area !idea !fri !+3 due:2026-12-24 !today",
         article: &[
             "When the line is plain words, the list ends with Capture: …, which previews how the line will be read. ↩ on that row adds the item; {capture} captures from any row, so there is no need to go down to it.",
-            "Markers can stand anywhere in the line. `#area` tags it, and several are allowed; with none the item goes to `#inbox`. `!idea` or `!project` sets the kind; without one it is a task. `due:` takes a date, `today`, `tomorrow`, `+3` for a number of days, a day of the week such as `fri`, or `week` for this week's Sunday. A day's name means the coming one, today included. `!` is short for `due:`, so `!fri` is `due:fri`; only `!today` is something else. `!today` puts it on today's list. `^shed` puts it in the project whose name contains “shed”.",
+            "Markers can stand anywhere in the line. `#area` tags it, and several are allowed; with none the item goes to `#inbox`. `!idea` or `!project` sets the kind; without one it is a task. `due:` takes a date, `today`, `tomorrow`, `+3` for a number of days, a day of the week such as `fri`, or `week` for this week's Sunday. A day's name means the coming one, today included. `!` is short for `due:`, so `!fri` is `due:fri`; only `!today` is something else. `!today` puts it on today's list. `start:` takes the same days and says when the work is meant to begin; without one an item begins the day it was written down. `^shed` puts it in the project whose name contains “shed”.",
             "A line that starts with a time is a reminder, and one that ends with a time or a span is meant for the clock, so neither has a Capture row. {capture} still captures the second kind, time and all.",
         ],
         examples: &[
@@ -206,7 +206,7 @@ pub const TOPICS: [Topic; 35] = [
         note: "the item opens in a field of its own as text #areas due:… · there ← → move the cursor, ↩ saves, ⎋ cancels · for a list: #area adds, -#area removes, !kind, due:+3, due:none",
         article: &[
             "Edit… opens the item in a field of its own, over the panel, written in capture syntax. It is an ordinary text field: ← and → move the cursor, ↩ saves and ⎋ cancels, and the panel behind stays as it was. Under the field a line says what ↩ will save, or why it cannot be saved yet. The field is the whole item: an area or a due date removed from it is removed from the item.",
-            "Edit all…, in the {all} menu, takes a change and applies it to everything listed. `#area` adds an area and `-#area` removes one, `!idea` `!project` `!task` set the kind, `due:+3` or a date sets the due date and `due:none` clears it, `!today` puts the items on today's list, `^shed` moves them into a project and `^none` out of one.",
+            "Edit all…, in the {all} menu, takes a change and applies it to everything listed. `#area` adds an area and `-#area` removes one, `!idea` `!project` `!task` set the kind, `due:+3` or a date sets the due date and `due:none` clears it, `start:mon` sets the start day and `start:none` clears it, `!today` puts the items on today's list, `^shed` moves them into a project and `^none` out of one.",
             "The row says what will change, and on how many items, before you press ↩. Words that mean nothing here are named as ignored.",
         ],
         examples: &[
@@ -533,7 +533,7 @@ pub const TOPICS: [Topic; 35] = [
         article: &[
             "Type a view's name and it is a row; ↩ opens it. Inside a view the line filters what it shows, and ⌃[ returns to the list and keeps that filter.",
             "The filter can follow the name in the same line: `time yesterday`, `glance week #work` or `board #w` lead the list with a row such as Time: yesterday, and ↩ opens the view already filtered.",
-            "`stats` keeps the list and fills the pane with bars. `board` is a column per area, with cards to drag. `timeline` has weeks across and areas down. `glance` draws where the time went, and `time` lists the clock's blocks. `next` lists what waits to be taken up and has a topic of its own.",
+            "`stats` keeps the list and fills the pane with bars. `board` is a column per area, with cards to drag. `timeline` has time across and areas down, with a bar per item from its start day to its due day. `glance` draws where the time went, and `time` lists the clock's blocks. `next` lists what waits to be taken up and has a topic of its own.",
             "`?` or `help` lists these lines. `? word` explains a word right in the list, above the usual rows. ↩ on a help line opens its article, like this one, and typing there searches the help again.",
             "With a chat model server in the workflow's configuration, a question after `?` that no line holds word for word is put to the model, and so is one typed in the help. The list says Asking the chat model… and, a moment after you stop typing, shows up to three lines of this help, the best first. The model writes nothing of its own, and an answer is kept for the next time. `help` and words never reach the model, so a task that begins with help stays here.",
         ],

@@ -1,6 +1,7 @@
 use crate::amend;
 use crate::ask;
 use crate::board;
+use crate::timeline;
 use crate::capture::{self, Draft};
 use crate::charts;
 use crate::clock;
@@ -559,7 +560,7 @@ fn every_open_item(store: &Store, filter: &str) -> String {
 
 // stats, next and the board keep their place: a menu or an edit opened there leads back there, with the view's filter
 fn list_view_behind(back: &str) -> Option<(&'static str, &str)> {
-    let ways = [(FROM_STATS, STATS_VIEW), (next::FROM, next::VIEW), (FROM_BOARD, BOARD_VIEW)];
+    let ways = [(FROM_STATS, STATS_VIEW), (next::FROM, next::VIEW), (FROM_BOARD, BOARD_VIEW), (timeline::FROM, timeline::VIEW)];
     ways.into_iter().find_map(|(way, view)| back.strip_prefix(way).map(|filter| (view, filter)))
 }
 
@@ -1024,10 +1025,12 @@ fn glance_ids(store: &Store, filter: &str) -> Ids {
     ids
 }
 
-fn stepped_line(store: &Store, typed: &str, by: i64) -> String {
+type Stepping = fn(&str, i64, chrono::NaiveDateTime, Duration) -> String;
+
+fn stepped_line(store: &Store, typed: &str, by: i64, stepping: Stepping) -> String {
     let first = typed.split_whitespace().next().filter(|word| days::period(word, store.today()).is_some());
     let rest = first.map_or(typed.trim(), |word| typed.trim_start()[word.len()..].trim());
-    format!("{} {rest}", days::stepped(first.unwrap_or_default(), by, store.now, store.starts)).trim().to_string()
+    format!("{} {rest}", stepping(first.unwrap_or_default(), by, store.now, store.starts)).trim().to_string()
 }
 
 fn takes_a_window(view: &str) -> bool {
@@ -1035,10 +1038,12 @@ fn takes_a_window(view: &str) -> bool {
 }
 
 pub fn step(store: &Store, spot: &Spot, by: i64, today: NaiveDate) -> Result<Value, String> {
-    if !takes_a_window(spot.view) {
-        return Ok(nothing_to_do());
-    }
-    let line = stepped_line(store, &spot.typed.replace('\n', ""), by);
+    let stepping: Stepping = match spot.view {
+        timeline::VIEW => days::stepped_ahead,
+        view if takes_a_window(view) => days::stepped,
+        _ => return Ok(nothing_to_do()),
+    };
+    let line = stepped_line(store, &spot.typed.replace('\n', ""), by, stepping);
     let mut ids = view_ids(store, spot.view, &line, today)?;
     ids.insert("query".into(), json!({ "text": line }));
     Ok(json!({ "variables": { "line": line }, "update": { "ids": ids } }))
@@ -1283,6 +1288,9 @@ fn granted(store: &mut Store, asked: &board::Asked, filter: &str, today: NaiveDa
 
 // the canvas reports every page it goes to: only what the board's own page asks is acted on, and each time once
 pub fn moved(store: &mut Store, url: &str, spot: &Spot, last: &str, today: NaiveDate) -> Result<Value, String> {
+    if spot.view == timeline::VIEW {
+        return Ok(moved_on_the_timeline(store, url, spot, last, today));
+    }
     let Some(asked) = board::asked(url).filter(|asked| spot.view == BOARD_VIEW && asked.stamp != last) else {
         return Ok(nothing_to_do());
     };
@@ -1291,12 +1299,63 @@ pub fn moved(store: &mut Store, url: &str, spot: &Spot, last: &str, today: Naive
     Ok(answer)
 }
 
-fn timeline_ids(store: &Store, filter: &str, today: NaiveDate) -> Ids {
-    let search = search::parse(filter, &store.items);
-    let title = if search.words.is_empty() { "Timeline".to_string() } else { format!("Timeline · {}", search.words) };
-    let mut ids = canvas_ids(html::timeline(&concerned(store, &search), &search.query, &title, &work_strip(store), today));
-    ids.insert("status".into(), status(&title, QUIET));
+// a window word leads the timeline's filter, as it does the glance's: without one the page keeps looking where it was
+fn timeline_window(store: &Store, filter: &str) -> (Option<Window>, String) {
+    let first = filter.split_whitespace().next().unwrap_or_default();
+    match days::asked(first, store.now, store.starts) {
+        Some((window, _)) => (Some(window), filter.trim_start()[first.len()..].trim().to_string()),
+        None => (None, filter.trim().to_string()),
+    }
+}
+
+fn timeline_ids(store: &Store, filter: &str, look: &str) -> Ids {
+    let (window, rest) = timeline_window(store, filter);
+    let search = search::parse(&rest, &store.items);
+    let title = if filter.trim().is_empty() { "Timeline".to_string() } else { format!("Timeline · {}", filter.trim()) };
+    let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
+    let shown = timeline::Shown { items: concerned(store, &search), wanted: &wanted, window, look, ranked: glance::ranked(&store.journal, store.now, &store.items) };
+    let mut ids = canvas_ids(html::timeline(&timeline::data(store, &shown), &title, &work_strip(store)));
+    ids.insert("status".into(), status(&format!("{title}  ·  {} items  ·  ⌥↑ ⌥↓ earlier, later", shown.items.len()), QUIET));
     ids
+}
+
+fn timeline_after(store: &Store, filter: &str, look: &str, told: Result<String, String>) -> Value {
+    let mut ids = timeline_ids(store, filter, look);
+    let notice = match &told {
+        Ok(message) => status(message, "labelColor"),
+        Err(problem) => status(problem, "systemRedColor"),
+    };
+    ids.insert("notice".into(), notice);
+    json!({ "update": { "ids": ids } })
+}
+
+fn days_moved(store: &mut Store, days: &timeline::Days) -> Result<String, String> {
+    let before = store.items.clone();
+    let told = timeline::apply(&mut store.items, days).and_then(|message| store.save().map(|_| message));
+    if told.is_err() {
+        store.items = before;
+    }
+    told
+}
+
+fn granted_on_the_timeline(store: &mut Store, asked: &timeline::Asked, filter: &str, today: NaiveDate) -> Value {
+    let told = match &asked.wish {
+        timeline::Wish::Move(days) => days_moved(store, days),
+        timeline::Wish::Edit(id) => match draft::opened(store, id, &format!("{}{filter}", timeline::FROM), today) {
+            Ok(sheet) => return draft::over(timeline_after(store, filter, &asked.look, Ok(String::new())), sheet),
+            Err(problem) => Err(problem),
+        },
+    };
+    timeline_after(store, filter, &asked.look, told)
+}
+
+fn moved_on_the_timeline(store: &mut Store, url: &str, spot: &Spot, last: &str, today: NaiveDate) -> Value {
+    let Some(asked) = timeline::asked(url).filter(|asked| asked.stamp != last) else {
+        return nothing_to_do();
+    };
+    let mut answer = granted_on_the_timeline(store, &asked, &spot.typed.replace('\n', ""), today);
+    answer["variables"]["dropped"] = json!(asked.stamp);
+    answer
 }
 
 fn last_token(typed: &str) -> &str {
@@ -1559,7 +1618,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
         TIME_VIEW => Ok(time_ids(store, filter)),
         GLANCE_VIEW => Ok(glance_ids(store, filter)),
         BOARD_VIEW => Ok(board_ids(store, filter, today, 0)),
-        "timeline" => Ok(timeline_ids(store, filter, today)),
+        timeline::VIEW => Ok(timeline_ids(store, filter, "")),
         other => Err(format!("unknown view {other:?}")),
     }
 }
@@ -1571,6 +1630,7 @@ fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Resul
         TIME_VIEW | GLANCE_VIEW => TIME_HINT,
         next::VIEW => next::HINT,
         BOARD_VIEW => BOARD_HINT,
+        timeline::VIEW => timeline::HINT,
         _ => VIEW_HINT,
     };
     ids.insert("query".into(), json!({ "text": filter, "placeholder": hint }));
@@ -2681,17 +2741,70 @@ mod tests {
     #[test]
     fn board_and_timeline_draw_on_the_canvas_and_follow_the_line() {
         let mut store = store("canvas");
-        for name in ["board", "timeline"] {
+        for (name, home, work) in [("board", "#home", "#work"), ("timeline", r#""name":"home""#, r#""name":"work""#)] {
             let opened = enter(&mut store, &spot(name, &format!("view:{name}"), "", ""), day(TODAY)).unwrap();
             let ids = &opened["update"]["ids"];
             assert_eq!((ids["items"]["hidden"].clone(), ids["canvas"]["opacity"].clone()), (json!(true), json!(1.0)), "{name} should hide the list and show the canvas");
-            assert!(ids["canvas"]["text"].as_str().unwrap().contains("#home"), "{name} should draw the areas");
+            assert!(ids["canvas"]["text"].as_str().unwrap().contains(home), "{name} should draw the areas");
             let filtered = typed(&store, &spot("#w", "", name, ""), day(TODAY)).unwrap();
             let page = filtered["update"]["ids"]["canvas"]["text"].as_str().unwrap();
-            assert!(page.contains("#work") && !page.contains("#home"), "typing in {name} should filter it");
+            assert!(page.contains(work) && !page.contains(home), "typing in {name} should filter it");
             let left = leave(&store, &spot("#w", "", name, ""), day(TODAY));
             assert_eq!((left["variables"].clone(), text_of(&left, "query")), (json!({ "view": "", "back": "" }), "#w"), "⎋ in {name} should return to the list with the same filter");
         }
+    }
+
+    fn timeline_page(answer: &Value) -> &str {
+        answer["update"]["ids"]["canvas"]["text"].as_str().unwrap()
+    }
+
+    #[test]
+    fn a_drag_on_the_timeline_moves_the_days_and_the_page_comes_back_looking_the_same() {
+        let mut store = store("timelinedrag");
+        let url = "about:blank?ariadne-drop=7&look=%7B%22ppm%22%3A0.5%7D&item=overdue&start=2026-11-10&due=2026-12-04";
+        let answer = moved(&mut store, url, &spot("#admin\n", "", "timeline", ""), "", day(TODAY)).unwrap();
+        let moved_item = store.items.iter().find(|item| item.id == "overdue").unwrap();
+        assert_eq!((moved_item.start, moved_item.due), (Some(day("2026-11-10")), Some(day("2026-12-04"))), "the drag should set the start and the due day");
+        assert_eq!((text_of(&answer, "notice"), answer["variables"].clone()), ("Moved: task overdue  ·  starts 2026-11-10  ·  due 2026-12-04", json!({ "dropped": "7" })), "the drag should be told and counted as acted on");
+        let page = timeline_page(&answer);
+        assert!(page.contains(r#""begins":"2026-11-10""#) && page.contains(r#""due":"2026-12-04""#) && !page.contains(r#""name":"home""#), "the page should come back with the new days, inside the line's filter");
+        assert!(page.contains(r#""look":"{\"ppm\":0.5}""#), "the page should be told how it was looking, to look the same again");
+        assert_eq!(Store::open(store.dir.clone(), store.now, store.starts).unwrap().items, store.items, "the move should be saved");
+        assert_eq!(moved(&mut store, url, &spot("", "", "timeline", ""), "7", day(TODAY)).unwrap(), nothing_to_do(), "the same drag should not be acted on twice");
+    }
+
+    #[test]
+    fn a_drag_that_cannot_be_is_refused_and_says_why() {
+        let mut store = store("timelinebad");
+        let before = store.items.clone();
+        let answer = moved(&mut store, "about:blank?ariadne-drop=8&item=overdue&start=2026-12-24", &spot("", "", "timeline", ""), "", day(TODAY)).unwrap();
+        assert_eq!((text_of(&answer, "notice"), answer["update"]["ids"]["notice"]["colour"].as_str()), ("An item cannot start after it is due", Some("systemRedColor")), "a start after the due day should be refused in red");
+        assert_eq!(store.items, before, "a refused drag should change nothing");
+        assert!(timeline_page(&answer).contains("ARIADNE_TIMELINE"), "the timeline should be drawn again, since the page has left it");
+    }
+
+    #[test]
+    fn a_double_click_on_the_timeline_opens_the_edit_sheet_and_saving_leads_back() {
+        let mut store = store("timelineedit");
+        let opened = moved(&mut store, "about:blank?ariadne-drop=9&item=tap&edit=1", &spot("#h\n", "", "timeline", ""), "8", day(TODAY)).unwrap();
+        assert_eq!((opened["sheet"]["id"].as_str(), opened["variables"].clone()), (Some(draft::SHEET), json!({ draft::BACK: "from:timeline #h", "dropped": "9" })), "a double click should open the edit sheet and remember the timeline's filter");
+        let saved = draft::saved(&mut store, "tap", "Fix the tap #home start:2026-12-01", "from:timeline #h", day(TODAY));
+        assert_eq!((saved["variables"]["view"].as_str(), text_of(&saved, "query")), (Some("timeline"), "#h"), "saving should lead back to the timeline with its filter");
+        assert!(timeline_page(&saved).contains(r#""begins":"2026-12-01""#), "the timeline should show the start day typed in the sheet");
+    }
+
+    #[test]
+    fn the_timeline_takes_a_window_word_and_steps_from_this_month_without_one() {
+        let store = store("timelinestep");
+        let asked = open_view(&store, "timeline", "week #home", day(TODAY)).unwrap();
+        let page = timeline_page(&asked);
+        assert!(page.contains(r#""window":["#) && page.contains(r#""name":"home""#) && !page.contains(r#""name":"work""#), "a window word should tell the page where to look and leave the rest as the filter");
+        assert!(timeline_page(&open_view(&store, "timeline", "#home", day(TODAY)).unwrap()).contains(r#""window":null"#), "without a window word the page should keep looking where it was");
+        for (typed, by, line) in [("", -1, "lastmonth"), ("#home", 1, "2026-12 #home"), ("week #home", -1, "lastweek #home")] {
+            let stepped = step(&store, &spot(typed, "", "timeline", ""), by, day(TODAY)).unwrap();
+            assert_eq!((stepped["variables"]["line"].as_str(), text_of(&stepped, "query")), (Some(line), line), "a step from {typed:?} should put {line:?} in the line");
+        }
+        assert!(asked["update"]["ids"]["query"]["placeholder"].as_str().is_some_and(|hint| hint.contains("drag a bar or its ends")), "the timeline's hint should mention dragging");
     }
 
     fn areas_of(store: &Store, id: &str) -> Vec<String> {

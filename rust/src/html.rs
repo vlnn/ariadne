@@ -1,16 +1,28 @@
 use crate::board::{Card, Column};
-use crate::charts::{week_label, week_start};
 use crate::guide::Topic;
-use crate::item::{format_day, Item, Kind, Status};
+use crate::item::{format_day, Item, Kind};
 use crate::render::Overview;
-use crate::view::Query;
-use chrono::{Datelike, Days, NaiveDate};
-use std::collections::BTreeSet;
+use chrono::NaiveDate;
+use serde_json::Value;
 
-const WEEKS_BEFORE: u64 = 2;
-const WEEKS: usize = 6;
-const CELL_LIMIT: usize = 4;
 const BOARD_SCRIPT: &str = include_str!("board.js");
+const TIMELINE_SCRIPT: &str = include_str!("timeline.js");
+const TIMELINE_STYLE: &str = "
+:root { --accent: #ff9f0a; --s0: #898781; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948; }
+@media (prefers-color-scheme: dark) { :root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767; } }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 4px; }
+#tl-bar button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 9px; }
+#tl-bar button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#tl-bar b { margin: 0 6px; }
+#tl-bar .gap { flex: 1 1 0; }
+#tl-bar .scales { display: flex; gap: 2px; margin-right: 8px; }
+#tl-bar label { color: var(--soft); white-space: nowrap; margin-left: 6px; }
+#tl-info { color: var(--soft); font-size: 11px; height: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#tl-frame { flex: 1 1 0; min-height: 0; position: relative; }
+#tl-canvas { position: absolute; left: 0; top: 0; touch-action: none; }
+";
 const STYLE: &str = "
 :root { color-scheme: light dark; --ink: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7; --paper: #ffffff; --card: #f5f5f7; --late: #d70015; --done: #248a3d; --now: #fff4d6; }
 @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f7; --soft: #98989d; --line: #3a3a3c; --paper: #1c1c1e; --card: #2c2c2e; --late: #ff6961; --done: #30d158; --now: #3a3320; } }
@@ -177,105 +189,26 @@ pub fn board(overview: &Overview, lead: &str, today: NaiveDate, scroll: u32) -> 
     page(&overview.title, &format!("{lead}{}<div class=\"board\">{columns}</div><script>{BOARD_SCRIPT}</script>{}", kind_targets(), scrolled(scroll)))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Slot {
-    Earlier,
-    Week(usize),
-    Later,
-    Undated,
+const SCALES: [&str; 5] = ["Hour", "Day", "Week", "Month", "Year"];
+
+fn timeline_bar() -> String {
+    let scales: String = SCALES.iter().map(|name| format!("<button data-scale=\"{}\">{name}</button>", name.to_lowercase())).collect();
+    let check = |id: &str, label: &str| format!("<label><input type=\"checkbox\" id=\"tl-{id}\"> {label}<span id=\"tl-{id}-note\"></span></label>");
+    format!("<div id=\"tl-bar\"><button data-go=\"prev\">‹</button><button data-go=\"today\">Today</button><button data-go=\"next\">›</button><b id=\"tl-title\"></b><span class=\"gap\"></span><span class=\"scales\">{scales}</span>{}{}</div>", check("done", "Done"), check("undated", "Undated, not started"))
 }
 
-pub fn first_week(today: NaiveDate) -> NaiveDate {
-    week_start(today).checked_sub_days(Days::new(7 * WEEKS_BEFORE)).unwrap_or(today)
+fn has_nothing(data: &Value) -> bool {
+    ["items", "lines"].iter().all(|key| data[key].as_array().is_none_or(Vec::is_empty))
 }
 
-fn slot_of_day(day: NaiveDate, today: NaiveDate) -> Slot {
-    match (day - first_week(today)).num_days() {
-        days if days < 0 => Slot::Earlier,
-        days if days < 7 * WEEKS as i64 => Slot::Week((days / 7) as usize),
-        _ => Slot::Later,
+// the page keeps what it is told in a script of its own, so a closing tag inside an item's text must not end it
+pub fn timeline(data: &Value, title: &str, lead: &str) -> String {
+    if has_nothing(data) {
+        return page(title, &format!("{lead}<p class=\"empty\">Nothing matches.</p>"));
     }
-}
-
-pub fn slot_of(item: &Item, today: NaiveDate) -> Option<Slot> {
-    match (item.status, item.done, item.due) {
-        (Status::Dropped, ..) => None,
-        (Status::Done, Some(done), _) => Some(slot_of_day(done, today)).filter(|slot| matches!(slot, Slot::Week(_))),
-        (Status::Done, None, _) => None,
-        (Status::Open, _, Some(due)) => Some(slot_of_day(due, today)),
-        (Status::Open, _, None) => Some(Slot::Undated),
-    }
-}
-
-fn slots() -> Vec<Slot> {
-    std::iter::once(Slot::Earlier).chain((0..WEEKS).map(Slot::Week)).chain([Slot::Later]).collect()
-}
-
-fn week_range(start: NaiveDate) -> String {
-    let last = start + chrono::Duration::days(6);
-    if last.month() == start.month() {
-        format!("{}–{}", week_label(start), last.day())
-    } else {
-        format!("{} – {}", week_label(start), week_label(last))
-    }
-}
-
-fn week_head(start: NaiveDate, today: NaiveDate) -> String {
-    if start == week_start(today) {
-        format!("<th class=\"now\">This week<small>{}</small></th>", week_range(start))
-    } else {
-        format!("<th>{}</th>", week_range(start))
-    }
-}
-
-fn slot_head(slot: Slot, today: NaiveDate) -> String {
-    match slot {
-        Slot::Earlier => "<th>Earlier</th>".into(),
-        Slot::Later => "<th>Later</th>".into(),
-        Slot::Undated => "<th>No date</th>".into(),
-        Slot::Week(number) => first_week(today).checked_add_days(Days::new(7 * number as u64)).map(|start| week_head(start, today)).unwrap_or_default(),
-    }
-}
-
-fn chip(item: &Item, today: NaiveDate) -> String {
-    let (class, sign) = match item.status {
-        Status::Done => (" done", "✓ "),
-        _ if is_late(item, today) => (" late", ""),
-        _ => ("", ""),
-    };
-    format!("<div class=\"chip{class}\" title=\"{0}\">{sign}{0}</div>", escaped(&item.text))
-}
-
-fn cell(items: &[&Item], slot: Slot, today: NaiveDate) -> String {
-    let here: Vec<&&Item> = items.iter().filter(|item| slot_of(item, today) == Some(slot)).collect();
-    let chips: String = here.iter().take(CELL_LIMIT).map(|item| chip(item, today)).collect();
-    let more = here.len().saturating_sub(CELL_LIMIT);
-    let rest = if more > 0 { format!("<div class=\"more\">+{more} more</div>") } else { String::new() };
-    let now = if slot == slot_of_day(today, today) { " class=\"now\"" } else { "" };
-    format!("<td{now}>{chips}{rest}</td>")
-}
-
-fn area_row(area: &str, items: &[&Item], today: NaiveDate) -> String {
-    let mine: Vec<&Item> = items.iter().copied().filter(|item| item.areas.contains(area)).collect();
-    let undated = mine.iter().filter(|item| slot_of(item, today) == Some(Slot::Undated)).count();
-    let note = if undated > 0 { format!("<small>{undated} undated</small>") } else { String::new() };
-    let cells: String = slots().into_iter().map(|slot| cell(&mine, slot, today)).collect();
-    format!("<tr><th>#{}{note}</th>{cells}</tr>", escaped(area))
-}
-
-fn areas_of(items: &[&Item], query: &Query, today: NaiveDate) -> BTreeSet<String> {
-    let placed = items.iter().filter(|item| slot_of(item, today).is_some());
-    placed.flat_map(|item| item.areas.iter()).filter(|area| query.wants_area(area)).cloned().collect()
-}
-
-pub fn timeline(items: &[&Item], query: &Query, title: &str, lead: &str, today: NaiveDate) -> String {
-    let areas = areas_of(items, query, today);
-    if areas.is_empty() {
-        return page(title, &format!("{lead}<p class=\"empty\">Nothing done or due matches.</p>"));
-    }
-    let heads: String = slots().into_iter().map(|slot| slot_head(slot, today)).collect();
-    let rows: String = areas.iter().map(|area| area_row(area, items, today)).collect();
-    page(title, &format!("{lead}<table><thead><tr><th></th>{heads}</tr></thead><tbody>{rows}</tbody></table>"))
+    let told = data.to_string().replace("</", "<\\/");
+    let frame = "<div id=\"tl-info\"></div><div id=\"tl-frame\"><canvas id=\"tl-canvas\"></canvas></div>";
+    page(title, &format!("{lead}<style>{TIMELINE_STYLE}</style>{}{frame}<script>window.ARIADNE_TIMELINE = {told};</script><script>{TIMELINE_SCRIPT}</script>", timeline_bar()))
 }
 
 #[cfg(test)]
@@ -283,6 +216,8 @@ mod tests {
     use super::*;
     use crate::item::fixtures::{day, task};
     use crate::render;
+    use crate::view::Query;
+    use serde_json::json;
     use crate::view::Row;
 
     const TODAY: &str = "2026-11-29";
@@ -304,36 +239,16 @@ mod tests {
         assert_eq!(escaped("a <b> & \"c\""), "a &lt;b&gt; &amp; &quot;c&quot;", "escaped should neutralise HTML");
     }
 
-    #[test]
-    fn places_items_in_week_slots() {
-        for (item, expected) in [
-            (due("a", "home", "2026-11-01"), Some(Slot::Earlier)),
-            (due("b", "home", "2026-11-09"), Some(Slot::Week(0))),
-            (due("c", "home", "2026-11-29"), Some(Slot::Week(2))),
-            (due("d", "home", "2026-11-30"), Some(Slot::Week(3))),
-            (due("e", "home", "2026-12-20"), Some(Slot::Week(5))),
-            (due("f", "home", "2026-12-21"), Some(Slot::Later)),
-            (task("g", &["home"], "2026-11-01"), Some(Slot::Undated)),
-            (done("h", "home", "2026-11-25"), Some(Slot::Week(2))),
-            (done("i", "home", "2026-10-01"), None),
-        ] {
-            assert_eq!(slot_of(&item, day(TODAY)), expected, "slot_of should place item {} in {expected:?}", item.id);
-        }
+    fn told(items: &[&str]) -> Value {
+        json!({ "items": items, "lines": [], "areas": [], "reminders": [] })
     }
 
     #[test]
-    fn timeline_has_a_row_per_matching_area_and_marks_states() {
-        let items = [due("late", "home", "2026-11-20"), done("fin", "home", "2026-11-25"), due("x <y>", "work", "2026-12-01"), task("loose", &["home"], "2026-11-01")];
-        let refs: Vec<&Item> = items.iter().collect();
-        let page = timeline(&refs, &Query::default(), "Timeline", "", day(TODAY));
-        assert_eq!(page.matches("<tr><th>#").count(), 2, "timeline should have one row per area");
-        assert!(page.contains("<th>Earlier</th><th>Nov 9–15</th><th>Nov 16–22</th><th class=\"now\">This week<small>Nov 23–29</small></th><th>Nov 30 – Dec 6</th><th>Dec 7–13</th><th>Dec 14–20</th><th>Later</th>"), "timeline should head each column with its whole week and name this one: {page}");
-        assert!(page.contains("class=\"chip late\" title=\"task late\""), "an overdue item should be marked late");
-        assert!(page.contains("class=\"chip done\" title=\"task fin\">✓ task fin"), "a finished item should be ticked");
-        assert!(page.contains("<small>1 undated</small>"), "undated items should be counted beside the area");
-        assert!(page.contains("task x &lt;y&gt;"), "item text should be escaped");
-        let narrowed = timeline(&refs, &Query::parse("#w"), "Timeline", "", day(TODAY));
-        assert_eq!(narrowed.matches("<tr><th>#").count(), 1, "timeline should keep only the areas the query asks for");
+    fn the_timeline_hands_its_data_to_the_page_and_offers_every_scale() {
+        let page = timeline(&told(&["a </script> b"]), "Timeline", "");
+        assert!(page.contains(r#"window.ARIADNE_TIMELINE = {"areas":[],"items":["a <\/script> b"]"#), "the data should be written into the page with closing tags defused: {page}");
+        assert_eq!(page.matches("data-scale=").count(), 5, "the page should offer the five scales");
+        assert!(page.contains("<canvas id=\"tl-canvas\">") && page.contains("id=\"tl-done\"") && page.contains("id=\"tl-undated\""), "the page should hold the canvas and both switches");
     }
 
     #[test]
@@ -390,13 +305,12 @@ mod tests {
     #[test]
     fn a_lead_sits_above_the_board_and_the_timeline_even_when_they_are_empty() {
         let items = [due("soon", "home", "2026-12-01")];
-        let refs: Vec<&Item> = items.iter().collect();
         let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
         let empty = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
         let pages = [
-            ("the timeline", timeline(&refs, &Query::default(), "Timeline", "<p>lead</p>", day(TODAY)), "<table>"),
+            ("the timeline", timeline(&told(&["soon"]), "Timeline", "<p>lead</p>"), "<style>"),
             ("the board", board(&render::overview(&rows, &Query::default(), "Board".into()), "<p>lead</p>", day(TODAY), 0), "<div class=\"kinds\">"),
-            ("an empty timeline", timeline(&[], &Query::default(), "Timeline", "<p>lead</p>", day(TODAY)), "<p class=\"empty\">"),
+            ("an empty timeline", timeline(&told(&[]), "Timeline", "<p>lead</p>"), "<p class=\"empty\">"),
             ("an empty board", board(&empty, "<p>lead</p>", day(TODAY), 0), "<p class=\"empty\">"),
         ];
         for (name, page, body) in pages {
@@ -408,6 +322,6 @@ mod tests {
     fn empty_views_say_so() {
         let overview = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
         assert!(board(&overview, "", day(TODAY), 0).contains("No open items match."), "an empty board should say so");
-        assert!(timeline(&[], &Query::default(), "Timeline", "", day(TODAY)).contains("Nothing done or due matches."), "an empty timeline should say so");
+        assert!(timeline(&told(&[]), "Timeline", "").contains("Nothing matches."), "an empty timeline should say so");
     }
 }
