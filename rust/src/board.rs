@@ -98,7 +98,7 @@ fn unescaped(text: &str) -> String {
     String::from_utf8_lossy(&plain).into_owned()
 }
 
-pub fn fields(url: &str) -> Vec<(String, String)> {
+fn fields(url: &str) -> Vec<(String, String)> {
     let query = url.split_once('?').map_or("", |(_, query)| query);
     query.split('&').filter_map(|pair| pair.split_once('=')).map(|(key, value)| (key.to_string(), unescaped(value))).collect()
 }

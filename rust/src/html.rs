@@ -3,26 +3,8 @@ use crate::guide::Topic;
 use crate::item::{format_day, Item, Kind};
 use crate::render::Overview;
 use chrono::NaiveDate;
-use serde_json::Value;
 
 const BOARD_SCRIPT: &str = include_str!("board.js");
-const TIMELINE_SCRIPT: &str = include_str!("timeline.js");
-const TIMELINE_STYLE: &str = "
-:root { --accent: #ff9f0a; --s0: #898781; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948; }
-@media (prefers-color-scheme: dark) { :root { --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767; } }
-html, body { height: 100%; }
-body { display: flex; flex-direction: column; overflow: hidden; }
-#tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 4px; }
-#tl-bar button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 9px; }
-#tl-bar button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-#tl-bar b { margin: 0 6px; }
-#tl-bar .gap { flex: 1 1 0; }
-#tl-bar .scales { display: flex; gap: 2px; margin-right: 8px; }
-#tl-bar label { color: var(--soft); white-space: nowrap; margin-left: 6px; }
-#tl-info { color: var(--soft); font-size: 11px; height: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#tl-frame { flex: 1 1 0; min-height: 0; position: relative; }
-#tl-canvas { position: absolute; left: 0; top: 0; touch-action: none; }
-";
 const STYLE: &str = "
 :root { color-scheme: light dark; --ink: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7; --paper: #ffffff; --card: #f5f5f7; --late: #d70015; --done: #248a3d; --now: #fff4d6; }
 @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f7; --soft: #98989d; --line: #3a3a3c; --paper: #1c1c1e; --card: #2c2c2e; --late: #ff6961; --done: #30d158; --now: #3a3320; } }
@@ -189,35 +171,12 @@ pub fn board(overview: &Overview, lead: &str, today: NaiveDate, scroll: u32) -> 
     page(&overview.title, &format!("{lead}{}<div class=\"board\">{columns}</div><script>{BOARD_SCRIPT}</script>{}", kind_targets(), scrolled(scroll)))
 }
 
-const SCALES: [&str; 5] = ["Hour", "Day", "Week", "Month", "Year"];
-
-fn timeline_bar() -> String {
-    let scales: String = SCALES.iter().map(|name| format!("<button data-scale=\"{}\">{name}</button>", name.to_lowercase())).collect();
-    let check = |id: &str, label: &str| format!("<label><input type=\"checkbox\" id=\"tl-{id}\"> {label}<span id=\"tl-{id}-note\"></span></label>");
-    format!("<div id=\"tl-bar\"><button data-go=\"prev\">‹</button><button data-go=\"today\">Today</button><button data-go=\"next\">›</button><b id=\"tl-title\"></b><span class=\"gap\"></span><span class=\"scales\"><button data-zoom=\"out\" title=\"Zoom out\">−</button>{scales}<button data-zoom=\"in\" title=\"Zoom in\">+</button></span>{}{}</div>", check("done", "Done"), check("undated", "Undated, not started"))
-}
-
-fn has_nothing(data: &Value) -> bool {
-    ["items", "lines"].iter().all(|key| data[key].as_array().is_none_or(Vec::is_empty))
-}
-
-// the page keeps what it is told in a script of its own, so a closing tag inside an item's text must not end it
-pub fn timeline(data: &Value, title: &str, lead: &str) -> String {
-    if has_nothing(data) {
-        return page(title, &format!("{lead}<p class=\"empty\">Nothing matches.</p>"));
-    }
-    let told = data.to_string().replace("</", "<\\/");
-    let frame = "<div id=\"tl-info\"></div><div id=\"tl-frame\"><canvas id=\"tl-canvas\"></canvas></div>";
-    page(title, &format!("{lead}<style>{TIMELINE_STYLE}</style>{}{frame}<script>window.ARIADNE_TIMELINE = {told};</script><script>{TIMELINE_SCRIPT}</script>", timeline_bar()))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::item::fixtures::{day, task};
     use crate::render;
     use crate::view::Query;
-    use serde_json::json;
     use crate::view::Row;
 
     const TODAY: &str = "2026-11-29";
@@ -231,18 +190,6 @@ mod tests {
     #[test]
     fn escapes_markup_in_item_text() {
         assert_eq!(escaped("a <b> & \"c\""), "a &lt;b&gt; &amp; &quot;c&quot;", "escaped should neutralise HTML");
-    }
-
-    fn told(items: &[&str]) -> Value {
-        json!({ "items": items, "lines": [], "areas": [], "reminders": [] })
-    }
-
-    #[test]
-    fn the_timeline_hands_its_data_to_the_page_and_offers_every_scale() {
-        let page = timeline(&told(&["a </script> b"]), "Timeline", "");
-        assert!(page.contains(r#"window.ARIADNE_TIMELINE = {"areas":[],"items":["a <\/script> b"]"#), "the data should be written into the page with closing tags defused: {page}");
-        assert_eq!(page.matches("data-scale=").count(), 5, "the page should offer the five scales");
-        assert!(page.contains("<canvas id=\"tl-canvas\">") && page.contains("id=\"tl-done\"") && page.contains("id=\"tl-undated\"") && page.contains("data-zoom=\"in\"") && page.contains("data-zoom=\"out\""), "the page should hold the canvas and both switches");
     }
 
     #[test]
@@ -297,14 +244,12 @@ mod tests {
     }
 
     #[test]
-    fn a_lead_sits_above_the_board_and_the_timeline_even_when_they_are_empty() {
+    fn a_lead_sits_above_the_board_even_when_it_is_empty() {
         let items = [due("soon", "home", "2026-12-01")];
         let rows: Vec<Row> = items.iter().map(|item| Row { item, reason: None }).collect();
         let empty = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
         let pages = [
-            ("the timeline", timeline(&told(&["soon"]), "Timeline", "<p>lead</p>"), "<style>"),
             ("the board", board(&render::overview(&rows, &Query::default(), "Board".into()), "<p>lead</p>", day(TODAY), 0), "<div class=\"kinds\">"),
-            ("an empty timeline", timeline(&told(&[]), "Timeline", "<p>lead</p>"), "<p class=\"empty\">"),
             ("an empty board", board(&empty, "<p>lead</p>", day(TODAY), 0), "<p class=\"empty\">"),
         ];
         for (name, page, body) in pages {
@@ -316,6 +261,5 @@ mod tests {
     fn empty_views_say_so() {
         let overview = Overview { title: "Board".into(), sections: Vec::new(), time: Vec::new() };
         assert!(board(&overview, "", day(TODAY), 0).contains("No open items match."), "an empty board should say so");
-        assert!(timeline(&told(&[]), "Timeline", "").contains("Nothing matches."), "an empty timeline should say so");
     }
 }

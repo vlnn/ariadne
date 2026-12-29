@@ -255,7 +255,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | `help` or `?` | keys, filters and views as rows; typing narrows them, and ↩ on a row opens its article |
 | `stats` | the list stays, and the pane shows bars: open items by area, kind and due date, done per week, the oldest open items, and time today and this week. An item's menu, its edit and ⌘D ⌘T ⌘E ⌘K return here, not to the list |
 | `board` | one column per area with its open items; today's picks and overdue items are marked. Its cards are dragged with the mouse to restructure the items |
-| `timeline` | time across, areas down, from an hour to a year: a bar per item from its start day to its due day, shaded where the clock was on it. Bars are dragged with the mouse to another area or to other days (see below) |
+| `timeline` | opens the timeline in a window of its own and closes the panel: time across, areas down, from an hour to a year, with a bar per item from its start day to its due day, shaded where the clock was on it (see below) |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
 | `next` | what waits to be taken up: the suggestions with their reasons, and keys that act at once |
@@ -317,16 +317,17 @@ The pages:
 - **The glance:** a day is a timeline to the minute with bars by area, project and task. A week has one lane per day. A month is a calendar shaded by hours. Each area keeps the same colour on every page.
 - **The time view:** the blocks, newest first, with totals in the pane.
 
-**The timeline** (`timeline`) draws every item the line's filter keeps as a bar, in the row of each of its areas:
+**The timeline** (`timeline`) is a program of its own, `ariadne-timeline`, that reads the same folder. ↩ on its row starts it and closes the panel; what follows the word is passed on, so `timeline week #home` opens on this week with `#home` in its filter. The window can be moved, resized and left open: it reads the files again when they change. It draws every item its filter keeps as a bar, in the row of each of its areas:
 
 - **A bar** runs from the item's start day to its due day, or to the day it was done. Its tick is the due date, and the red part after it is how long it has been overdue. A done item is struck through.
 - **The stronger shade inside a bar** is tracked time: the exact stretch the clock was on the item, or, from the week scale outwards, the days it was worked on.
 - **The strip along the top of a row** holds clock time with no bar to sit on, such as `lunch #break`. From the week scale outwards it is one bar per day with the area's total.
 - **Reminders** have a row of their own.
 - **Only what touches the time on screen is drawn.** A row with nothing in view is gone. With less than a day on screen, only items the clock was on in that stretch keep their bars.
-- **Moving around:** drag the background or scroll sideways to move through time, zoom from years down to minutes with − and + beside the scales, with ⌘-scroll or ⌥-scroll, or with a pinch where Alfred passes it to the page, and use Hour, Day, Week, Month, Year and ‹ Today › on the page. A window word first in the line (`timeline week`, `timeline 2026-12`) goes there, and ⌥↑ ⌥↓ step it, into the future too.
-- **Changing area:** drag a bar up or down into another row. The row lights up and a label names both areas; on release the area it was dragged from is swapped for the new one and its other areas stay, as on the board. A project takes along its tasks in the row it leaves. Only rows on screen can be dropped on.
-- **Changing days:** drag a bar's right end to set its due day, its left end to set its start day, or the bar along its row to move both. A label follows the pointer with the new days, and nothing is saved until the button is released. Double-click a bar to open its edit sheet.
+- **Moving around:** drag the background or scroll to move through time, pinch or ⌘-scroll to zoom from years down to minutes, and use Hour, Day, Week, Month, Year and ‹ Today › in the toolbar.
+- **Changing area:** drag an open item's bar up or down into another row. The row lights up and a label names both areas; on release the area it was dragged from is swapped for the new one and its other areas stay, as on the board. A project takes along its tasks in the row it leaves. Only rows on screen can be dropped on.
+- **Changing days:** drag a bar's right end to set its due day, its left end to set its start day, or the bar along its row to move both. A label follows the pointer with the new days, and nothing is saved until the button is released; the line under the toolbar then says what was moved. `undo` does not take a drag back.
+- **Filter:** the field in the toolbar takes what the panel's line takes: words, `#area`, `^project`, `!idea`. Click a bar for its details.
 - **Switches:** Done hides finished items. Open items with no due date and no time logged are hidden until "Undated, not started" is ticked.
 
 **Work and other:** every glance page has a bar under the total that sets the time in your work areas against everything else, with both times and their shares. The board and the timeline lead with the same bar for today and for this week. What counts as work is the **Work areas** setting, `#work` and `#w` by default; a block counts when any of its areas is one of them. In the glance the bar follows the filter; on the board and the timeline it counts all the time logged.
@@ -435,7 +436,6 @@ These settings are in Alfred › Workflows › Ariadne › Configure. In a termi
 | Data folder | `ariadne_dir` | `~/ariadne` |
 | Day starts at | `day_starts` | `00:00`. With `04:00`, 1 a.m. belongs to the evening before |
 | Tag aliases | `tag_aliases` | none. `w=work, l=lexer` spells `#w` out as `#work` |
-| Own window | `own_window` | off. Ticked, Ariadne opens in a window of its own, not inside Alfred: it can be moved and resized, and opens at the size it was left at |
 | Work areas | `work_areas` | `#work` and `#w`. The areas that count as work in the work split (chapter 12); aliases apply |
 | Nudge every / between / on weekends | `nudge_every`, `nudge_hours`, `nudge_weekends` | `15`, `09:00-19:00`, `no` |
 | Unclaimed ladder / sounds | `unclaimed_ladder`, `unclaimed_sounds` | `15,30,45,60`, `yes` |

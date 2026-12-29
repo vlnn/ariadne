@@ -1,19 +1,13 @@
-use crate::board;
-use crate::clock;
-use crate::days::Window;
-use crate::item::{format_day, parse_day, Item, Status};
-use crate::journal::{format_moment, Block, Target};
-use crate::store::Store;
-use chrono::{NaiveDate, NaiveDateTime};
-use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use crate::item::{format_day, Item};
+use crate::system;
+use chrono::NaiveDate;
+use std::path::{Path, PathBuf};
 
 pub const VIEW: &str = "timeline";
-pub const FROM: &str = "from:timeline ";
-pub const HINT: &str = "Timeline: filter, or a window such as week or 2026-12 first  ·  drag a bar to another row to change its area, along its row or by an end to move its days, double-click it to edit  ·  ⌃[ back";
+const WINDOW: &str = "ariadne-timeline";
 const ITEM_GONE: &str = "That item is not in the file any more";
 const BACKWARDS: &str = "An item cannot start after it is due";
-const SERIES: usize = 8;
+const NOT_BUILT: &str = "The timeline's window is not in this copy of Ariadne: a release ships it built, and `make bin` builds it from the source";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Days {
@@ -28,41 +22,6 @@ pub struct Retag {
     pub item: String,
     pub from: String,
     pub to: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Wish {
-    Move(Days),
-    Retag(Retag),
-    Edit(String),
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Asked {
-    pub stamp: String,
-    pub look: String,
-    pub wish: Wish,
-}
-
-fn wish_of(field: &dyn Fn(&str) -> String) -> Option<Wish> {
-    let item = Some(field("item")).filter(|id| !id.is_empty())?;
-    if !field("edit").is_empty() {
-        return Some(Wish::Edit(item));
-    }
-    if !field("retag").is_empty() {
-        let retag = Retag { item, from: field("from"), to: field("to") };
-        return Some(Wish::Retag(retag)).filter(|retag| !matches!(retag, Wish::Retag(Retag { from, to, .. }) if from == to));
-    }
-    let days = Days { item, start: parse_day(&field("start")), due: parse_day(&field("due")) };
-    Some(Wish::Move(days)).filter(|_| !field("start").is_empty() || !field("due").is_empty())
-}
-
-// the timeline's page reports a drag or a double click the way the board does, and says how it was looking at the time
-pub fn asked(url: &str) -> Option<Asked> {
-    let fields = board::fields(url);
-    let field = |name: &str| fields.iter().find(|(key, _)| key == name).map(|(_, value)| value.clone()).unwrap_or_default();
-    let stamp = Some(field(board::STAMP)).filter(|stamp| !stamp.is_empty())?;
-    Some(Asked { stamp, look: field("look"), wish: wish_of(&field)? })
 }
 
 fn told(item: &Item) -> String {
@@ -101,85 +60,25 @@ pub fn retag(items: &mut [Item], retag: &Retag) -> Result<String, String> {
     Ok(retagged(&text, retag))
 }
 
-fn minute(moment: NaiveDateTime) -> i64 {
-    moment.and_utc().timestamp().div_euclid(60)
+// the helper is kept as ariadne-<version>, and the window beside it under the same version
+fn beside(helper: &Path) -> Vec<PathBuf> {
+    let version = helper.file_name().and_then(|name| name.to_str()).and_then(|name| name.strip_prefix("ariadne")).unwrap_or_default();
+    vec![helper.with_file_name(format!("{WINDOW}{version}")), helper.with_file_name(WINDOW)]
 }
 
-fn stretch(block: &Block, now: NaiveDateTime) -> Value {
-    json!([minute(block.start), minute(block.end.unwrap_or(now))])
+fn window_of(helper: &Path) -> Option<PathBuf> {
+    beside(helper).into_iter().find(|path| path.is_file())
 }
 
-fn item_form(item: &Item, blocks: &[&Block], store: &Store) -> Value {
-    let running = store.journal.running(store.now).is_some_and(|block| block.target.same(&Target::Item(item.id.clone())));
-    json!({
-        "id": item.id,
-        "text": item.text,
-        "kind": item.kind.name(),
-        "status": item.status.name(),
-        "areas": item.areas,
-        "begins": format_day(item.begins()),
-        "due": item.due.map(format_day),
-        "done": item.done.map(format_day),
-        "picked": item.is_open() && item.today.is_some_and(|day| day <= store.today()),
-        "running": running,
-        "blocks": blocks.iter().map(|block| stretch(block, store.now)).collect::<Vec<_>>(),
-    })
-}
-
-fn line_form(block: &Block, line: &str, store: &Store) -> Value {
-    json!({ "text": clock::line_text(line), "areas": clock::areas_of(&block.target, &store.items), "at": stretch(block, store.now) })
-}
-
-// the glance gives each of the eight busiest areas a colour of its own: the timeline keeps those and shares the rest out
-fn slots(areas: &[&String], ranked: &[String]) -> Vec<usize> {
-    let known = |area: &&String| ranked.iter().take(SERIES).position(|name| name == *area).map(|rank| rank + 1);
-    let mut spare = (ranked.len().min(SERIES)..).map(|next| next % SERIES + 1);
-    areas.iter().map(|area| known(area).unwrap_or_else(|| spare.next().unwrap_or(1))).collect()
-}
-
-fn area_forms(items: &[&Item], lines: &[Value], ranked: &[String]) -> Vec<Value> {
-    let of_lines = lines.iter().flat_map(|line| line["areas"].as_array().cloned().unwrap_or_default()).filter_map(|area| area.as_str().map(String::from));
-    let names: std::collections::BTreeSet<String> = items.iter().flat_map(|item| item.areas.iter().cloned()).chain(of_lines).collect();
-    let names: Vec<&String> = names.iter().collect();
-    names.iter().zip(slots(&names, ranked)).map(|(name, slot)| json!({ "name": name, "slot": slot })).collect()
-}
-
-fn window_form(window: Option<Window>) -> Value {
-    window.map_or(Value::Null, |window| json!([minute(window.since), minute(window.until)]))
-}
-
-pub struct Shown<'a> {
-    pub items: Vec<&'a Item>,
-    pub wanted: &'a dyn Fn(&Target) -> bool,
-    pub window: Option<Window>,
-    pub look: &'a str,
-    pub ranked: Vec<String>,
-}
-
-pub fn data(store: &Store, shown: &Shown) -> Value {
-    let blocks = store.journal.blocks();
-    let mut of_item: BTreeMap<&str, Vec<&Block>> = BTreeMap::new();
-    let mut lines = Vec::new();
-    for block in &blocks {
-        match &block.target {
-            Target::Item(id) => of_item.entry(id.as_str()).or_default().push(block),
-            Target::Line(line) if (shown.wanted)(&block.target) => lines.push(line_form(block, line, store)),
-            _ => {}
-        }
+// the window is a program of its own: it reads the same folder and outlives the panel that opened it
+pub fn launch(filter: &str) -> Result<(), String> {
+    if system::is_off() {
+        return Ok(());
     }
-    let drawn: Vec<&Item> = shown.items.iter().copied().filter(|item| item.status != Status::Dropped).collect();
-    let reminders: Vec<Value> = store.reminders.pending.iter().map(|reminder| json!({ "at": minute(reminder.at), "text": reminder.text })).collect();
-    json!({
-        "now": minute(store.now),
-        "today": format_day(store.today()),
-        "stamp": format_moment(store.now),
-        "window": window_form(shown.window),
-        "look": shown.look,
-        "areas": area_forms(&drawn, &lines, &shown.ranked),
-        "items": drawn.iter().map(|item| item_form(item, of_item.get(item.id.as_str()).map_or(&[][..], Vec::as_slice), store)).collect::<Vec<_>>(),
-        "lines": lines,
-        "reminders": reminders,
-    })
+    let helper = std::env::current_exe().map_err(|error| error.to_string())?;
+    let window = window_of(&helper).ok_or(NOT_BUILT)?;
+    system::detached(&window.to_string_lossy(), &[filter]);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -187,29 +86,17 @@ mod tests {
     use super::*;
     use crate::item::fixtures::{day, task};
 
-    const URL: &str = "about:blank?ariadne-drop=7&look=%7B%22px%22%3A40%7D&item=tap";
-
     fn days(start: Option<&str>, due: Option<&str>) -> Days {
         Days { item: "tap".into(), start: start.map(day), due: due.map(day) }
     }
 
     #[test]
-    fn reads_what_the_page_asks_for() {
-        let cases = [
-            ("a dragged end", "&due=2026-12-07", Some(Wish::Move(days(None, Some("2026-12-07"))))),
-            ("a dragged bar", "&start=2026-12-03&due=2026-12-07", Some(Wish::Move(days(Some("2026-12-03"), Some("2026-12-07"))))),
-            ("a double click", "&edit=1", Some(Wish::Edit("tap".into()))),
-            ("a bar dropped in another row", "&retag=1&from=home&to=work", Some(Wish::Retag(Retag { item: "tap".into(), from: "home".into(), to: "work".into() }))),
-            ("a bar dropped in the row without an area", "&retag=1&from=home&to=", Some(Wish::Retag(Retag { item: "tap".into(), from: "home".into(), to: String::new() }))),
-            ("a bar dropped in its own row", "&retag=1&from=home&to=home", None),
-            ("a page that names no days", "", None),
-        ];
-        for (name, tail, wish) in cases {
-            let read = asked(&format!("{URL}{tail}"));
-            assert_eq!(read.as_ref().map(|asked| asked.wish.clone()), wish, "{name} should be read as that wish");
-            assert!(read.iter().all(|asked| asked.stamp == "7" && asked.look == "{\"px\":40}"), "{name} should carry its stamp and how the page was looking");
+    fn the_window_is_looked_for_beside_the_helper_under_its_version_first() {
+        let cases = [("/cache/ariadne-0.15.3", ["/cache/ariadne-timeline-0.15.3", "/cache/ariadne-timeline"]), ("/target/release/ariadne", ["/target/release/ariadne-timeline", "/target/release/ariadne-timeline"])];
+        for (helper, expected) in cases {
+            assert_eq!(beside(Path::new(helper)), expected.map(PathBuf::from), "beside {helper} the window should be looked for under those names");
         }
-        assert_eq!(asked("about:blank?item=tap&due=2026-12-07"), None, "a page without the stamp should ask for nothing");
+        assert_eq!(launch("#home"), Ok(()), "under test the window should not be started, and nothing should be reported");
     }
 
     #[test]
@@ -249,13 +136,5 @@ mod tests {
         }
         assert_eq!(areas(&items, 3), "admin", "a project's task in another row should stay where it is");
         assert_eq!(retag(&mut items, &wish("ghost", "home", "work")), Err(ITEM_GONE.into()), "an item that is gone should be reported");
-    }
-
-    #[test]
-    fn the_busiest_areas_keep_the_glance_colours_and_the_rest_share_what_is_left() {
-        let names: Vec<String> = ["admin", "home", "idle", "work"].iter().map(|name| name.to_string()).collect();
-        let areas: Vec<&String> = names.iter().collect();
-        let ranked = vec!["work".to_string(), "home".to_string()];
-        assert_eq!(slots(&areas, &ranked), [3, 2, 4, 1], "ranked areas should take their rank and the others the next colours in turn");
     }
 }

@@ -1,9 +1,10 @@
 #!/bin/sh
-version=0.15.2
+version=0.15.3
 here=${0%/*}
 root=$here/../..
 build=${alfred_workflow_cache:-$root/.build}
 bin=$build/ariadne-$version
+shipped=${ariadne_shipped:-$root/bin}
 
 report() {
   if [ "$1" = "ui" ]; then
@@ -23,9 +24,21 @@ compile() {
 
 # a copy renamed into place is a new file: writing over a binary macOS has already run gets it killed on launch
 place() {
-  cp "$build/release/ariadne" "$bin.$$" && mv -f "$bin.$$" "$bin" ||
+  cp "$2" "$3.$$" && mv -f "$3.$$" "$3" ||
     report "$1" "Could not install the Rust helper." "Check that $build is writable"
 }
+
+# a release ships both programs built, so nothing is compiled on the first launch
+install_shipped() {
+  mkdir -p "$build"
+  for name in ariadne ariadne-timeline; do
+    [ ! -x "$shipped/$name" ] || place "$1" "$shipped/$name" "$build/$name-$version"
+  done
+}
+
+if [ ! -x "$bin" ] && [ -x "$shipped/ariadne" ]; then
+  install_shipped "$1"
+fi
 
 if [ ! -x "$bin" ]; then
   if [ "$1" = "ui" ] && [ "$2" = "tick" ]; then
@@ -39,14 +52,14 @@ if [ ! -x "$bin" ]; then
     report ui "Compiling the helper, about a minute on the first launch…" "The list fills in when the helper is ready"
   fi
   compile "$1"
-  place "$1"
+  place "$1" "$build/release/ariadne" "$bin"
 fi
 
 answer=$("$bin" "$@")
 status=$?
 if [ "$status" -eq 126 ] || [ "$status" -eq 127 ] || [ "$status" -eq 137 ]; then
   compile "$1"
-  place "$1"
+  place "$1" "$build/release/ariadne" "$bin"
   answer=$("$bin" "$@")
   status=$?
 fi

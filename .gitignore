@@ -5,3 +5,4 @@ dist/
 prefs.plist
 __pycache__/
 .pytest_cache/
+bin/

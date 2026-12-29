@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v6
       - name: Run the helper's tests
         run: cargo test --locked --manifest-path rust/Cargo.toml
+      - name: Run the timeline window's tests
+        run: cargo test --locked --features window --manifest-path rust/Cargo.toml
       - name: Build the helper the way the first launch does
         run: cargo build --release --locked --manifest-path rust/Cargo.toml
 
@@ -52,9 +54,12 @@ jobs:
   package:
     name: Package the workflow
     needs: [test, check]
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
+      # the workflow ships both programs built for both kinds of Mac, so the first launch compiles nothing
+      - name: Build the helper and the timeline's window
+        run: make bin
       - name: Build the .alfredworkflow
         run: make package
       - uses: actions/upload-artifact@v7
@@ -67,7 +72,7 @@ jobs:
     name: Release what was merged
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: package
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     concurrency: release
     permissions:
       contents: write
@@ -89,6 +94,7 @@ jobs:
         run: |
           make plist
           python3 tools/check_release.py "v$VERSION"
+          make bin
           make package
       - name: Commit the bump, tag it and push both
         if: steps.main.outputs.head == github.sha
