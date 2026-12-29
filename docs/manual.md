@@ -324,7 +324,7 @@ The pages:
 - **The strip along the top of a row** holds clock time with no bar to sit on, such as `lunch #break`. From the week scale outwards it is one bar per day with the area's total.
 - **Reminders** have a row of their own.
 - **Only what touches the time on screen is drawn.** A row with nothing in view is gone. With less than a day on screen, only items the clock was on in that stretch keep their bars.
-- **Moving around:** drag the background or scroll sideways to move through time, pinch or ⌘-scroll to zoom from years down to minutes, and use Hour, Day, Week, Month, Year and ‹ Today › on the page. A window word first in the line (`timeline week`, `timeline 2026-12`) goes there, and ⌥↑ ⌥↓ step it, into the future too.
+- **Moving around:** drag the background or scroll sideways to move through time, zoom from years down to minutes with − and + beside the scales, with ⌘-scroll or ⌥-scroll, or with a pinch where Alfred passes it to the page, and use Hour, Day, Week, Month, Year and ‹ Today › on the page. A window word first in the line (`timeline week`, `timeline 2026-12`) goes there, and ⌥↑ ⌥↓ step it, into the future too.
 - **Changing area:** drag a bar up or down into another row. The row lights up and a label names both areas; on release the area it was dragged from is swapped for the new one and its other areas stay, as on the board. A project takes along its tasks in the row it leaves. Only rows on screen can be dropped on.
 - **Changing days:** drag a bar's right end to set its due day, its left end to set its start day, or the bar along its row to move both. A label follows the pointer with the new days, and nothing is saved until the button is released. Double-click a bar to open its edit sheet.
 - **Switches:** Done hides finished items. Open items with no due date and no time logged are hidden until "Undated, not started" is ticked.
@@ -435,6 +435,7 @@ These settings are in Alfred › Workflows › Ariadne › Configure. In a termi
 | Data folder | `ariadne_dir` | `~/ariadne` |
 | Day starts at | `day_starts` | `00:00`. With `04:00`, 1 a.m. belongs to the evening before |
 | Tag aliases | `tag_aliases` | none. `w=work, l=lexer` spells `#w` out as `#work` |
+| Own window | `own_window` | off. Ticked, Ariadne opens in a window of its own, not inside Alfred: it can be moved and resized, and opens at the size it was left at |
 | Work areas | `work_areas` | `#work` and `#w`. The areas that count as work in the work split (chapter 12); aliases apply |
 | Nudge every / between / on weekends | `nudge_every`, `nudge_hours`, `nudge_weekends` | `15`, `09:00-19:00`, `no` |
 | Unclaimed ladder / sounds | `unclaimed_ladder`, `unclaimed_sounds` | `15,30,45,60`, `yes` |

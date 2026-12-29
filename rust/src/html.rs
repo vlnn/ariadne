@@ -194,7 +194,7 @@ const SCALES: [&str; 5] = ["Hour", "Day", "Week", "Month", "Year"];
 fn timeline_bar() -> String {
     let scales: String = SCALES.iter().map(|name| format!("<button data-scale=\"{}\">{name}</button>", name.to_lowercase())).collect();
     let check = |id: &str, label: &str| format!("<label><input type=\"checkbox\" id=\"tl-{id}\"> {label}<span id=\"tl-{id}-note\"></span></label>");
-    format!("<div id=\"tl-bar\"><button data-go=\"prev\">‹</button><button data-go=\"today\">Today</button><button data-go=\"next\">›</button><b id=\"tl-title\"></b><span class=\"gap\"></span><span class=\"scales\">{scales}</span>{}{}</div>", check("done", "Done"), check("undated", "Undated, not started"))
+    format!("<div id=\"tl-bar\"><button data-go=\"prev\">‹</button><button data-go=\"today\">Today</button><button data-go=\"next\">›</button><b id=\"tl-title\"></b><span class=\"gap\"></span><span class=\"scales\"><button data-zoom=\"out\" title=\"Zoom out\">−</button>{scales}<button data-zoom=\"in\" title=\"Zoom in\">+</button></span>{}{}</div>", check("done", "Done"), check("undated", "Undated, not started"))
 }
 
 fn has_nothing(data: &Value) -> bool {
@@ -242,7 +242,7 @@ mod tests {
         let page = timeline(&told(&["a </script> b"]), "Timeline", "");
         assert!(page.contains(r#"window.ARIADNE_TIMELINE = {"areas":[],"items":["a <\/script> b"]"#), "the data should be written into the page with closing tags defused: {page}");
         assert_eq!(page.matches("data-scale=").count(), 5, "the page should offer the five scales");
-        assert!(page.contains("<canvas id=\"tl-canvas\">") && page.contains("id=\"tl-done\"") && page.contains("id=\"tl-undated\""), "the page should hold the canvas and both switches");
+        assert!(page.contains("<canvas id=\"tl-canvas\">") && page.contains("id=\"tl-done\"") && page.contains("id=\"tl-undated\"") && page.contains("data-zoom=\"in\"") && page.contains("data-zoom=\"out\""), "the page should hold the canvas and both switches");
     }
 
     #[test]

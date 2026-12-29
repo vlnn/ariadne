@@ -32,6 +32,19 @@
 				<false/>
 			</dict>
 		</array>
+		<key>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>485E2241-4D24-42F1-A2D7-DEB6A4747C4C</key>
 		<array>
 			<dict>
@@ -88,7 +101,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<string>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -127,7 +140,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<string>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -140,7 +153,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<string>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -165,7 +178,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<string>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -178,7 +191,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>81C7D66F-ECFC-40FC-89DE-F321FD53BD18</string>
+				<string>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -696,6 +709,26 @@
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>json</key>
+				<string>{
+  "alfredworkflow": {
+    "arg": "{query}",
+    "config": {
+      "launchmode": "{var:own_window}"
+    }
+  }
+}</string>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.utility.json</string>
+			<key>uid</key>
+			<string>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
 	</array>
 	<key>readme</key>
 	<string># Ariadne
@@ -759,6 +792,15 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<integer>320</integer>
 			<key>ypos</key>
 			<integer>680</integer>
+		</dict>
+		<key>3C1E7A52-9B64-4D0F-8E2A-6F5B0D94C7A1</key>
+		<dict>
+			<key>note</key>
+			<string>Opens the panel inside Alfred, or in a window of its own when the setting says so</string>
+			<key>xpos</key>
+			<integer>340</integer>
+			<key>ypos</key>
+			<integer>290</integer>
 		</dict>
 		<key>485E2241-4D24-42F1-A2D7-DEB6A4747C4C</key>
 		<dict>
@@ -1085,6 +1127,25 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 			<string>textfield</string>
 			<key>variable</key>
 			<string>swiftbar_plugins</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<false/>
+				<key>required</key>
+				<false/>
+				<key>text</key>
+				<string>Open Ariadne in a window of its own</string>
+			</dict>
+			<key>description</key>
+			<string>The window can be moved and resized, and opens at the size it was left at. Unticked, Ariadne opens inside Alfred</string>
+			<key>label</key>
+			<string>Own window</string>
+			<key>type</key>
+			<string>checkbox</string>
+			<key>variable</key>
+			<string>own_window</string>
 		</dict>
 		<dict>
 			<key>config</key>
@@ -1447,7 +1508,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>0.15.1</string>
+	<string>0.15.2</string>
 	<key>webaddress</key>
 	<string></string>
 </dict>
