@@ -21,7 +21,7 @@ Use it when you want one keyboard-driven place for both the to-do list and the t
 
 ## Where
 
-- **Runs on:** macOS with Alfred 6 and the Powerpack. A release ships the helper and the timeline's window built for both Apple silicon and Intel. `cargo` is needed only for a copy without them, or when macOS will not run the shipped helper: the helper then builds on first launch.
+- **Runs on:** macOS with Alfred 6 and the Powerpack. A release ships the helper and the timeline's window built for both Apple silicon and Intel. They are not signed with a Developer ID, so on install Ariadne takes macOS's quarantine mark off those two programs. `cargo` is needed only for a copy without them, or when macOS will not run the shipped helper: the helper then builds on first launch.
 - **Install:** get `Ariadne-<version>.alfredworkflow` from the releases (or `make package`) and open it. Type `ari` ↩. Give the four hotkeys a key, since Alfred clears hotkeys on import.
 - **Data:** `~/ariadne/` by default. You can change it under **Data folder** in the workflow configuration.
 - **Help:** type `?` in the panel.

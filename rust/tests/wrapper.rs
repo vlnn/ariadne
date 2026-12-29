@@ -158,3 +158,19 @@ fn builds_the_helper_when_the_shipped_one_cannot_run() {
     assert_eq!((placeholder.as_str(), bench.builds()), ("The helper stopped with status 137.", 1), "a shipped helper that will not run should be replaced by one built here, once");
     assert_eq!(stdout(&bench.run(&["ui", "start", ""], &[])), "ran ui start", "the helper built here should then be the one that runs");
 }
+
+#[test]
+fn clears_the_quarantine_mark_from_what_it_installs() {
+    let bench = Bench::new("quarantine");
+    bench.ship("ariadne");
+    bench.ship("ariadne-timeline");
+    let tools = bench.dir.join("tools");
+    fs::create_dir_all(&tools).unwrap();
+    fs::write(tools.join("xattr"), "#!/bin/sh\necho \"$*\" >> \"$FAKE_LOG.xattr\"\n").unwrap();
+    fs::set_permissions(tools.join("xattr"), fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", tools.display(), std::env::var("PATH").unwrap());
+    bench.run(&["list"], &[("PATH", &path)]);
+    let cleared = fs::read_to_string(bench.dir.join("log.xattr")).unwrap();
+    let expected = format!("-d com.apple.quarantine {}\n-d com.apple.quarantine {}\n", bench.installed().display(), bench.window().display());
+    assert_eq!(cleared, expected, "the mark macOS puts on a download should be taken off both installed programs, and nothing else");
+}
