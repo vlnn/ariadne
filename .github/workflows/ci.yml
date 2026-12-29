@@ -29,14 +29,18 @@ jobs:
       - name: Build the helper the way the first launch does
         run: cargo build --release --locked --manifest-path rust/Cargo.toml
       # the workflow ships both programs built for both kinds of Mac, so the first launch compiles nothing
-      - name: Build the helper and the timeline's window to ship
+      - name: Build the .alfredworkflow with both programs in it
+        id: workflow
         if: matrix.os == 'macos-latest'
-        run: make bin
+        run: |
+          make bin package
+          echo "file=$(ls dist/*.alfredworkflow)" >> "$GITHUB_OUTPUT"
+      # uploaded as it is, not zipped again: what is downloaded is the file Alfred opens
       - uses: actions/upload-artifact@v7
         if: matrix.os == 'macos-latest'
         with:
-          name: bin
-          path: bin/
+          path: ${{ steps.workflow.outputs.file }}
+          archive: false
           if-no-files-found: error
 
   check:
@@ -62,25 +66,17 @@ jobs:
           grep -q "^0 error(s)" "$RUNNER_TEMP/ui-check.txt"
 
   package:
-    name: Package the workflow
+    name: Check the workflow that was built
     needs: [test, check]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v8
         with:
-          name: bin
-          path: bin
-      # an artifact does not keep which files may be run
-      - name: Build the .alfredworkflow
-        run: |
-          chmod +x bin/*
-          make package
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Ariadne
-          path: dist/*.alfredworkflow
-          if-no-files-found: error
+          path: built
+      # the release packs the same programs again under its own version, so that route is tried on every change
+      - name: Take the programs out and pack them again
+        run: make unpack FROM=built package
 
   release:
     name: Release what was merged
@@ -103,8 +99,7 @@ jobs:
       - uses: actions/download-artifact@v8
         if: steps.main.outputs.head == github.sha
         with:
-          name: bin
-          path: bin
+          path: built
       - name: Take the next patch version, unless the merge set one
         if: steps.main.outputs.head == github.sha
         run: echo "VERSION=$(python3 tools/bump_version.py)" >> "$GITHUB_ENV"
@@ -113,8 +108,7 @@ jobs:
         run: |
           make plist
           python3 tools/check_release.py "v$VERSION"
-          chmod +x bin/*
-          make package
+          make unpack FROM=built package
       - name: Commit the bump, tag it and push both
         if: steps.main.outputs.head == github.sha
         run: |

@@ -4,7 +4,7 @@ PACKAGE := dist/Ariadne-$(VERSION).alfredworkflow
 TARGETS := aarch64-apple-darwin x86_64-apple-darwin
 PROGRAMS := ariadne ariadne-timeline
 
-.PHONY: test ui plist check bin package
+.PHONY: test ui plist check bin unpack package
 
 test:
 	cd rust && cargo test --features window
@@ -30,8 +30,14 @@ plist:
 check:
 	python3 tools/check_release.py
 
+# the programs a Mac built, out of the workflow found under FROM
+unpack:
+	rm -rf bin
+	unzip -o -q "$$(find $(FROM) -name '*.alfredworkflow' | head -1)" 'bin/*'
+	test -x bin/ariadne -a -x bin/ariadne-timeline
+
 package: plist
 	mkdir -p dist
 	rm -f $(PACKAGE)
-	zip -qr $(PACKAGE) info.plist README.md docs ariadne.alfredui rust $(wildcard bin) -x 'rust/target/*'
+	zip -qr $(PACKAGE) info.plist README.md docs ariadne.alfredui rust $$(test -d bin && echo bin) -x 'rust/target/*'
 	@echo $(PACKAGE)
