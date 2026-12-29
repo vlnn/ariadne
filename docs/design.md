@@ -89,7 +89,7 @@ The answer is a JSON update of the panel's element ids. `view` and `back` are wo
 
 ## Testing
 
-- `make bin` builds the helper and the timeline's window into `bin/`, for both kinds of Mac on macOS, and `make package` puts `bin/` into the workflow when it is there. CI builds them in its Mac test job for every pull request and push to main, and the package and the release pack that one build: the programs do not carry the version, so a release's bump does not need them built again. The wrapper installs what `bin/` holds under the version, and compiles the helper itself only when there is none or it will not run. The binaries are signed ad hoc, not with a Developer ID: macOS may refuse them on first use.
+- `make bin` builds the helper and the timeline's window into `bin/`, for both kinds of Mac on macOS, and `make package` puts `bin/` into the workflow when it is there. CI does both in its Mac test job for every pull request and push to main, and uploads that one `.alfredworkflow` as the run's only artifact. A release takes the programs out of it (`make unpack`) and packs them again under its own version: the programs do not carry the version, so the bump does not need them built again. The wrapper installs what `bin/` holds under the version, and compiles the helper itself only when there is none or it will not run. The binaries are signed ad hoc, not with a Developer ID: macOS may refuse them on first use.
 - `make test` runs `cargo test --features window`: the window is the `ariadne-timeline` binary, built only with that feature so the helper's own build stays small. That covers unit tests in each module plus integration tests in `rust/tests/`:
 
   | Test | Covers |
