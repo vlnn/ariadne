@@ -415,13 +415,14 @@
     event.preventDefault();
     var p = at(event);
     if (pinch) return;
-    if (event.ctrlKey || event.metaKey) zoomTo(state.ppm * Math.exp(-event.deltaY * 0.01), p.x);
+    if (event.ctrlKey || event.metaKey || event.altKey) zoomTo(state.ppm * Math.exp(-event.deltaY * 0.01), p.x);
     else { state.left += (event.deltaX + (event.shiftKey ? event.deltaY : 0)) / state.ppm; state.scroll += event.shiftKey ? 0 : event.deltaY; }
     changed();
   }, { passive: false });
 
   document.getElementById('tl-bar').addEventListener('click', function (event) {
     var button = event.target.closest('button'); if (!button) return;
+    if (button.dataset.zoom) { zoomTo(state.ppm * (button.dataset.zoom === 'in' ? 1.6 : 1 / 1.6), (W + LABEL) / 2); return changed(); }
     var start = period();
     if (button.dataset.scale) { var anchor = now >= state.left && now < state.left + span() ? now : state.left + 0.01; state.scale = button.dataset.scale; return goTo(startOf(state.scale, anchor)); }
     if (button.dataset.go === 'prev') return goTo(startOf(state.scale, start - 1));
