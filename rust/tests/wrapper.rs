@@ -34,8 +34,23 @@ impl Bench {
     fn run(&self, args: &[&str], settings: &[(&str, &str)]) -> Output {
         let wrapper = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ariadne.alfredui/scripts/ariadne");
         let mut command = Command::new(wrapper);
-        command.args(args).env("alfred_workflow_cache", self.cache()).env("ariadne_cargo", self.dir.join("cargo")).env("FAKE_LOG", self.dir.join("log"));
+        command.args(args).env("alfred_workflow_cache", self.cache()).env("ariadne_cargo", self.dir.join("cargo")).env("FAKE_LOG", self.dir.join("log")).env("ariadne_shipped", self.shipped());
         command.envs(settings.iter().copied()).output().unwrap()
+    }
+
+    fn shipped(&self) -> PathBuf {
+        self.dir.join("bin")
+    }
+
+    fn ship(&self, name: &str) {
+        fs::create_dir_all(self.shipped()).unwrap();
+        let path = self.shipped().join(name);
+        fs::write(&path, format!("#!/bin/sh\necho \"shipped {name} $*\"\nexit ${{FAKE_STATUS:-0}}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn window(&self) -> PathBuf {
+        self.cache().join(format!("ariadne-timeline-{}", env!("CARGO_PKG_VERSION")))
     }
 
     fn builds(&self) -> usize {
@@ -113,4 +128,33 @@ fn passes_ordinary_failures_through_to_the_terminal() {
     let bench = Bench::new("usage");
     let output = bench.run(&["bogus"], &[("FAKE_STATUS", "1")]);
     assert_eq!((output.status.code(), bench.builds()), (Some(1), 1), "a usage error should keep its exit status and not trigger a rebuild");
+}
+
+#[test]
+fn installs_the_binaries_a_release_ships_without_building() {
+    let bench = Bench::new("shipped");
+    bench.ship("ariadne");
+    bench.ship("ariadne-timeline");
+    let typing = bench.run(&["ui", "typed", "tap"], &[]);
+    assert_eq!((stdout(&typing), bench.builds()), ("shipped ariadne ui typed tap".to_string(), 0), "a shipped helper should answer the first keystroke, with nothing compiled");
+    assert!(bench.installed().is_file() && bench.window().is_file(), "the helper and the timeline's window should both be installed under the version");
+    fs::remove_dir_all(bench.shipped()).unwrap();
+    assert_eq!(stdout(&bench.run(&["list"], &[])), "shipped ariadne list", "once installed the helper should not need the shipped copy");
+}
+
+#[test]
+fn a_release_without_the_window_still_installs_its_helper() {
+    let bench = Bench::new("helper-only");
+    bench.ship("ariadne");
+    assert_eq!(stdout(&bench.run(&["list"], &[])), "shipped ariadne list", "the helper should be installed on its own");
+    assert!(!bench.window().exists(), "no window should be installed when none is shipped");
+}
+
+#[test]
+fn builds_the_helper_when_the_shipped_one_cannot_run() {
+    let bench = Bench::new("shipped-killed");
+    bench.ship("ariadne");
+    let (placeholder, _) = notice(&bench.run(&["ui", "start", ""], &[("FAKE_STATUS", "137")]));
+    assert_eq!((placeholder.as_str(), bench.builds()), ("The helper stopped with status 137.", 1), "a shipped helper that will not run should be replaced by one built here, once");
+    assert_eq!(stdout(&bench.run(&["ui", "start", ""], &[])), "ran ui start", "the helper built here should then be the one that runs");
 }

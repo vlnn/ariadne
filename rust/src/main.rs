@@ -1,45 +1,6 @@
-mod aliases;
-mod amend;
-mod ask;
-mod bar;
-mod board;
-mod budget;
-mod capture;
-mod charts;
-mod clock;
-mod days;
-mod demo;
-mod edit;
-mod edn;
-mod export;
-mod gaps;
-mod glance;
-mod guide;
-mod html;
-mod item;
-mod line;
-mod journal;
-mod keys;
-mod nudge;
-mod panel;
-mod pdf;
-mod project;
-mod recent;
-mod remind;
-mod render;
-mod repeats;
-mod resume;
-mod retag;
-mod search;
-mod split;
-mod store;
-mod system;
-mod timeline;
-mod timewords;
-mod undo;
-mod view;
+use ariadne::{ask, bar, budget, capture, clock, demo, export, gaps, item, line, nudge, panel, recent, remind, render, search, session, store, timewords, undo};
 
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::NaiveDate;
 use panel::Spot;
 use render::Overview;
 use serde_json::Value;
@@ -66,17 +27,6 @@ const USAGE: &str = "usage:
   ariadne demo [on|off|anew]       which data is in use; or switch to made-up data that shows every feature, back, or make it afresh
 search: words, #area, !idea, !project, !fri (due by), +today, +all, +sug, +done, +dropped; empty lists today's picks";
 
-fn pinned_now() -> Option<NaiveDateTime> {
-    let moment = env::var("ARIADNE_NOW").ok().and_then(|text| journal::parse_moment(&text));
-    let noon = NaiveTime::from_hms_opt(12, 0, 0).unwrap_or(NaiveTime::MIN);
-    let day = || env::var("ARIADNE_TODAY").ok().and_then(|text| item::parse_day(&text)).map(|day| day.and_time(noon));
-    moment.or_else(day)
-}
-
-fn now() -> NaiveDateTime {
-    pinned_now().unwrap_or_else(|| chrono::Local::now().naive_local())
-}
-
 fn chat_model() -> Option<ask::Chat> {
     let setting = |name: &str| env::var(name).unwrap_or_default();
     let folder = env::var_os("alfred_workflow_cache").map_or_else(env::temp_dir, std::path::PathBuf::from);
@@ -84,14 +34,7 @@ fn chat_model() -> Option<ask::Chat> {
 }
 
 fn opened() -> Result<Store, String> {
-    let starts = days::offset(&env::var("day_starts").unwrap_or_default());
-    let dir = store::data_dir();
-    if let Some(message) = store::stranded(&dir) {
-        return Err(message);
-    }
-    let mut store = Store::open(dir, now(), starts)?;
-    store.aliases = aliases::parse(&env::var("tag_aliases").unwrap_or_default());
-    store.work = split::work_areas(&env::var("work_areas").unwrap_or_default(), &store.aliases);
+    let mut store = session::opened()?;
     store.chat = chat_model();
     Ok(store)
 }

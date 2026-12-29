@@ -172,13 +172,6 @@ pub fn stepped(word: &str, by: i64, now: NaiveDateTime, starts: Duration) -> Str
     word_of(if first_day(to) > today { from } else { to }, today)
 }
 
-// the clock has nothing after today, so `stepped` stops there: the timeline plans ahead, steps on, and starts from this month
-pub fn stepped_ahead(word: &str, by: i64, now: NaiveDateTime, starts: Duration) -> String {
-    let today = day_of(now, starts);
-    let from = period(word, today).unwrap_or(Period::Month(month_start(today)));
-    word_of(moved(from, by.signum()), today)
-}
-
 pub fn week(now: NaiveDateTime, starts: Duration) -> Window {
     let day = day_of(now, starts);
     let monday = day.checked_sub_days(Days::new(u64::from(day.weekday().num_days_from_monday()))).unwrap_or(day);
@@ -262,14 +255,6 @@ mod tests {
             ("month", 1, "month"),
         ] {
             assert_eq!(stepped(word, by, now, Duration::zero()), expected, "stepping {word:?} by {by} should give {expected:?}");
-        }
-    }
-
-    #[test]
-    fn the_timeline_steps_past_now_and_starts_from_this_month() {
-        let now = NaiveDate::from_ymd_opt(2026, 11, 29).unwrap().and_hms_opt(12, 0, 0).unwrap();
-        for (word, by, expected) in [("", 1, "2026-12"), ("", -1, "lastmonth"), ("month", 1, "2026-12"), ("week", 1, "2026-W49"), ("today", 1, "2026-11-30"), ("2026-12", 1, "2027-01"), ("2026-W49", -1, "week"), ("lastweek", 1, "week")] {
-            assert_eq!(stepped_ahead(word, by, now, Duration::zero()), expected, "stepping {word:?} by {by} on the timeline should give {expected:?}");
         }
     }
 

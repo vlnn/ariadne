@@ -169,7 +169,6 @@
   },
   "window": {
     "title": "Ariadne",
-    "frameautosave": true,
     "size": {
       "width": 900,
       "height": 780
