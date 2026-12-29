@@ -1,5 +1,5 @@
 #!/bin/sh
-version=0.15.3
+version=0.15.4
 here=${0%/*}
 root=$here/../..
 build=${alfred_workflow_cache:-$root/.build}
@@ -28,11 +28,14 @@ place() {
     report "$1" "Could not install the Rust helper." "Check that $build is writable"
 }
 
-# a release ships both programs built, so nothing is compiled on the first launch
+# a release ships both programs built, so nothing is compiled on the first launch.
+# macOS marks what was downloaded and stops each program to ask about it: the mark is taken off these two, and only these
 install_shipped() {
   mkdir -p "$build"
   for name in ariadne ariadne-timeline; do
-    [ ! -x "$shipped/$name" ] || place "$1" "$shipped/$name" "$build/$name-$version"
+    [ -x "$shipped/$name" ] || continue
+    place "$1" "$shipped/$name" "$build/$name-$version"
+    xattr -d com.apple.quarantine "$build/$name-$version" 2>/dev/null
   done
 }
 
