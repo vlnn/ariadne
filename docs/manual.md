@@ -212,8 +212,11 @@ When nothing has run for 15 minutes since a stop today, the list starts with "Un
 - **Start the clock since 10:30**, under every start entry or row, logs the whole gap.
 - **… since the display came on** starts from the last time the screen woke inside the gap.
 - **A split** uses commas to fill the gap in order. Give every part except the last a length; the last part keeps running.
+- **What daybook saw**, when the **Daybook program** setting names it, is a row under the unclaimed one: the gap laid out as a split, such as `break 20, Mail 50, Zed parser`. ↩ puts it in the line, where you change the names or lengths and then claim it as any split.
 
 **Example:** after a stop at 12:00, at 13:10 type `lunch 45, hallway chat 15, review pr 212` ↩. This logs lunch 12:00–12:45 and the chat 12:45–13:00, and starts "review pr 212" from 13:00. A split that is longer than the gap is refused.
+
+**Daybook** is a separate program that notes which application, repository or site was in front, and when you were away. Ariadne only asks it (`daybook segments`), and keeps nothing it answers: the journal changes when you claim, as with a split you typed. A part is named by the task daybook has for that stretch, or else by the application and where it was; time away, and time daybook saw nothing in, is a `break`. Stretches under five minutes go to the part before them. A part named exactly as an item runs on that item.
 
 > Help: `lunch 30, chat 25, review`
 
@@ -323,6 +326,7 @@ The pages:
 - **The stronger shade inside a bar** is tracked time: the exact stretch the clock was on the item, or, from the week scale outwards, the days it was worked on.
 - **The strip along the top of a row** holds clock time with no bar to sit on, such as `lunch #break`. From the week scale outwards it is one bar per day with the area's total.
 - **Reminders** have a row of their own.
+- **Observed**, a strip under the dates, shows what daybook saw, when the **Daybook program** setting names it and single blocks are drawn (about a week on screen or less). It is there to set against the clock's blocks; point at a stretch for its window and times.
 - **Only what touches the time on screen is drawn.** A row with nothing in view is gone. With less than a day on screen, only items the clock was on in that stretch keep their bars.
 - **Moving around:** drag the background or scroll to move through time, pinch or ⌘-scroll to zoom from years down to minutes, and use Hour, Day, Week, Month, Year and ‹ Today › in the toolbar.
 - **Changing area:** drag an open item's bar up or down into another row. The row lights up and a label names both areas; on release the area it was dragged from is swapped for the new one and its other areas stay, as on the board. A project takes along its tasks in the row it leaves. Only rows on screen can be dropped on.
@@ -443,6 +447,7 @@ These settings are in Alfred › Workflows › Ariadne › Configure. In a termi
 | Keyword | `keyword` | `ari` |
 | Second hotkey's filter | `hotkey_filter` | `#w` |
 | PDF page size / font / send command | `pdf_page`, `pdf_font`, `pdf_command` | `a5`, Georgia, none |
+| Daybook program | `daybook_program` | none: nothing is asked. `~/.cargo/bin/daybook` offers what daybook saw in unclaimed time (chapter 9) and draws it in the timeline (chapter 12) |
 | Chat model server / model / API key | `chat_url`, `chat_model`, `chat_key` | none: no model is asked. `http://127.0.0.1:8080` asks a llama-server on this Mac (chapter 11) |
 | Key: capture the line / start the clock on the line / everything listed | `key_capture`, `key_start`, `key_all` | `⌘↩`, `⌥↩`, `⌘⇧↩` |
 | Key: done / today / edit / drop | `key_done`, `key_today`, `key_edit`, `key_drop` | `⌘D`, `⌘T`, `⌘E`, `⌘K` |
