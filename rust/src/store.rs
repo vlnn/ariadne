@@ -22,6 +22,7 @@ pub struct Store {
     pub aliases: crate::aliases::Aliases,
     pub reminders: crate::remind::Reminders,
     pub power: crate::gaps::Power,
+    pub seen: crate::observed::Seen,
     pub budgets: Vec<crate::budget::Budget>,
     pub resume: crate::resume::Marks,
     pub scope: String,
@@ -92,7 +93,7 @@ impl Store {
         let journal = Journal::open(&dir)?;
         let reminders = crate::remind::Reminders::open(&dir)?;
         let data = dir.clone();
-        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), budgets: crate::budget::load(&data)?, resume: crate::resume::load(&data)?, scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None })
+        Ok(Store { dir, items, journal, now, starts, aliases: Default::default(), reminders, power: crate::gaps::Power::from_env(), seen: crate::observed::Seen::from_env(), budgets: crate::budget::load(&data)?, resume: crate::resume::load(&data)?, scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None })
     }
 
     // the settings stay: only what the folder holds is read again

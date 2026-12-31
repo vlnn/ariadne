@@ -312,6 +312,7 @@ pub const TOPICS: [Topic; 35] = [
             "When nothing has run for 15 minutes since a stop today, the list starts with a row such as “Unclaimed 0:45 since 10:30”. That time can be claimed in three ways.",
             "Start the clock since 10:30, under every start entry or row, logs the whole gap on what you start. … since the display came on starts from the last time the screen woke inside the gap, which is usually when you sat down again.",
             "A split fills the gap in order: parts divided by commas, each ending with its length, such as `45` for minutes, except the last, which takes the rest and keeps running. A split longer than the gap is refused.",
+            "With the Daybook program setting, a row under the unclaimed one lays the gap out as a split of what daybook saw: applications, and breaks where you were away. ↩ puts it in the line, to change and then claim.",
         ],
         examples: &[
             ("lunch 45, hallway chat 15, review pr 212", "after a stop at 12:00, typed at 13:10: lunch 12:00–12:45, the chat 12:45–13:00, and “review pr 212” running since 13:00"),

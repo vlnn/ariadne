@@ -109,6 +109,10 @@
       "src": "variable",
       "scriptenv": true
     },
+    "daybook_program": {
+      "src": "variable",
+      "scriptenv": true
+    },
     "chat_url": {
       "src": "variable",
       "scriptenv": true

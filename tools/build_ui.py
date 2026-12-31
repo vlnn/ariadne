@@ -190,7 +190,7 @@ def window():
         "variablesconfig": {
             "typed": {"src": "args[0]", "default": ""}, "view": {"default": ""}, "back": {"default": ""}, "line": {"default": ""}, "drawn": {"default": ""}, "asked": {"default": ""}, "dropped": {"default": ""}, "draft_back": {"default": ""}, "scope": {**SETTING, "default": ""}, "starts_in": {**SETTING, "default": ""},
             "ariadne_dir": SETTING, "day_starts": SETTING, "tag_aliases": SETTING, "work_areas": SETTING, "nudge_every": SETTING, "nudge_hours": SETTING, "nudge_weekends": SETTING,
-            "unclaimed_ladder": SETTING, "unclaimed_sounds": SETTING, "swiftbar_plugins": SETTING, "keyword": SETTING, "pdf_font": SETTING, "pdf_page": SETTING, "pdf_command": SETTING, "chat_url": SETTING, "chat_model": SETTING, "chat_key": SETTING,
+            "unclaimed_ladder": SETTING, "unclaimed_sounds": SETTING, "swiftbar_plugins": SETTING, "keyword": SETTING, "pdf_font": SETTING, "pdf_page": SETTING, "pdf_command": SETTING, "daybook_program": SETTING, "chat_url": SETTING, "chat_model": SETTING, "chat_key": SETTING,
             **{"key_%s" % name: {**SETTING, "default": default} for name, default in KEYS.items()},
         },
         "window": {"title": "Ariadne", "size": {"width": 900, "height": 780}, "minsize": {"width": 720, "height": 320}, "padding": 0, "root": root},

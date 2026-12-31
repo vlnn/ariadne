@@ -18,6 +18,7 @@ const STRIP_H: f32 = 22.0;
 const LANE_MIN_H: f32 = 48.0;
 const BLOCKS_FROM_PX: f32 = 200.0;
 const LANE_PAD: f32 = 8.0;
+const SEEN_H: f32 = 24.0;
 const LIGHT: [(u8, u8, u8); 7] = [(47, 109, 181), (46, 133, 96), (138, 74, 158), (22, 128, 138), (168, 90, 42), (90, 107, 133), (115, 128, 58)];
 const DARK: [(u8, u8, u8); 7] = [(106, 165, 234), (92, 192, 149), (192, 132, 214), (76, 192, 203), (224, 147, 92), (154, 171, 198), (179, 192, 106)];
 
@@ -49,6 +50,8 @@ pub struct App {
     held: Option<(NaiveDateTime, NaiveDateTime)>,
     window: Option<(NaiveDateTime, NaiveDateTime)>,
     moved: Instant,
+    seen: Vec<ariadne::observed::Stretch>,
+    seen_for: Option<(NaiveDate, NaiveDate)>,
 }
 
 struct Theme {
@@ -90,6 +93,7 @@ enum Hit {
     Span(usize),
     Block(usize),
     Reminder(usize),
+    Seen(usize),
 }
 
 struct View {
@@ -180,6 +184,8 @@ impl App {
             held: None,
             window: None,
             moved: Instant::now(),
+            seen: Vec::new(),
+            seen_for: None,
         };
         app.reload();
         app.go_to(scale.start(app.now));
@@ -203,6 +209,7 @@ impl App {
             Err(error) => self.error = Some(error),
         }
         self.stamp = self.files_stamp();
+        self.seen_for = None;
         self.rebuild();
     }
 
@@ -418,10 +425,12 @@ impl App {
         let theme = Theme::of(ui);
         let rect = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(rect, Sense::click_and_drag());
-        let body = Rect::from_min_max(pos2(rect.left() + LABEL_W, rect.top() + HEAD_H), rect.max);
+        let strip = self.seen_strip_height(rect.width() - LABEL_W);
+        let body = Rect::from_min_max(pos2(rect.left() + LABEL_W, rect.top() + HEAD_H + strip), rect.max);
         let before = (self.left, self.px);
         self.handle_input(ui, &response, body);
         let view = View { body, left: self.left, px: self.px, origin: self.now.date() };
+        self.see(&view, strip);
         self.window = Some(view.window());
         let with_spans = view.days_wide() >= 0.999;
         let window = self.settled_window(ui, view.window(), before != (self.left, self.px));
@@ -449,12 +458,13 @@ impl App {
             head.text(pos2(x, rect.top() + if major { 12.0 } else { 32.0 }), Align2::LEFT_CENTER, text, FontId::proportional(if major { 13.0 } else { 11.0 }), if major { theme.text } else { theme.weak });
         }
         head.add(egui::Shape::convex_polygon(vec![pos2(now_x - 5.0, body.top() - 7.0), pos2(now_x + 5.0, body.top() - 7.0), pos2(now_x, body.top())], theme.accent, Stroke::NONE));
+        hits.extend(self.seen_strip(&painter, rect, &view, &theme, strip));
         self.lane_labels(&painter, rect, body, &theme, lanes, &lane_y);
         if lanes.iter().all(|lane| !lane.shown) {
             painter.text(body.center(), Align2::CENTER_CENTER, "Nothing in this period", FontId::proportional(14.0), theme.weak);
         }
 
-        let pointer = response.hover_pos().filter(|at| body.contains(*at));
+        let pointer = response.hover_pos().filter(|at| at.x >= body.left() && at.y >= body.top() - strip);
         let under = pointer.and_then(|at| hits.iter().rev().find(|(area, _)| area.contains(at)).map(|(_, hit)| *hit));
         let lane_at = |y: f32| (0..lanes.len()).find(|lane| lanes[*lane].shown && !self.timeline.lanes[*lane].reminders && y >= lane_y(*lane) && y < lane_y(*lane + 1));
         let gripped = |at: egui::Pos2| hits.iter().rev().find(|(area, _)| area.contains(at)).and_then(|(_, hit)| self.grip_of(*hit, at, &view, with_spans));
@@ -552,7 +562,7 @@ impl App {
                 What::Item(item) => Some(item),
                 What::Line(_) => None,
             },
-            Hit::Reminder(_) => None,
+            Hit::Reminder(_) | Hit::Seen(_) => None,
         }
     }
 
@@ -580,6 +590,7 @@ impl App {
                 let reminder = &self.data.reminders[index];
                 format!("{}\nreminder at {}", reminder.text, reminder.at.format("%-d %b %H:%M"))
             }
+            Hit::Seen(index) => self.seen[index].told(),
         }
     }
 
@@ -622,6 +633,50 @@ impl App {
                 painter.with_clip_rect(Rect::from_min_max(pos2(x + 10.0, y - 10.0), pos2(room, y + 10.0)).intersect(view.body)).text(pos2(x + 10.0, y), Align2::LEFT_CENTER, label, FontId::proportional(12.0), theme.text);
             }
             hits.push((Rect::from_center_size(pos2(*x, y), vec2(16.0, 16.0)), Hit::Reminder(*index)));
+        }
+        hits
+    }
+
+    // what daybook saw is drawn only where blocks are, under the header and over every lane
+    fn seen_strip_height(&self, width: f32) -> f32 {
+        let known = self.store.as_ref().is_some_and(|store| store.seen.is_known());
+        let fitted = if self.fit { width / self.scale.days(self.period()) as f32 } else { self.px };
+        if known && fitted >= BLOCKS_FROM_PX { SEEN_H } else { 0.0 }
+    }
+
+    fn see(&mut self, view: &View, strip: f32) {
+        let days = view.visible();
+        if strip == 0.0 || self.seen_for == Some(days) {
+            return;
+        }
+        self.seen_for = Some(days);
+        let until = midnight(days.1 + Duration::days(1)).min(self.now);
+        self.seen = self.store.as_ref().map_or_else(Vec::new, |store| store.seen.between(midnight(days.0), until));
+    }
+
+    fn seen_strip(&self, painter: &Painter, rect: Rect, view: &View, theme: &Theme, strip: f32) -> Vec<(Rect, Hit)> {
+        if strip == 0.0 {
+            return Vec::new();
+        }
+        let body = view.body;
+        let (top, bottom) = (body.top() - strip, body.top());
+        painter.text(pos2(rect.left() + 10.0, (top + bottom) / 2.0), Align2::LEFT_CENTER, "observed", FontId::proportional(11.0), theme.weak);
+        painter.line_segment([pos2(rect.left(), bottom), pos2(rect.right(), bottom)], Stroke::new(1.0_f32, theme.line));
+        let across = Rect::from_min_max(pos2(body.left(), top), pos2(body.right(), bottom));
+        let inside = painter.with_clip_rect(across);
+        let mut hits = Vec::new();
+        for (index, stretch) in self.seen.iter().enumerate().filter(|(_, stretch)| !stretch.away) {
+            let (x0, x1) = (view.at(stretch.start), view.at(stretch.end).max(view.at(stretch.start) + 1.5));
+            if x1 < body.left() || x0 > body.right() {
+                continue;
+            }
+            let area = Rect::from_min_max(pos2(x0 + 0.5, top + 3.0), pos2(x1 - 0.5, bottom - 3.0));
+            inside.rect_filled(area, Rounding::same(3.0f32.min(area.width() / 2.0)), alpha(theme.text, 0.22));
+            let text_x = (x0 + 5.0).max(body.left() + 5.0);
+            if x1 - text_x > 34.0 {
+                inside.with_clip_rect(area).text(pos2(text_x, area.center().y), Align2::LEFT_CENTER, &stretch.name, FontId::proportional(11.0), theme.strong);
+            }
+            hits.push((area, Hit::Seen(index)));
         }
         hits
     }

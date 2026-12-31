@@ -14,6 +14,7 @@ use crate::guide::{self, Topic, View};
 use crate::html;
 use crate::item::{format_day, Item, Kind, Status};
 use crate::journal::{self, Block, Target, Transition};
+use crate::observed;
 use crate::keys;
 use crate::project;
 use crate::render;
@@ -290,6 +291,13 @@ fn gap_row(store: &Store) -> Option<Value> {
     let title = format!("Unclaimed {} since {}", clock::hm(store.now - since), clock::clock_time(since));
     let note = "type what you were doing: the row under Start claims the whole gap  ·  or split it: lunch 30, chat 15, review";
     Some(entry_row(&entry(&format!("{NOTHING}:gap"), "hourglass", &title, note)))
+}
+
+// what daybook saw in the gap, as a line to change and then claim
+fn observed_row(store: &Store) -> Option<Value> {
+    let since = gap(store)?;
+    let line = observed::split_line(&store.seen.between(since, store.now), since, store.now)?;
+    Some(put_row(&line, "eye", "what daybook saw in the gap  ·  ↩ puts it in the line, to change and then claim"))
 }
 
 fn woke(store: &Store) -> Option<chrono::NaiveDateTime> {
@@ -641,6 +649,7 @@ fn search_ids(store: &Store, raw: &str, today: NaiveDate) -> Ids {
     rows.extend(puts);
     if at_home {
         rows.extend(gap_row(store));
+        rows.extend(observed_row(store));
         rows.extend(running_row(store));
         rows.extend(reminders::soon_rows(store));
         rows.extend(previous_rows(store, today));
@@ -2338,7 +2347,7 @@ mod tests {
         let journal = crate::journal::Journal::empty(&dir);
         let items = vec![picked, overdue, idea, finished, task("tap", &["home"], "2026-11-05")];
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
+        Store { dir, items, journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), seen: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
     }
 
     fn spot<'a>(typed: &'a str, selected: &'a str, view: &'a str, back: &'a str) -> Spot<'a> {
@@ -3447,6 +3456,24 @@ mod tests {
         enter(&mut store, &spot("design", CLAIM_AWAKE_LINE, "", ""), day(TODAY)).unwrap();
         let running = store.journal.running(store.now).unwrap();
         assert_eq!((running.target, running.start.format("%H:%M").to_string()), (line("design"), "14:20".to_string()), "claiming should start the line when the display came on");
+    }
+
+    #[test]
+    fn what_daybook_saw_in_the_gap_is_offered_as_a_line_to_claim() {
+        use crate::observed::fixtures::saw;
+        let mut store = day_of_work("observed");
+        assert!(!uids(&start(&store, "", day(TODAY))).iter().any(|uid| uid.starts_with(PUT)), "without daybook the home list should offer no line");
+        store.seen = observed::Seen::Given(vec![saw("12:30", "13:20", "break"), saw("13:20", "14:10", "mail"), saw("14:10", "15:00", "task tap")]);
+        let home = start(&store, "", day(TODAY));
+        let offered = "put:break 20, mail 50, task tap";
+        assert_eq!(&uids(&home)[..2], ["none:gap", offered], "the line should sit under the unclaimed row");
+        assert_eq!(row(&home, offered)["title.text"], "break 20, mail 50, task tap", "the row should show the split it would type");
+        let put = enter(&mut store, &spot("", offered, "", ""), day(TODAY)).unwrap();
+        assert_eq!(text_of(&put, "query"), "break 20, mail 50, task tap ", "↩ should put the split in the line");
+        assert_eq!(row(&put, SPLIT)["meta.text"], "break 13:00–13:20, mail 13:20–14:10, task tap from 14:10", "the line should then be a split of the gap");
+        enter(&mut store, &spot("break 20, mail 50, task tap ", SPLIT, "", ""), day(TODAY)).unwrap();
+        assert_eq!(store.journal.running(store.now).map(|block| block.target), Some(item("tap")), "a part named as an item should run on that item");
+        assert!(!uids(&start(&store, "", day(TODAY))).iter().any(|uid| uid.starts_with(PUT)), "with the gap claimed nothing more should be offered");
     }
 
     #[test]

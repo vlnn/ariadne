@@ -141,7 +141,7 @@ mod tests {
         tap.project = Some("shed".into());
         let journal = crate::journal::Journal::empty(&dir);
         let reminders = crate::remind::Reminders::empty(&dir);
-        Store { dir, items: vec![shed(), tap], journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
+        Store { dir, items: vec![shed(), tap], journal, now: day(TODAY).and_hms_opt(15, 0, 0).unwrap(), starts: Duration::zero(), aliases: Default::default(), reminders, power: Default::default(), seen: Default::default(), budgets: Vec::new(), resume: Default::default(), scope: String::new(), work: crate::split::work_areas("", &Default::default()), chat: None }
     }
 
     fn today() -> NaiveDate {

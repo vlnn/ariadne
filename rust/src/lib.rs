@@ -21,6 +21,7 @@ pub mod line;
 pub mod journal;
 pub mod keys;
 pub mod nudge;
+pub mod observed;
 pub mod panel;
 pub mod pdf;
 pub mod project;
