@@ -28,7 +28,6 @@ const STRETCH_GONE: &str = "That stretch is not among what daybook saw any more"
 const NOTHING_TO_LOG: &str = "Nothing listed is both unlogged and suggested";
 const REMEMBERED: &str = "as last time";
 const BY_DAYBOOK: &str = "daybook's task";
-const ITEMS_SHOWN: usize = 12;
 
 #[derive(Debug, PartialEq)]
 enum Logged {
@@ -165,9 +164,9 @@ fn suggestion_rows(store: &Store, stretches: &[Stretch], today: NaiveDate) -> Ve
 }
 
 fn found_rows(store: &Store, text: &str, today: NaiveDate, shown: &[Value]) -> Vec<Value> {
-    let search = search::parse(text, &store.items);
+    let every_open_item = search::widened(search::parse(text, &store.items));
     let already = |row: &Row| shown.iter().any(|shown| shown["uid"] == row.item.id.as_str());
-    search::found(&store.items, &search, today).iter().filter(|row| !already(row)).take(ITEMS_SHOWN).map(|row| log_row(item_row(store, row, today))).collect()
+    search::found(&store.items, &every_open_item, today).iter().filter(|row| !already(row)).map(|row| log_row(item_row(store, row, today))).collect()
 }
 
 fn new_task_row(text: &str) -> Option<Value> {
@@ -394,6 +393,22 @@ mod tests {
         assert_eq!(shown(&back)[0].1, "Sun 29 Nov  ·  on task tap", "the stretch should now say what it is logged on");
         crate::undo::undo(&mut store.journal).unwrap();
         assert_eq!(blocks(&store), [block("10:00", "10:30", "mail #work")], "undo should take the block back");
+    }
+
+    #[test]
+    fn the_choice_lists_every_open_task_and_project_before_anything_is_typed() {
+        let mut store = store("everything");
+        store.items[1].today = Some(today());
+        store.items.push(Item { status: crate::item::Status::Done, ..task("gone", &["home"], "2026-11-02") });
+        let one = enter(&mut store, &spot("", MAIL_LATE, VIEW, ""), today()).unwrap();
+        let every = all(&store, &spot("", "", VIEW, ""), today()).unwrap();
+        for (log, why) in [(&one, "for one stretch"), (&every, "for every stretch listed")] {
+            let mut listed: Vec<String> = uids(log).into_iter().filter(|uid| uid != SUGGESTED).collect();
+            listed.sort();
+            assert_eq!(listed, ["fern", "shed", "tap"], "{why}, every open task and project should be there to choose from, picked for today or not, and nothing finished");
+        }
+        let narrowed = typed(&store, &spot("#garden", "", LOG_ALL, "from:observed "), today()).unwrap();
+        assert_eq!(uids(&narrowed), ["fern", NEW_TASK], "a filter should narrow them as in the list");
     }
 
     #[test]
