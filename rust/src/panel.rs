@@ -1009,11 +1009,14 @@ fn time_ids(store: &Store, filter: &str) -> Ids {
     let search = search::parse(&rest, &store.items);
     let wanted = |target: &Target| search.query.is_empty() || wants(store, &search, target);
     let blocks: Vec<Block> = store.journal.blocks_within(window.since, window.until, store.now).into_iter().filter(|block| wanted(&block.target)).collect();
-    let rows = blocks.iter().rev().map(|block| block_row(store, block)).collect();
-    let mut ids = list_ids(rows, "Nothing was logged then");
+    let seen = seen::unlogged_rows(store, filter);
+    let unlogged = if seen.is_empty() { String::new() } else { format!("  ·  {} seen, unlogged", seen.len()) };
+    let mut rows: Vec<(chrono::NaiveDateTime, Value)> = blocks.iter().map(|block| (block.start, block_row(store, block))).chain(seen).collect();
+    rows.sort_by_key(|(start, _)| std::cmp::Reverse(*start));
+    let mut ids = list_ids(rows.into_iter().map(|(_, row)| row).collect(), "Nothing was logged then");
     ids.insert("areastats".into(), json!({ "data": { "src": time_sections(store, window, &blocks, &wanted) } }));
     let total = clock::hm(journal::spent(&blocks, store.now));
-    ids.insert("status".into(), status(&format!("{} blocks  ·  {total}  ·  {label}", blocks.len()), QUIET));
+    ids.insert("status".into(), status(&format!("{} blocks  ·  {total}  ·  {label}{unlogged}", blocks.len()), QUIET));
     ids
 }
 
@@ -2313,6 +2316,7 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         SEARCH_VIEW => enter_in_list(store, spot, &typed, today),
         STATS_VIEW if !spot.selected.is_empty() => menu_view(store, &format!("{ONE_VIEW}{}", spot.selected), &format!("{FROM_STATS}{typed}"), today),
         next::VIEW if !spot.selected.is_empty() => next::started(store, spot.selected, today),
+        TIME_VIEW if spot.selected.starts_with(seen::SEEN) => Ok(seen::opened_from_time(store, spot.selected, &time_back(spot, &typed), today)),
         TIME_VIEW if spot.selected.starts_with(BLOCK_VIEW) => Ok(block_view(store, spot.selected, &time_back(spot, &typed))),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == SAVE => amended(store, spot, today),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == BLOCK_RESUME => resumed_block(store, view, today),

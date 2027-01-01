@@ -229,11 +229,15 @@ When nothing has run for 15 minutes since a stop today, the list starts with "Un
 
 Time already logged inside a stretch moves to the item chosen; time around it stays as it was. `undo` takes back what was logged last, all its stretches at once.
 
+The choice lists every open task and project, the suggested one first; typing narrows it.
+
 A stretch is **suggested** an item in two ways: the item the same application and place was logged on last (*as last time*), or else the item named as the task daybook has for it, confirmed or proposed (*daybook's task*). The suggested item leads the choice, so ↩ ↩ logs on it. What was logged on what is kept in `observed.edn`.
 
 > Help: `lunch 30, chat 25, review`, `observed`
 
 ## 10. Editing time: blocks, retagging, undo
+
+**What daybook saw, among the blocks:** with the **Daybook program** setting, `time` also lists the time daybook saw you at something while the clock logged nothing, marked with an eye and cut to what the blocks leave free. ↩ on such a row asks what to log it on, as in `observed` (chapter 9), and leads back to the blocks. Words narrow these rows by the application and place; an `#area` leaves only blocks. ⌘⇧↩ still retags the blocks listed and leaves these rows alone.
 
 **Edit a block:** open `time`, then ↩ on a block. The first rows hold its own `start` and `end`. Type the change; the row says what it will do before you press ↩.
 

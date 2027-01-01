@@ -399,6 +399,7 @@ pub const TOPICS: [Topic; 36] = [
         note: "retag every block listed: #area adds it to their free lines, -#area removes it · so time yesterday, {all}, #work tags a day, and time month coffee, {all} a task · undo takes it back",
         article: &[
             "The time view lists the clock's blocks, newest first. ↩ on a block edits it: `start 11:30` and `end 13:30` move its ends, `delete` makes it untracked, and any other text renames a free line. The row says what the edit will do, or why it cannot be done.",
+            "With the Daybook program setting, the time daybook saw you at something while the clock logged nothing is listed among the blocks, marked with an eye. ↩ on it asks what to log it on, as in the observed view, and leads back to the blocks.",
             "With nothing typed, a block that has ended also offers Start the clock on it again, which resumes its item or free line from now. A block logged on an item offers Its item…: the item's menu, to rename, finish or pick it, which returns to the blocks.",
             "{all} retags every block listed, in the time view and in the glance alike: `#area` adds the area to their free lines and `-#area` removes it. Blocks logged on items are left alone, since an item's areas are changed by editing the item.",
             "Narrow first, then retag: the first word of the line picks the window and the rest filters. `undo` takes a retag back.",
@@ -416,7 +417,7 @@ pub const TOPICS: [Topic; 36] = [
         note: "what daybook saw, stretch by stretch, with where its time is logged · ↩ logs a stretch on a task or a project, or on a new task · {all} logs every stretch listed · what a thing was logged on is suggested the next time · undo takes it back",
         article: &[
             "With the Daybook program setting, the observed view lists what daybook saw you in: an application with its repository or site, from when to when. Each row says whether that time is unlogged, partly logged, or on which task. The first word of the line picks the window, as in the time view, and the rest narrows the list.",
-            "↩ on a stretch asks what to log it on: type to find a task or a project and ↩ logs the stretch's time on it. A line that names no item offers New task, which adds it, with `#area` and `^project` if you type them, and logs the time on it. Time already logged in the stretch moves to the item chosen; time around it stays as it was.",
+            "↩ on a stretch asks what to log it on: every open task and project is listed, type to find one, and ↩ logs the stretch's time on it. A line that names no item offers New task, which adds it, with `#area` and `^project` if you type them, and logs the time on it. Time already logged in the stretch moves to the item chosen; time around it stays as it was.",
             "{all} asks the same for every stretch listed, so narrow first and then log them together.",
             "What a thing was logged on is remembered and suggested the next time it is seen. A task daybook itself has for a stretch is suggested too, when an item has that name. A suggested item leads the choice, and for {all} the first row logs every unlogged stretch on its own suggestion.",
             "`undo` takes back what was logged last, all its stretches at once.",

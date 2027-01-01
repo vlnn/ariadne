@@ -1,4 +1,4 @@
-use super::{acting_row, action, back_in_view, entry, entry_row, item_row, joined, list_ids, status, windowed, Ids, Spot, GONE, NOTHING, QUIET};
+use super::{acting_row, action, back_in_view, entry, entry_row, item_row, joined, list_ids, returned, status, time_filter, windowed, Ids, Spot, FROM_BLOCKS, GONE, NOTHING, QUIET};
 use crate::capture;
 use crate::clock;
 use crate::item::Item;
@@ -20,6 +20,7 @@ pub const HINT: &str = "today yesterday week or a date · ⌥↑ ⌥↓ earlier,
 const LOG_HINT: &str = "Type to find a task or a project, or a new task with #area ^project · ↩ logs the time on it · ⌃[ back";
 const KEYS: &str = "↩ log this stretch on a task or a project\n{all} log every stretch listed\n⌃[ back to the list";
 const LOG_KEYS: &str = "↩ log the time on it\n⌃[ back to what daybook saw";
+const PART_KEYS: &str = "↩ log it on a task or a project\n⌃[ back to the list";
 const SUGGESTED: &str = "log-suggested";
 const NEW_TASK: &str = "log-new";
 const NOT_SET: &str = "Set Daybook program in the workflow's configuration to see what daybook saw";
@@ -96,6 +97,36 @@ fn listed(store: &Store, filter: &str) -> (Vec<Stretch>, String) {
     (seen.into_iter().filter(|stretch| matches(store, stretch, &words)).collect(), label)
 }
 
+// what of a stretch the clock has nothing for: the time view lists these among its blocks
+fn unlogged_parts(store: &Store, stretch: &Stretch) -> Vec<Stretch> {
+    let blocks = store.journal.blocks_within(stretch.start, stretch.end, store.now);
+    let ends = blocks.iter().map(|block| block.end.unwrap_or(stretch.end));
+    let free_from = [stretch.start].into_iter().chain(ends);
+    let free_until = blocks.iter().map(|block| block.start).chain([stretch.end]);
+    free_from.zip(free_until).filter(|(from, until)| until > from).map(|(start, end)| Stretch { start, end, ..stretch.clone() }).collect()
+}
+
+fn unlogged_in_time(store: &Store, filter: &str) -> Vec<Stretch> {
+    let (window, _, words) = windowed(store, filter);
+    let seen = observed::to_review(&store.seen.between(window.since, window.until.min(store.now)));
+    let told = |stretch: &Stretch| format!("{} {}", stretch.seen, stretch.what).to_lowercase();
+    let wanted = |stretch: &Stretch| words.split_whitespace().all(|word| told(stretch).contains(&word.to_lowercase()));
+    seen.iter().filter(|stretch| wanted(stretch)).flat_map(|stretch| unlogged_parts(store, stretch)).collect()
+}
+
+fn part_row(store: &Store, rules: &Rules, part: &Stretch) -> Value {
+    let mut row = stretch_row(store, rules, part);
+    row["mark.image"] = json!({ "type": "symbol", "src": "eye" });
+    row["d_keys"] = json!(PART_KEYS);
+    row
+}
+
+// the rows of what daybook saw and the clock did not log, each with the moment it began, for the time view to sort among its blocks
+pub fn unlogged_rows(store: &Store, filter: &str) -> Vec<(chrono::NaiveDateTime, Value)> {
+    let rules = rules_of(store);
+    unlogged_in_time(store, filter).iter().map(|part| (part.start, part_row(store, &rules, part))).collect()
+}
+
 fn rules_of(store: &Store) -> Rules {
     observed::load_rules(&store.dir).unwrap_or_default()
 }
@@ -119,7 +150,10 @@ fn filter_of(back: &str) -> &str {
 }
 
 fn covered(store: &Store, view: &str, back: &str) -> Result<Vec<Stretch>, String> {
-    let (stretches, _) = listed(store, filter_of(back));
+    let stretches = match back.strip_prefix(FROM_BLOCKS) {
+        Some(blocks) => unlogged_in_time(store, time_filter(blocks)),
+        None => listed(store, filter_of(back)).0,
+    };
     if view == LOG_ALL {
         return Ok(stretches);
     }
@@ -197,6 +231,17 @@ pub fn opened_on(store: &Store, selected: &str, typed: &str, today: NaiveDate) -
     log_view(store, &format!("{LOG}{}", &selected[SEEN.len()..]), &format!("{FROM}{typed}"), today)
 }
 
+pub fn opened_from_time(store: &Store, selected: &str, time_back: &str, today: NaiveDate) -> Value {
+    log_view(store, &format!("{LOG}{}", &selected[SEEN.len()..]), &format!("{FROM_BLOCKS}{time_back}"), today)
+}
+
+fn back_where_it_came_from(store: &Store, back: &str, today: NaiveDate, message: Option<&str>) -> Result<Value, String> {
+    if back.starts_with(FROM_BLOCKS) {
+        return Ok(returned(store, back, today, message));
+    }
+    back_in_view(store, VIEW, filter_of(back), today, message)
+}
+
 pub fn opened_on_all(store: &Store, typed: &str, today: NaiveDate) -> Value {
     log_view(store, LOG_ALL, &format!("{FROM}{typed}"), today)
 }
@@ -249,11 +294,11 @@ pub fn logged_on(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Val
     if spot.selected != SUGGESTED {
         remembered(store, &choices)?;
     }
-    back_in_view(store, VIEW, filter_of(spot.back), today, Some(&said))
+    back_where_it_came_from(store, spot.back, today, Some(&said))
 }
 
 pub fn left(store: &Store, back: &str, today: NaiveDate) -> Result<Value, String> {
-    back_in_view(store, VIEW, filter_of(back), today, None)
+    back_where_it_came_from(store, back, today, None)
 }
 
 #[cfg(test)]
@@ -466,6 +511,52 @@ mod tests {
         assert_eq!((added.text.as_str(), added.areas.iter().map(String::as_str).collect::<Vec<_>>()), ("Fix the gutter", vec!["home"]), "the task should be added with its area");
         assert_eq!(blocks(&store)[1], block("11:20", "12:00", "Fix the gutter"), "the stretch should be logged on the new task");
         assert_eq!(observed::load_rules(&store.dir).unwrap().item_for("mail"), Some(added.id.as_str()), "the new task should be remembered for what was seen");
+    }
+
+    #[test]
+    fn the_time_view_lists_what_was_seen_and_not_logged_among_its_blocks() {
+        let store = store("time");
+        let action = open_view(&store, "time", "", today()).unwrap();
+        let expected = [
+            ("11:20–12:00  ·  0:40  ·  Mail", "Sun 29 Nov  ·  unlogged"),
+            ("11:00–11:20  ·  0:20  ·  Browser docs", "Sun 29 Nov  ·  unlogged  ·  daybook's task: task fern"),
+            ("10:30–11:00  ·  0:30  ·  Editor shed", "Sun 29 Nov  ·  unlogged"),
+            ("10:00–10:30  ·  0:30  ·  mail #work", "Sun 29 Nov  ·  #work"),
+            ("09:00–09:30  ·  0:30  ·  Mail", "Sun 29 Nov  ·  unlogged"),
+        ]
+        .map(|(title, meta)| (title.to_string(), meta.to_string()));
+        assert_eq!(shown(&action), expected, "the blocks and the unlogged time daybook saw should be one list, newest first, with a stretch cut to what the clock left free");
+        assert_eq!(uids(&action), [MAIL_LATE, DOCS, "seen:2026-11-29T10:30", "block:2026-11-29T10:00", "seen:2026-11-29T09:00"], "a block should stay a block and what was seen be known by when it began");
+        assert_eq!(text_of(&action, "status"), "1 blocks  ·  0:30  ·  today  ·  4 seen, unlogged", "the status should count what is unlogged beside the blocks");
+        assert_eq!(rows(&action)[0]["mark.image"]["src"], "eye", "what was seen should be marked apart from the blocks");
+    }
+
+    #[test]
+    fn the_time_view_is_as_it_was_without_daybook_and_filters_what_was_seen_by_its_words() {
+        let mut unset = store("timeunset");
+        unset.seen = Seen::Unknown;
+        assert_eq!(uids(&open_view(&unset, "time", "", today()).unwrap()), ["block:2026-11-29T10:00"], "without daybook the time view should list only the blocks");
+        assert_eq!(text_of(&open_view(&unset, "time", "", today()).unwrap(), "status"), "1 blocks  ·  0:30  ·  today", "and count only them");
+        let store = store("timewords");
+        for (line, expected, why) in [
+            ("editor", vec!["seen:2026-11-29T10:30"], "a word should keep what was seen under that name"),
+            ("#work", vec!["block:2026-11-29T10:00"], "an area should keep its blocks and nothing seen, which has none"),
+            ("yesterday", vec![], "another day should list what belongs to it"),
+        ] {
+            assert_eq!(uids(&typed(&store, &spot(line, "", "time", ""), today()).unwrap()), expected, "{why}");
+        }
+    }
+
+    #[test]
+    fn unlogged_time_is_logged_from_the_time_view_and_the_blocks_come_back() {
+        let mut store = store("timelogs");
+        let log = enter(&mut store, &spot("editor", "seen:2026-11-29T10:30", "time", ""), today()).unwrap();
+        assert_eq!((place(&log), text_of(&log, "status")), (("log:2026-11-29T10:30", "from:time editor"), "Log  ·  10:30–11:00  ·  0:30  ·  Editor shed"), "↩ on what was seen should ask what to log its free part on");
+        let back = enter(&mut store, &spot("shed", "shed", "log:2026-11-29T10:30", "from:time editor"), today()).unwrap();
+        assert_eq!(blocks(&store), [block("10:00", "10:30", "mail #work"), block("10:30", "11:00", "task shed")], "only the free part should be logged, beside the block that was there");
+        assert_eq!((place(&back), text_of(&back, "query"), text_of(&back, "notice")), (("time", ""), "editor", "Logged 10:30–11:00  ·  0:30  ·  Editor shed on task shed"), "the time view should come back filtered as it was and say what was logged");
+        let left = leave(&store, &spot("", "", "log:2026-11-29T11:20", "from:time "), today());
+        assert_eq!(place(&left), ("time", ""), "⌃[ in the choice should lead back to the time view");
     }
 
     #[test]
