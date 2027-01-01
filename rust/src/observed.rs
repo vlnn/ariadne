@@ -1,13 +1,17 @@
+use crate::edn::{self, keyword, string, Edn};
 use crate::journal::to_the_minute;
 use chrono::{Duration, NaiveDateTime};
 use serde_json::Value;
 use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
 
 pub const SETTING: &str = "daybook_program";
 const GIVEN: &str = "ariadne_observed";
 const MOMENT: &str = "%Y-%m-%dT%H:%M:%S";
 const SHORTEST_PART_MINUTES: i64 = 5;
 const AWAY: &str = "break";
+pub const RULES_FILE: &str = "observed.edn";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stretch {
@@ -15,6 +19,8 @@ pub struct Stretch {
     pub end: NaiveDateTime,
     pub what: String,
     pub name: String,
+    pub seen: String,
+    pub task: Option<String>,
     pub away: bool,
 }
 
@@ -82,7 +88,9 @@ fn stretch(seen: &Value) -> Option<Stretch> {
     let moment = |key: &str| NaiveDateTime::parse_from_str(text(key)?, MOMENT).ok();
     let away = text("kind") == Some("away");
     let name = if away { AWAY.to_string() } else { plain(text("task").or(text("short"))?) };
-    Some(Stretch { start: moment("start")?, end: moment("end")?, what: text("what").unwrap_or(&name).to_string(), name, away }).filter(|stretch| stretch.end > stretch.start && !stretch.name.is_empty())
+    let seen = plain(text("short").unwrap_or(&name));
+    let task = text("task").or(text("proposed")).map(String::from);
+    Some(Stretch { start: moment("start")?, end: moment("end")?, what: text("what").unwrap_or(&name).to_string(), name, seen, task, away }).filter(|stretch| stretch.end > stretch.start && !stretch.name.is_empty())
 }
 
 pub fn read(answer: &str) -> Vec<Stretch> {
@@ -95,6 +103,77 @@ pub fn read(answer: &str) -> Vec<Stretch> {
 pub fn within(stretches: &[Stretch], since: NaiveDateTime, until: NaiveDateTime) -> Vec<Stretch> {
     let clipped = |stretch: &Stretch| Stretch { start: stretch.start.max(since), end: stretch.end.min(until), ..stretch.clone() };
     stretches.iter().filter(|stretch| stretch.end > since && stretch.start < until).map(clipped).collect()
+}
+
+// the stretches worth a row of their own: at the computer, whole minutes, and one row for what went on unbroken
+pub fn to_review(stretches: &[Stretch]) -> Vec<Stretch> {
+    let mut kept: Vec<Stretch> = Vec::new();
+    let rounded = stretches.iter().filter(|stretch| !stretch.away).map(|stretch| Stretch { start: to_the_minute(stretch.start), end: to_the_minute(stretch.end), ..stretch.clone() });
+    for stretch in rounded.filter(|stretch| stretch.end > stretch.start) {
+        let covered = kept.last().map_or(stretch.start, |last| last.end.max(stretch.start));
+        match kept.last_mut() {
+            Some(last) if last.end >= stretch.start && last.seen == stretch.seen && last.task == stretch.task => last.end = last.end.max(stretch.end),
+            _ => kept.push(Stretch { start: covered, ..stretch }),
+        }
+    }
+    kept.into_iter().filter(|stretch| stretch.end > stretch.start).collect()
+}
+
+// which item a thing seen was last logged on, so it is offered again
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Rules {
+    known: Vec<(String, String)>,
+}
+
+impl Rules {
+    pub fn item_for(&self, seen: &str) -> Option<&str> {
+        let wanted = seen.to_lowercase();
+        self.known.iter().find(|(known, _)| *known == wanted).map(|(_, item)| item.as_str())
+    }
+
+    pub fn remember(&mut self, seen: &str, item: &str) {
+        let seen = seen.to_lowercase();
+        self.known.retain(|(known, _)| *known != seen);
+        self.known.push((seen, item.to_string()));
+    }
+}
+
+fn rule_form((seen, item): &(String, String)) -> Edn {
+    Edn::Map(vec![(keyword("seen"), string(seen)), (keyword("item"), string(item))])
+}
+
+fn rule_of(form: &Edn) -> Result<(String, String), String> {
+    let Edn::Map(entries) = form else {
+        return Err(format!("expected a map with :seen and :item, found {form}"));
+    };
+    let text = |name: &str| entries.iter().find_map(|(key, value)| match (key, value) {
+        (Edn::Keyword(found), Edn::Str(text)) if found == name => Some(text.clone()),
+        _ => None,
+    });
+    text("seen").zip(text("item")).ok_or_else(|| format!("a rule needs its :seen and its :item: {form}"))
+}
+
+fn parse_rules(source: &str) -> Result<Rules, String> {
+    match edn::parse(source)? {
+        Edn::Vector(forms) => forms.iter().map(rule_of).collect::<Result<Vec<_>, _>>().map(|known| Rules { known }),
+        other => Err(format!("{RULES_FILE} should hold one vector of rules, found {other}")),
+    }
+}
+
+pub fn load_rules(dir: &Path) -> Result<Rules, String> {
+    let path = dir.join(RULES_FILE);
+    match fs::read_to_string(&path) {
+        Ok(source) => parse_rules(&source).map_err(|error| format!("{}: {error}", path.display())),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Rules::default()),
+        Err(error) => Err(format!("{}: {error}", path.display())),
+    }
+}
+
+pub fn save_rules(dir: &Path, rules: &Rules) -> Result<(), String> {
+    let path = dir.join(RULES_FILE);
+    let scratch = dir.join(format!(".{RULES_FILE}.tmp"));
+    let written = edn::write_lines(&rules.known.iter().map(rule_form).collect::<Vec<_>>());
+    fs::create_dir_all(dir).and_then(|_| fs::write(&scratch, written)).and_then(|_| fs::rename(&scratch, &path)).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 type Start = (NaiveDateTime, String);
@@ -163,7 +242,7 @@ pub mod fixtures {
     }
 
     pub fn saw(from: &str, to: &str, name: &str) -> Stretch {
-        Stretch { start: moment(from), end: moment(to), what: format!("{name} · window"), name: name.to_string(), away: name == AWAY }
+        Stretch { start: moment(from), end: moment(to), what: format!("{name} · window"), name: name.to_string(), seen: name.to_string(), task: None, away: name == AWAY }
     }
 }
 
@@ -193,6 +272,69 @@ mod tests {
 
     fn read_len(answer: &str) -> usize {
         read(answer).len()
+    }
+
+    #[test]
+    fn a_stretch_keeps_what_was_seen_apart_from_the_task_daybook_has_for_it() {
+        let answer = r#"{"segments": [
+            {"start": "2026-11-29T13:00:00", "end": "2026-11-29T13:30:00", "kind": "work", "what": "Editor · shed", "short": "Editor: shed", "task": "Fix the tap", "proposed": null},
+            {"start": "2026-11-29T13:30:00", "end": "2026-11-29T14:00:00", "kind": "work", "what": "Mail · Inbox", "short": "Mail", "task": null, "proposed": "Answer mail"},
+            {"start": "2026-11-29T14:00:00", "end": "2026-11-29T14:30:00", "kind": "work", "what": "Chat", "short": "Chat", "task": null, "proposed": null}
+        ]}"#;
+        let shown: Vec<(String, Option<String>)> = read(answer).into_iter().map(|stretch| (stretch.seen, stretch.task)).collect();
+        let expected = [("Editor shed".to_string(), Some("Fix the tap".to_string())), ("Mail".to_string(), Some("Answer mail".to_string())), ("Chat".to_string(), None)];
+        assert_eq!(shown, expected, "what was seen should be the app and place, and the task the confirmed one or else the proposed one");
+    }
+
+    #[test]
+    fn the_stretches_to_review_are_whole_minutes_at_the_computer() {
+        let second = |clock: &str| NaiveDateTime::parse_from_str(&format!("2026-11-29T{clock}"), MOMENT).unwrap();
+        let precisely = |from: &str, to: &str, name: &str| Stretch { start: second(from), end: second(to), ..saw("00:00", "00:01", name) };
+        let cases: [(&[Stretch], &str, &[(&str, &str, &str)]); 5] = [
+            (&[saw("13:00", "13:20", "mail"), saw("13:20", "13:50", "break"), saw("13:50", "14:30", "editor")], "time away should have no row", &[("13:00", "13:20", "mail"), ("13:50", "14:30", "editor")]),
+            (&[saw("13:00", "13:20", "mail"), saw("13:20", "13:45", "mail"), saw("13:45", "14:00", "editor")], "what went on unbroken should be one row", &[("13:00", "13:45", "mail"), ("13:45", "14:00", "editor")]),
+            (&[precisely("13:00:10", "13:00:50", "chat"), precisely("13:00:50", "13:20:40", "mail")], "a stretch inside one minute should have no row", &[("13:00", "13:20", "mail")]),
+            (&[saw("13:00", "13:20", "mail"), saw("13:40", "14:00", "mail")], "the same thing after a pause should be a row of its own", &[("13:00", "13:20", "mail"), ("13:40", "14:00", "mail")]),
+            (&[], "nothing seen should give no rows", &[]),
+        ];
+        for (seen, why, expected) in cases {
+            let shown: Vec<(String, String, String)> = to_review(seen).into_iter().map(|stretch| (stretch.start.format("%H:%M").to_string(), stretch.end.format("%H:%M").to_string(), stretch.seen)).collect();
+            let expected: Vec<(String, String, String)> = expected.iter().map(|(from, to, name)| (from.to_string(), to.to_string(), name.to_string())).collect();
+            assert_eq!(shown, expected, "{why}");
+        }
+    }
+
+    #[test]
+    fn a_task_daybook_changed_its_mind_about_starts_a_row_of_its_own() {
+        let with_task = |stretch: Stretch, task: &str| Stretch { task: Some(task.to_string()), ..stretch };
+        let seen = [with_task(saw("13:00", "13:20", "editor"), "Fix the tap"), with_task(saw("13:20", "13:40", "editor"), "Paint the shed")];
+        assert_eq!(to_review(&seen).len(), 2, "the same app under two tasks should stay two rows");
+    }
+
+    #[test]
+    fn a_rule_remembers_the_item_a_thing_seen_was_last_logged_on() {
+        let mut rules = Rules::default();
+        rules.remember("Editor shed", "a1");
+        rules.remember("Mail", "b2");
+        rules.remember("editor SHED", "c3");
+        assert_eq!(rules.item_for("EDITOR shed"), Some("c3"), "the last item a thing was logged on should be kept, whatever its case");
+        assert_eq!(rules.item_for("Mail"), Some("b2"), "other things seen should keep their own item");
+        assert_eq!(rules.item_for("Chat"), None, "a thing never logged should have no item");
+    }
+
+    #[test]
+    fn rules_are_kept_in_a_file_of_their_own() {
+        let dir = std::env::temp_dir().join(format!("ariadne-observed-rules-{}", std::process::id()));
+        assert_eq!(load_rules(&dir), Ok(Rules::default()), "without the file there should be no rules");
+        let mut rules = Rules::default();
+        rules.remember("Editor shed", "a1");
+        rules.remember("Mail", "b2");
+        save_rules(&dir, &rules).unwrap();
+        assert_eq!(load_rules(&dir), Ok(rules), "the rules saved should be the rules read");
+        assert_eq!(fs::read_to_string(dir.join(RULES_FILE)).unwrap().lines().count(), 2, "each rule should have a line of its own");
+        fs::write(dir.join(RULES_FILE), "{:seen 1}").unwrap();
+        assert!(load_rules(&dir).is_err(), "a file that is not a vector of rules should be refused");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

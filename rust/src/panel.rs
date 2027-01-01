@@ -34,6 +34,7 @@ pub mod draft;
 mod next;
 mod reminders;
 mod resume;
+mod seen;
 
 pub const CAPTURE: &str = "capture";
 const SEARCH_VIEW: &str = "";
@@ -799,9 +800,14 @@ fn item_entries(store: &Store, item: &Item, back: &str, today: NaiveDate) -> Vec
     entries
 }
 
+// help explains and observed lists what daybook saw: neither is a view of some items
+fn shows_items(view: &View) -> bool {
+    view.name != HELP_VIEW && view.name != seen::VIEW
+}
+
 fn views_of_its_tasks(project: &Item) -> impl Iterator<Item = Entry> {
     let marker = project::marker(project);
-    let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW);
+    let views = guide::VIEWS.iter().filter(|view| shows_items(view));
     views.map(move |view| entry(&format!("{OPEN_VIEW}{} {marker}", view.name), view.glyph, &format!("{} of its tasks", view.title), &format!("the project and its tasks  ·  {marker}")))
 }
 
@@ -838,7 +844,7 @@ fn whole_list_entries(found: &[Row], described: &str) -> Vec<Entry> {
         entry("md", "doc.plaintext", "Markdown export", &grouped),
         entry("org", "doc.text", "Org export", &grouped),
     ];
-    let views = guide::VIEWS.iter().filter(|view| view.name != HELP_VIEW);
+    let views = guide::VIEWS.iter().filter(|view| shows_items(view));
     entries.extend(views.map(|view| entry(&format!("{OPEN_VIEW}{}", view.name), view.glyph, &format!("{} of these", view.title), &note)));
     entries
 }
@@ -1041,7 +1047,7 @@ fn stepped_line(store: &Store, typed: &str, by: i64) -> String {
 }
 
 fn takes_a_window(view: &str) -> bool {
-    view == TIME_VIEW || view == GLANCE_VIEW
+    view == TIME_VIEW || view == GLANCE_VIEW || view == seen::VIEW
 }
 
 pub fn step(store: &Store, spot: &Spot, by: i64, today: NaiveDate) -> Result<Value, String> {
@@ -1559,6 +1565,7 @@ fn view_ids(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Result
         STATS_VIEW => Ok(stats_ids(store, filter, today)),
         next::VIEW => Ok(next::ids(store, filter, today)),
         TIME_VIEW => Ok(time_ids(store, filter)),
+        seen::VIEW => Ok(seen::ids(store, filter)),
         GLANCE_VIEW => Ok(glance_ids(store, filter)),
         BOARD_VIEW => Ok(board_ids(store, filter, today, 0)),
         other => Err(format!("unknown view {other:?}")),
@@ -1579,6 +1586,7 @@ fn open_view(store: &Store, name: &str, filter: &str, today: NaiveDate) -> Resul
         HELP_VIEW => HELP_HINT,
         TIME_VIEW | GLANCE_VIEW => TIME_HINT,
         next::VIEW => next::HINT,
+        seen::VIEW => seen::HINT,
         BOARD_VIEW => BOARD_HINT,
         _ => VIEW_HINT,
     };
@@ -1680,6 +1688,7 @@ fn retyped(store: &Store, spot: &Spot, text: &str, today: NaiveDate) -> Result<I
         view if view.starts_with(BLOCK_VIEW) => Ok(block_ids(store, view, text)),
         view if view.starts_with(reminders::EDIT_VIEW) => Ok(reminders::edit_ids(store, text)),
         RETAG_VIEW => Ok(retag_ids(store, spot.back, text)),
+        view if seen::is_log(view) => Ok(seen::log_ids(store, view, spot.back, text, today)),
         view if is_menu(view) => {
             let (entries, heading) = entries_of(store, view, spot.back, today)?;
             Ok(menu_ids(entries, text, &heading))
@@ -1789,6 +1798,7 @@ pub fn all(store: &Store, spot: &Spot, today: NaiveDate) -> Result<Value, String
         SEARCH_VIEW => menu_view(store, ALL_VIEW, &listed_line(store, &typed), today),
         next::VIEW => menu_view(store, ALL_VIEW, &next::everything(&typed), today),
         view if budgets::is_menu(view) || resume::is_menu(view) => Ok(not_a_list(spot, &typed)),
+        seen::VIEW => Ok(seen::opened_on_all(store, &typed, today)),
         view if takes_a_window(view) => Ok(retag_view(store, &time_back(spot, &typed))),
         view if takes_everything(view) => menu_view(store, ALL_VIEW, &every_open_item(store, &typed), today),
         view if is_menu(view) && spot.back.starts_with(FROM_BLOCKS) => Ok(without_the_line_break(spot, &typed)),
@@ -1898,6 +1908,7 @@ pub fn leave(store: &Store, spot: &Spot, today: NaiveDate) -> Value {
         TIME_VIEW if spot.back == FROM_GLANCE => open_view(store, GLANCE_VIEW, spot.typed, today).unwrap_or_else(|problem| failure(&problem)),
         view if view.starts_with(BLOCK_VIEW) || view == RETAG_VIEW => back_in_time(store, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
         view if view.starts_with(ARTICLE) => left_article(store, spot, today),
+        view if seen::is_log(view) => seen::left(store, spot.back, today).unwrap_or_else(|problem| failure(&problem)),
         view if takes_everything(view) => search_view(store, &search_of(store, view, spot.typed), today, None),
         _ => returned(store, spot.back, today, None),
     }
@@ -2307,6 +2318,8 @@ pub fn enter(store: &mut Store, spot: &Spot, today: NaiveDate) -> Result<Value, 
         view if view.starts_with(BLOCK_VIEW) && spot.selected == BLOCK_RESUME => resumed_block(store, view, today),
         view if view.starts_with(BLOCK_VIEW) && spot.selected == BLOCK_ITEM => item_of_block(store, spot, today),
         view if view.starts_with(BLOCK_VIEW) && spot.selected.starts_with(budgets::PUT_LINE) => Ok(json!({ "update": { "ids": { "query": { "text": &spot.selected[budgets::PUT_LINE.len()..] } } } })),
+        seen::VIEW if spot.selected.starts_with(seen::SEEN) => Ok(seen::opened_on(store, spot.selected, &typed, today)),
+        view if seen::is_log(view) && !spot.selected.is_empty() => seen::logged_on(store, spot, today),
         ALL_VIEW => pick_for_found(store, spot, today),
         RETAG_VIEW if spot.selected == SAVE => retagged(store, spot, today),
         reminders::ALL_VIEW => reminders::pick_all(store, spot, today),
@@ -2591,8 +2604,8 @@ mod tests {
         let mut store = store("help");
         let action = enter(&mut store, &spot("?", "view:help", "", ""), day(TODAY)).unwrap();
         let listed = uids(&action);
-        assert_eq!(listed.len(), guide::TOPICS.len() + 6, "help should list every guide line and the six views");
-        assert_eq!(&listed[listed.len() - 6..], ["view:stats", "view:board", "view:timeline", "view:glance", "view:time", "view:next"], "help should end with the views");
+        assert_eq!(listed.len(), guide::TOPICS.len() + 7, "help should list every guide line and the seven views");
+        assert_eq!(&listed[listed.len() - 7..], ["view:stats", "view:board", "view:timeline", "view:glance", "view:time", "view:observed", "view:next"], "help should end with the views");
         assert_eq!((action["variables"].clone(), text_of(&action, "query")), (json!({ "view": "help", "back": "" }), ""), "help should be a view with an empty line");
         let narrowed = typed(&store, &spot("fills unclaimed", "", "help", ""), day(TODAY)).unwrap();
         assert_eq!(uids(&narrowed), [format!("article:{}", topic_number("lunch 30"))], "typing in help should narrow its rows by what they say, not only by their titles");

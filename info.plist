@@ -708,7 +708,7 @@ A task list and a time tracker in one Alfred 6 panel, over plain files you can e
 
 - **Items:** tasks, ideas and projects, tagged by area (`#home`, `#work`), picked for today, due on a date.
 - **Clock:** time is logged by switching. Starting one thing ends the last, so there is no timer to forget.
-- **Views:** a board, a timeline, stats, the glance, which draws where a day, week or month went, and next, which lists what waits to be taken up.
+- **Views:** a board, a timeline, stats, the glance, which draws where a day, week or month went, next, which lists what waits to be taken up, and observed, which lists what daybook saw, to log on tasks.
 - **Around it:** budgets, reminders, nudges and a SwiftBar menu bar item.
 
 ## Why

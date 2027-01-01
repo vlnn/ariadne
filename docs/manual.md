@@ -218,7 +218,20 @@ When nothing has run for 15 minutes since a stop today, the list starts with "Un
 
 **Daybook** is a separate program that notes which application, repository or site was in front, and when you were away. Ariadne only asks it (`daybook segments`), and keeps nothing it answers: the journal changes when you claim, as with a split you typed. A part is named by the task daybook has for that stretch, or else by the application and where it was; time away, and time daybook saw nothing in, is a `break`. Stretches under five minutes go to the part before them. A part named exactly as an item runs on that item.
 
-> Help: `lunch 30, chat 25, review`
+**Reviewing what daybook saw:** `observed` ↩ lists it stretch by stretch, newest first: an application with its repository or site, from when to when, and whether that time is unlogged, partly logged, or on which task. The first word of the line picks the window (`yesterday`, `week`, a date; ⌥↑ ⌥↓ step), and the rest narrows the list.
+
+| Key | Does |
+|---|---|
+| ↩ on a stretch | asks what to log it on. Type to find a task or a project; ↩ logs the stretch's time on it |
+| ↩ on **New task: …** | adds the line as a task, with `#area` and `^project` if typed, and logs the time on it |
+| ⌘⇧↩ | asks the same for every stretch listed, so `observed mail` ⌘⇧↩ logs all of today's Mail at once |
+| ↩ on **Log … on what is suggested** | after ⌘⇧↩ with nothing typed: every unlogged stretch goes on its own suggestion |
+
+Time already logged inside a stretch moves to the item chosen; time around it stays as it was. `undo` takes back what was logged last, all its stretches at once.
+
+A stretch is **suggested** an item in two ways: the item the same application and place was logged on last (*as last time*), or else the item named as the task daybook has for it, confirmed or proposed (*daybook's task*). The suggested item leads the choice, so ↩ ↩ logs on it. What was logged on what is kept in `observed.edn`.
+
+> Help: `lunch 30, chat 25, review`, `observed`
 
 ## 10. Editing time: blocks, retagging, undo
 
@@ -261,6 +274,7 @@ A new item or a free line whose first word is a view's name, such as `board meet
 | `timeline` | opens the timeline in a window of its own and closes the panel: time across, areas down, from an hour to a year, with a bar per item from its start day to its due day, shaded where the clock was on it (see below) |
 | `glance` | where the time went, drawn (chapter 12) |
 | `time` | the clock's blocks with totals (chapter 12) |
+| `observed` | what daybook saw, stretch by stretch, to log on tasks and projects (chapter 9) |
 | `next` | what waits to be taken up: the suggestions with their reasons, and keys that act at once |
 
 **Board:** this view is for seeing everything open at once and putting it in shape, with the mouse. Every item is a card. A project is a card that holds its tasks of the same area; a task whose project is in another column is drawn on its own. Pick a card up and a blue line shows where it would land. Every drop is saved at once, and the bottom line says what it did.
@@ -471,6 +485,7 @@ Everything is in the data folder, with one record per line. You can edit any of 
 | `resume.edn` | the free lines you keep among the Resume rows (`:kept`) and those you dropped (`:dropped`, with the moment) |
 | `reminders.edn` | reminders waiting. Each one also has a launchd agent |
 | `undo.edn` | the last 30 time edits |
+| `observed.edn` | which item each thing daybook saw was last logged on (`:seen`, `:item`), to suggest it again |
 | `export/` | PDF, Markdown and Org exports |
 
 ```clojure

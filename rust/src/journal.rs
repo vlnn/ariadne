@@ -164,6 +164,16 @@ pub fn tidied(mut changes: Vec<Transition>) -> Vec<Transition> {
     without_repeats(last_of_each_minute(changes))
 }
 
+// a span of the past given to one target: what ran before it still ends at its start, and what ran at its end goes on from there
+pub fn laid_over(transitions: &[Transition], start: NaiveDateTime, end: NaiveDateTime, target: Target, now: NaiveDateTime) -> Vec<Transition> {
+    let (start, end) = (to_the_minute(start), to_the_minute(end));
+    let after = transitions.iter().rev().find(|change| change.at <= end).map_or(Target::Stop, |change| change.target.clone());
+    let mut changes: Vec<Transition> = transitions.iter().filter(|change| change.at < start || change.at >= end).cloned().collect();
+    changes.push(Transition { at: start, target, logged: to_the_minute(now) });
+    changes.push(Transition { at: end, target: after, logged: to_the_minute(now) });
+    tidied(changes)
+}
+
 impl Journal {
     #[cfg(test)]
     pub fn empty(dir: &Path) -> Journal {
@@ -287,6 +297,32 @@ mod tests {
         ] {
             assert_eq!(shown(&journal(&entries)), times(&expected), "recording {entries:?} should leave {expected:?}");
         }
+    }
+
+    #[test]
+    fn a_span_laid_over_the_journal_takes_that_time_and_leaves_the_rest() {
+        let day = [("09:00", line("mail")), ("10:00", item("tap")), ("11:00", Target::Stop), ("13:00", line("call"))];
+        let cases = [
+            ("inside one block", "09:20", "09:40", vec![("09:00", line("mail")), ("09:20", item("shed")), ("09:40", line("mail")), ("10:00", item("tap")), ("11:00", Target::Stop), ("13:00", line("call"))]),
+            ("across two blocks", "09:30", "10:30", vec![("09:00", line("mail")), ("09:30", item("shed")), ("10:30", item("tap")), ("11:00", Target::Stop), ("13:00", line("call"))]),
+            ("in untracked time", "11:30", "12:00", vec![("09:00", line("mail")), ("10:00", item("tap")), ("11:00", Target::Stop), ("11:30", item("shed")), ("12:00", Target::Stop), ("13:00", line("call"))]),
+            ("exactly one block", "10:00", "11:00", vec![("09:00", line("mail")), ("10:00", item("shed")), ("11:00", Target::Stop), ("13:00", line("call"))]),
+            ("before anything", "08:00", "08:30", vec![("08:00", item("shed")), ("08:30", Target::Stop), ("09:00", line("mail")), ("10:00", item("tap")), ("11:00", Target::Stop), ("13:00", line("call"))]),
+            ("into what runs now", "13:30", "14:00", vec![("09:00", line("mail")), ("10:00", item("tap")), ("11:00", Target::Stop), ("13:00", line("call")), ("13:30", item("shed")), ("14:00", line("call"))]),
+            ("up to a block's start", "12:00", "13:00", vec![("09:00", line("mail")), ("10:00", item("tap")), ("11:00", Target::Stop), ("12:00", item("shed")), ("13:00", line("call"))]),
+        ];
+        for (why, start, end, expected) in cases {
+            let laid = laid_over(&journal(&day).transitions, at(start), at(end), item("shed"), at("15:00"));
+            let shown: Vec<(String, Target)> = laid.iter().map(|change| (change.at.format("%H:%M").to_string(), change.target.clone())).collect();
+            assert_eq!(shown, times(&expected), "a span {why} should take {start}–{end} and leave the rest as it was");
+        }
+    }
+
+    #[test]
+    fn a_span_laid_on_what_already_ran_there_changes_nothing() {
+        let day = journal(&[("09:00", line("mail")), ("10:00", Target::Stop)]);
+        let laid = laid_over(&day.transitions, at("09:10"), at("09:40"), line("mail"), at("15:00"));
+        assert_eq!(laid, day.transitions, "the same target over its own time should leave the journal as it was");
     }
 
     #[test]

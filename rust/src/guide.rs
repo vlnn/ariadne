@@ -5,13 +5,14 @@ pub struct View {
     pub note: &'static str,
 }
 
-pub const VIEWS: [View; 7] = [
+pub const VIEWS: [View; 8] = [
     View { name: "help", glyph: "questionmark.circle", title: "Help", note: "the keys, the filters and the views, as rows" },
     View { name: "stats", glyph: "chart.bar", title: "Stats", note: "bars in the side pane: by area, kind and due date, done per week, oldest open" },
     View { name: "board", glyph: "rectangle.split.3x1", title: "Board", note: "areas side by side, each with its open items · drag a card to another area, into a project, up or down, or onto a kind · double-click it to edit" },
     View { name: "timeline", glyph: "calendar", title: "Timeline", note: "opens a window of its own: time across, areas down, a bar per item from its start to its due day, shaded where the clock was on it · drag a bar to another row or by its ends" },
     View { name: "glance", glyph: "chart.bar.xaxis", title: "Glance", note: "the day at a glance: total, a timeline to the minute, bars by area, project and task · week: a lane per day · month: a calendar · ↩ lists its blocks to edit · ⌥↑ ⌥↓ step back and forward" },
     View { name: "time", glyph: "clock", title: "Time", note: "the blocks of today, with totals · inside: yesterday, week, lastweek, month, lastmonth or a date · ↩ on a block edits it" },
+    View { name: "observed", glyph: "eye", title: "Observed", note: "what daybook saw today, stretch by stretch, with where its time is logged · inside: yesterday, week or a date, then words · ↩ logs a stretch on a task or a project · {all} logs every stretch listed" },
     View { name: "next", glyph: "arrow.right.circle", title: "Next", note: "what waits to be taken up: carried over, then due, then the oldest of each area · ↩ starts the clock at once · {today} today · {done} done · {drop} drop" },
 ];
 
@@ -23,7 +24,7 @@ pub struct Topic {
 }
 
 // in an article and in what an example does, `backticks` mark what is typed
-pub const TOPICS: [Topic; 35] = [
+pub const TOPICS: [Topic; 36] = [
     Topic {
         title: "Type to find items",
         note: "every word must appear in the text · with nothing typed: today's picks, then a row that counts what waits in next",
@@ -408,6 +409,23 @@ pub const TOPICS: [Topic; 35] = [
             ("time week #misc {all} -#misc ↩", "takes the tag off again"),
             ("time ↩ end 13:30 ↩", "moves the end of the newest block"),
             ("time yesterday ↩ ↓ ↓ ↓ ↩", "resumes what the newest block of yesterday logged"),
+        ],
+    },
+    Topic {
+        title: "observed",
+        note: "what daybook saw, stretch by stretch, with where its time is logged · ↩ logs a stretch on a task or a project, or on a new task · {all} logs every stretch listed · what a thing was logged on is suggested the next time · undo takes it back",
+        article: &[
+            "With the Daybook program setting, the observed view lists what daybook saw you in: an application with its repository or site, from when to when. Each row says whether that time is unlogged, partly logged, or on which task. The first word of the line picks the window, as in the time view, and the rest narrows the list.",
+            "↩ on a stretch asks what to log it on: type to find a task or a project and ↩ logs the stretch's time on it. A line that names no item offers New task, which adds it, with `#area` and `^project` if you type them, and logs the time on it. Time already logged in the stretch moves to the item chosen; time around it stays as it was.",
+            "{all} asks the same for every stretch listed, so narrow first and then log them together.",
+            "What a thing was logged on is remembered and suggested the next time it is seen. A task daybook itself has for a stretch is suggested too, when an item has that name. A suggested item leads the choice, and for {all} the first row logs every unlogged stretch on its own suggestion.",
+            "`undo` takes back what was logged last, all its stretches at once.",
+        ],
+        examples: &[
+            ("observed ↩ ↩ tap ↩", "logs the newest stretch on the task found by tap"),
+            ("observed mail {all} inbox ↩", "logs every stretch in Mail today on the item found by inbox"),
+            ("observed yesterday {all} ↩", "logs yesterday's unlogged stretches on what is suggested for each"),
+            ("observed ↩ Fix the gutter #home ↩", "adds the task and logs the newest stretch on it"),
         ],
     },
     Topic {
